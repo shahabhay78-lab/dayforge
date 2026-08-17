@@ -1,0 +1,267 @@
+/* ============================================
+   DayForge — Animations & Micro-interactions
+   ============================================ */
+
+/* --- Keyframes --- */
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 20px rgba(102,126,234,0.4), 0 0 40px rgba(102,126,234,0.2); }
+  50%       { box-shadow: 0 0 35px rgba(102,126,234,0.7), 0 0 70px rgba(102,126,234,0.35); }
+}
+
+@keyframes loader-fill {
+  0%   { width: 0%; }
+  60%  { width: 80%; }
+  100% { width: 100%; }
+}
+
+@keyframes bounceIn {
+  0%   { transform: scale(0.3); opacity: 0; }
+  50%  { transform: scale(1.1); }
+  70%  { transform: scale(0.9); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes firePulse {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(255,107,107,0.8)); transform: scale(1); }
+  50%       { filter: drop-shadow(0 0 14px rgba(255,107,107,1)); transform: scale(1.05); }
+}
+
+@keyframes tickIn {
+  0%   { transform: scale(0) rotate(-20deg); opacity: 0; }
+  60%  { transform: scale(1.2) rotate(5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes progressFill {
+  from { width: 0; }
+}
+
+@keyframes confettiFall {
+  0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  80%  { opacity: 1; }
+  100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+}
+
+@keyframes confettiSway {
+  0%, 100% { margin-left: 0; }
+  25%  { margin-left: 30px; }
+  75%  { margin-left: -30px; }
+}
+
+@keyframes blockSlideIn {
+  from { opacity: 0; transform: translateX(-16px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes currentTimePulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(255,107,107,0.4); }
+  50%       { opacity: 0.9; box-shadow: 0 0 0 6px rgba(255,107,107,0); }
+}
+
+@keyframes celebrationBounce {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25%       { transform: translateY(-20px) rotate(-5deg); }
+  75%       { transform: translateY(-10px) rotate(5deg); }
+}
+
+@keyframes streakFire {
+  0%, 100% { transform: scale(1) translateY(0); }
+  33%       { transform: scale(1.08) translateY(-3px); }
+  66%       { transform: scale(0.95) translateY(2px); }
+}
+
+@keyframes scoreRingFill {
+  from { stroke-dashoffset: 339.3; }
+}
+
+@keyframes floatUp {
+  0%   { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-80px) scale(0); opacity: 0; }
+}
+
+@keyframes modalSlideUp {
+  from { transform: translateY(100px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes gradientShift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes spinOnce {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* --- Applied Animations --- */
+
+/* Screen transition entrance */
+.screen.active {
+  animation: fadeIn 0.4s ease;
+}
+
+/* Task cards appear */
+.task-card {
+  animation: fadeSlideUp 0.3s ease both;
+}
+
+/* Preview blocks appear staggered */
+.preview-block {
+  animation: blockSlideIn 0.3s ease both;
+}
+
+/* Timeline blocks */
+.tl-block {
+  animation: blockSlideIn 0.4s ease both;
+}
+
+/* Current time line pulse */
+.current-time-dot {
+  animation: currentTimePulse 2s ease-in-out infinite;
+}
+
+/* Streak fire animation */
+.streak-fire-active {
+  animation: streakFire 1.5s ease-in-out infinite;
+  display: inline-block;
+}
+
+/* Exercise streak ring glow when > 0 */
+.exercise-streak-ring.active {
+  box-shadow: 0 0 20px rgba(0,230,118,0.5), 0 0 40px rgba(0,230,118,0.2);
+  animation: pulse-glow 2.5s ease-in-out infinite;
+}
+
+/* Check animation */
+.task-check.checking {
+  animation: tickIn 0.4s ease;
+}
+
+/* Task completion strike */
+.task-name.completing {
+  animation: fadeIn 0.3s ease;
+}
+
+/* Week day hover */
+.week-day-col:hover .week-day-header {
+  background: rgba(102,126,234,0.1);
+  transition: background 0.2s ease;
+}
+
+/* Modal entrance */
+.modal-overlay:not(.hidden) .modal-card {
+  animation: modalSlideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Celebration icon */
+.celebration-icon.celebrating {
+  animation: celebrationBounce 0.8s ease-in-out infinite;
+}
+
+/* Reward card unlock */
+.reward-card.just-unlocked {
+  animation: bounceIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Gradient brand text shimmer */
+.splash-title {
+  background-size: 200% auto;
+  animation: shimmer 3s linear infinite;
+}
+
+/* Progress bar animated fill */
+.day-progress-bar {
+  animation: progressFill 1s ease;
+}
+
+/* Floating emoji on task complete */
+.float-emoji {
+  position: fixed;
+  pointer-events: none;
+  font-size: 24px;
+  z-index: 1000;
+  animation: floatUp 0.8s ease forwards;
+}
+
+/* Score ring fill animation */
+.score-fg-circle {
+  animation: scoreRingFill 1.5s ease-in-out forwards;
+}
+
+/* Nav icon active bounce */
+.nav-btn.active span:first-child {
+  display: inline-block;
+  animation: bounceIn 0.4s ease;
+}
+
+/* Onboarding step */
+.onboard-step.active {
+  animation: fadeSlideUp 0.4s ease;
+}
+
+/* Exercise button selected flash */
+.exercise-btn.yes.selected {
+  position: relative;
+  overflow: hidden;
+}
+
+.exercise-btn.yes.selected::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(0,230,118,0.15), transparent);
+  animation: shimmer 2s linear infinite;
+  background-size: 200% auto;
+}
+
+/* Reward option selection */
+.reward-option.selected {
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+
+/* Confetti pieces */
+.confetti-piece {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  top: -20px;
+  border-radius: 2px;
+  animation: confettiFall linear forwards, confettiSway ease-in-out infinite alternate;
+}
+
+/* Loading dots (three dots pulsing) */
+.loading-dots span {
+  display: inline-block;
+  animation: pulse-glow 1.2s ease-in-out infinite;
+}
+
+.loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+.loading-dots span:nth-child(3) { animation-delay: 0.4s; }
