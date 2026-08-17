@@ -81,6 +81,11 @@ module.exports = async (req, res) => {
   const db = admin.firestore(app);
   const messaging = admin.messaging(app);
 
+  // Temporary diagnostic mode (?debug=1, same secret) — shows per-user why a
+  // scan did or didn't find anything due, without exposing token values.
+  const debug = req.query && req.query.debug === '1';
+  const debugInfo = [];
+
   const usersSnap = await db.collection('users').get();
   const summary = { usersScanned: 0, usersNotified: 0, tokensPruned: 0, errors: [] };
 
@@ -88,18 +93,37 @@ module.exports = async (req, res) => {
     summary.usersScanned++;
     const uid = userDoc.id;
     const data = userDoc.data();
+    const dbg = { uid: uid.slice(0, 6) + '…' };
 
     try {
       const state = data.df_app_state ? JSON.parse(data.df_app_state) : null;
-      if (!state || !state.notificationsOn || !state.fcmToken || !state.timezone) continue;
+      dbg.hasState = !!state;
+      dbg.notificationsOn = state ? !!state.notificationsOn : null;
+      dbg.hasFcmToken = state ? !!state.fcmToken : null;
+      dbg.hasTimezone = state ? !!state.timezone : null;
+      dbg.timezone = state ? state.timezone : null;
+      if (!state || !state.notificationsOn || !state.fcmToken || !state.timezone) {
+        if (debug) debugInfo.push(dbg);
+        continue;
+      }
 
       const today = localDateStrInTz(state.timezone);
       const nowMin = localMinutesInTz(state.timezone);
+      dbg.today = today;
+      dbg.nowMin = nowMin;
 
       const dayPlanRaw = data['df_day_' + today];
-      if (!dayPlanRaw) continue;
+      dbg.hasDayPlan = !!dayPlanRaw;
+      if (!dayPlanRaw) {
+        if (debug) debugInfo.push(dbg);
+        continue;
+      }
       const dayPlan = JSON.parse(dayPlanRaw);
       const schedule = dayPlan.schedule || [];
+      dbg.scheduleBlockCount = schedule.length;
+      dbg.upcomingBlocks = schedule
+        .filter(b => b.startMin - nowMin >= -10 && b.startMin - nowMin < 30)
+        .map(b => ({ id: b.id, label: b.label, startMin: b.startMin, status: b.status, minsFromNow: b.startMin - nowMin }));
 
       const notifiedRef = db.collection('users').doc(uid).collection('_notified').doc(today);
       const notifiedSnap = await notifiedRef.get();
@@ -111,8 +135,13 @@ module.exports = async (req, res) => {
         b.startMin - nowMin < POLL_WINDOW_MIN &&
         !alreadyNotified.has(b.id)
       );
+      dbg.dueCount = due.length;
+      dbg.alreadyNotifiedCount = alreadyNotified.size;
 
-      if (due.length === 0) continue;
+      if (due.length === 0) {
+        if (debug) debugInfo.push(dbg);
+        continue;
+      }
 
       for (const block of due) {
         try {
@@ -144,10 +173,13 @@ module.exports = async (req, res) => {
 
       await notifiedRef.set({ blockIds: Array.from(alreadyNotified) });
       summary.usersNotified++;
+      if (debug) debugInfo.push(dbg);
     } catch (e) {
       summary.errors.push(`${uid}: ${e.message}`);
+      if (debug) debugInfo.push(dbg);
     }
   }
 
+  if (debug) summary.debug = debugInfo;
   res.status(200).json(summary);
 };
