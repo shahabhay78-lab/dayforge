@@ -291,6 +291,12 @@ function setupDrawerMenu() {
           authStatus.style.color = 'var(--color-exercise)';
           btnLogin.classList.add('hidden');
           btnLogout.classList.remove('hidden');
+          // Push whatever accumulated locally before sign-in (timezone, any
+          // pre-login usage) up to Firestore now — previously this only ever
+          // happened if the user manually hit "Force Upload to Cloud".
+          if (window.FirebaseSync.pushAllLocalData) {
+            window.FirebaseSync.pushAllLocalData().catch(() => {});
+          }
         } else {
           authStatus.textContent = 'Not logged in';
           authStatus.style.color = 'var(--text-secondary)';
