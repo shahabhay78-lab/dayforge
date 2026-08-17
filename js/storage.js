@@ -250,3 +250,10 @@ const Storage = (() => {
     resetAll, uuid,
   };
 })();
+
+// Classic <script> top-level `const` bindings aren't visible to ES modules
+// (firebase.js loads as type="module", with its own separate scope) — they
+// can only reach this via `window.Storage`. Without this line that property
+// falls through to the browser's *native* Storage interface constructor
+// (the one behind localStorage/sessionStorage), which has no setState().
+window.Storage = Storage;
