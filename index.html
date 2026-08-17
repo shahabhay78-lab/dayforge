@@ -51,7 +51,7 @@
       <div class="onboard-icon">👋</div>
       <h2>Hey there!</h2>
       <p>What should I call you?</p>
-      <input type="text" id="onboard-name" class="big-input" placeholder="Your name" value="Abhay" maxlength="20" />
+      <input type="text" id="onboard-name" class="big-input" placeholder="Your name" maxlength="20" />
       <button class="btn-primary" id="onboard-next-1">Let's go →</button>
     </div>
     <div class="onboard-step" id="onboard-step-2">
@@ -76,6 +76,13 @@
         <label>Target Weight (kg)</label>
         <input type="number" id="onboard-weight-target" class="form-input" style="width:80px" placeholder="e.g. 70" />
       </div>
+
+      <h3 style="margin-top: 16px; font-size: 18px;">Motivation Style</h3>
+      <div class="priority-picker" id="onboard-motivation-picker">
+        <button type="button" class="priority-btn selected" data-style="supportive" style="flex:1">🌱 Supportive</button>
+        <button type="button" class="priority-btn" data-style="toughLove" style="flex:1">🔥 Tough Love</button>
+      </div>
+      <p class="hint-text" id="onboard-motivation-hint">Encouraging nudges, no guilt-tripping. You can change this anytime in Settings.</p>
 
       <button class="btn-primary" id="onboard-next-2">Next →</button>
     </div>
@@ -110,7 +117,7 @@
     <!-- Greeting -->
     <div class="morning-header">
       <div class="greeting-badge" id="morning-streak-badge">🔥 Streak: <span id="streak-count">0</span> days</div>
-      <h1 id="morning-greeting">Good morning, Abhay!</h1>
+      <h1 id="morning-greeting">Good morning!</h1>
       <p id="morning-date" class="morning-date-text">Sunday, 10 August 2026</p>
     </div>
 
@@ -240,7 +247,7 @@
       <button class="btn-ghost" id="drawer-theme-toggle" style="width:100%; margin-bottom:12px; display:flex; justify-content:center; align-items:center; gap:8px;">
         <span id="drawer-theme-icon">🌙</span> <span id="drawer-theme-text">Dark Mode</span>
       </button>
-      <p style="font-size:12px;color:var(--text-secondary)">Stay consistent, Abhay. 💪</p>
+      <p style="font-size:12px;color:var(--text-secondary)" id="drawer-footer-msg">Stay consistent. 💪</p>
     </div>
   </div>
 </div>
@@ -695,7 +702,15 @@
       <h3>Profile & Goals</h3>
       <div class="form-group">
         <label>Your name</label>
-        <input type="text" id="settings-name" class="form-input" placeholder="Abhay" />
+        <input type="text" id="settings-name" class="form-input" placeholder="Your name" />
+      </div>
+      <div class="form-group" style="margin-top:12px">
+        <label>Motivation Style</label>
+        <div class="priority-picker" id="settings-motivation-picker">
+          <button type="button" class="priority-btn" data-style="supportive" style="flex:1">🌱 Supportive</button>
+          <button type="button" class="priority-btn" data-style="toughLove" style="flex:1">🔥 Tough Love</button>
+        </div>
+        <p class="hint-text" id="settings-motivation-hint" style="margin-top:6px"></p>
       </div>
       <div class="form-row-2" style="margin-top:12px">
         <div class="form-group">
@@ -796,12 +811,5 @@
 <script src="js/notifications.js?v=14"></script>
 <script src="js/ui.js?v=14"></script>
 <script src="js/app.js?v=14"></script>
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW registration failed:', e));
-    });
-  }
-</script>
 </body>
 </html>

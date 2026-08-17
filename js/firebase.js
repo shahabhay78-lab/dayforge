@@ -1,6 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { initializeFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
+import { getMessaging, getToken, isSupported as isMessagingSupported } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-messaging.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAfufQjtSc7jTFm2teWJpsNRyrXZhsZYVQ",
@@ -11,6 +12,11 @@ const firebaseConfig = {
   appId: "1:487263279486:web:8bd341cf1aeb929c39bb2f"
 };
 
+// Public VAPID key from Firebase Console > Project Settings > Cloud Messaging >
+// Web configuration > "Generate key pair". Safe to keep in source (it's public,
+// unlike the admin service-account key used server-side in api/send-due-notifications.js).
+const VAPID_PUBLIC_KEY = "REPLACE_WITH_VAPID_PUBLIC_KEY";
+
 const app      = initializeApp(firebaseConfig);
 const auth     = getAuth(app);
 
@@ -20,6 +26,13 @@ const db = initializeFirestore(app, {
 });
 
 const provider = new GoogleAuthProvider();
+
+// Register the service worker once here (module loads before the page body's
+// scripts run), and reuse this same registration for FCM's getToken() below —
+// avoids needing a separate firebase-messaging-sw.js file.
+const swRegistration = ('serviceWorker' in navigator)
+  ? navigator.serviceWorker.register('sw.js').catch((e) => { console.warn('SW registration failed:', e); return null; })
+  : Promise.resolve(null);
 
 let currentUser         = null;
 let unsubscribeSnapshot = null;
@@ -57,11 +70,43 @@ export const FirebaseSync = {
       if (user) {
         onLoginStatusChange(true, user);
         this.startListening();
+        // If notification permission was already granted (e.g. returning
+        // user), (re)register this device's push token now that we know who
+        // to associate it with.
+        if (('Notification' in window) && Notification.permission === 'granted') {
+          this.registerPushToken();
+        }
       } else {
         onLoginStatusChange(false, null);
         if (unsubscribeSnapshot) unsubscribeSnapshot();
       }
     });
+  },
+
+  // Register this device for real push notifications (works with the app
+  // fully closed). Requires the user to be signed in — the backend cron
+  // job only knows about users who have a Firestore doc, so a local-only
+  // (not signed in) user still gets the existing in-page notifications but
+  // not push ones. Call after Notification permission has been granted.
+  async registerPushToken() {
+    if (!currentUser) return null;
+    if (VAPID_PUBLIC_KEY.startsWith('REPLACE_WITH')) {
+      console.warn('DayForge: VAPID key not configured yet, skipping push registration');
+      return null;
+    }
+    try {
+      const supported = await isMessagingSupported();
+      if (!supported) return null;
+      const registration = await swRegistration;
+      if (!registration) return null;
+      const messaging = getMessaging(app);
+      const token = await getToken(messaging, { vapidKey: VAPID_PUBLIC_KEY, serviceWorkerRegistration: registration });
+      if (token && window.Storage) window.Storage.setState({ fcmToken: token });
+      return token;
+    } catch (e) {
+      console.warn('DayForge: push token registration failed', e);
+      return null;
+    }
   },
 
   async login() {

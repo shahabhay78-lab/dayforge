@@ -77,10 +77,15 @@ function goToToday() {
 async function init() {
   AppState.currentDate = Storage.todayStr();
   AppState.viewingDate = AppState.currentDate;
-  
+
   // Apply theme on load
   const state = Storage.getState();
   applyTheme(state.theme || 'dark');
+
+  // Keep the user's IANA timezone synced — the push-notification backend
+  // has no other way to know their local day boundary/block times.
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (tz && state.timezone !== tz) Storage.setState({ timezone: tz });
 
   // Short splash delay
   await sleep(1500);
@@ -121,7 +126,7 @@ function initOnboarding() {
   }
 
   document.getElementById('onboard-next-1').onclick = () => {
-    const name = document.getElementById('onboard-name').value.trim() || 'Abhay';
+    const name = document.getElementById('onboard-name').value.trim() || 'Friend';
     Storage.setState({ name });
     goTo(1);
   };
@@ -150,6 +155,17 @@ function initOnboarding() {
       e.target.classList.toggle('selected');
     }
   });
+
+  // Motivation style picker (single-select)
+  document.getElementById('onboard-motivation-picker').addEventListener('click', (e) => {
+    const btn = e.target.closest('.priority-btn');
+    if (!btn) return;
+    document.querySelectorAll('#onboard-motivation-picker .priority-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    document.getElementById('onboard-motivation-hint').textContent = btn.dataset.style === 'toughLove'
+      ? 'Includes some guilt-based nudges — pick this only if that kind of pressure genuinely motivates you.'
+      : 'Encouraging nudges, no guilt-tripping. You can change this anytime in Settings.';
+  });
   
   document.getElementById('onboard-add-reward').onclick = () => {
     const input = document.getElementById('onboard-custom-reward');
@@ -160,8 +176,10 @@ function initOnboarding() {
   document.getElementById('onboard-finish').onclick = () => {
     const selected = Array.from(document.querySelectorAll('#onboard-step-3 .reward-option.selected'))
                           .map(el => el.dataset.reward);
+    const motivationBtn = document.querySelector('#onboard-motivation-picker .priority-btn.selected');
     Storage.setState({
       selectedRewards: selected.length > 0 ? selected : ['pizza','movie','shopping'],
+      motivationStyle: motivationBtn ? motivationBtn.dataset.style : 'supportive',
       setupComplete:   true,
       lastCheckinDate: AppState.currentDate, // Count onboarding as a check-in
     });
@@ -227,7 +245,11 @@ function setupDrawerMenu() {
   const overlay = document.getElementById('drawer-menu');
   const closeBtn = document.getElementById('drawer-close');
   
-  window.openDrawer = () => overlay.classList.remove('hidden');
+  window.openDrawer = () => {
+    overlay.classList.remove('hidden');
+    const footerMsg = document.getElementById('drawer-footer-msg');
+    if (footerMsg) footerMsg.textContent = `Stay consistent, ${Storage.getState().name}. 💪`;
+  };
   window.closeDrawer = () => overlay.classList.add('hidden');
   
   closeBtn.onclick = window.closeDrawer;
@@ -341,7 +363,7 @@ function startMorningFlow() {
   // Exercise motivation message
   const skipDays = streaks2.exerciseSkippedDays || 0;
   document.getElementById('exercise-motivational-msg').textContent =
-    Motivator.getExerciseMotivation(skipDays);
+    Motivator.getExerciseMotivation(skipDays, state.motivationStyle);
 
   if (streaks2.exercise > 0) {
     document.querySelector('.exercise-streak-ring').classList.add('active');
@@ -1532,12 +1554,31 @@ function onEnterEOD() {
 ================================================ */
 function onEnterSettings() {
   const state = Storage.getState();
-  document.getElementById('settings-name').value      = state.name || 'Abhay';
+  document.getElementById('settings-name').value      = state.name || 'Friend';
   document.getElementById('settings-wake').value      = state.defaultWakeTime  || '07:00';
   document.getElementById('settings-sleep').value     = state.defaultSleepTime || '23:00';
   document.getElementById('settings-notif').checked   = state.notificationsOn  !== false;
   document.getElementById('settings-sound').checked   = state.soundOn === true;
-  
+
+  // Motivation style picker
+  const motivationHint = document.getElementById('settings-motivation-hint');
+  const setMotivationHint = (style) => {
+    motivationHint.textContent = style === 'toughLove'
+      ? 'Includes some guilt-based nudges — pick this only if that kind of pressure genuinely motivates you.'
+      : 'Encouraging nudges, no guilt-tripping.';
+  };
+  document.querySelectorAll('#settings-motivation-picker .priority-btn').forEach(b => {
+    b.classList.toggle('selected', b.dataset.style === (state.motivationStyle || 'supportive'));
+  });
+  setMotivationHint(state.motivationStyle || 'supportive');
+  document.getElementById('settings-motivation-picker').onclick = (e) => {
+    const btn = e.target.closest('.priority-btn');
+    if (!btn) return;
+    document.querySelectorAll('#settings-motivation-picker .priority-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    setMotivationHint(btn.dataset.style);
+  };
+
   // Theme toggle in settings
   const sThemeBtn = document.getElementById('settings-theme-toggle');
   if (sThemeBtn) {
@@ -1567,9 +1608,11 @@ function onEnterSettings() {
                           .map(el => el.dataset.reward);
     const weightCur = document.getElementById('settings-weight-current').value;
     const weightTar = document.getElementById('settings-weight-target').value;
+    const motivationBtn = document.querySelector('#settings-motivation-picker .priority-btn.selected');
 
     Storage.setState({
-      name:            document.getElementById('settings-name').value.trim() || 'Abhay',
+      name:            document.getElementById('settings-name').value.trim() || 'Friend',
+      motivationStyle: motivationBtn ? motivationBtn.dataset.style : 'supportive',
       defaultWakeTime: document.getElementById('settings-wake').value,
       defaultSleepTime:document.getElementById('settings-sleep').value,
       notificationsOn: document.getElementById('settings-notif').checked,

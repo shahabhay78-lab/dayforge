@@ -1,0 +1,9 @@
+{
+  "name": "dayforge",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DayForge by Abhay — a smart daily timetable app",
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

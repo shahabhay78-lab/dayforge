@@ -13,11 +13,17 @@ const Notifications = (() => {
   ----------------------------------------------- */
   async function requestPermission() {
     if (!('Notification' in window)) return false;
-    if (Notification.permission === 'granted') { permission = 'granted'; return true; }
-    if (Notification.permission === 'denied')  { permission = 'denied';  return false; }
-    const result = await Notification.requestPermission();
-    permission   = result;
-    return result === 'granted';
+    let granted;
+    if (Notification.permission === 'granted') { permission = 'granted'; granted = true; }
+    else if (Notification.permission === 'denied') { permission = 'denied'; granted = false; }
+    else {
+      const result = await Notification.requestPermission();
+      permission = result;
+      granted = result === 'granted';
+    }
+    // Also register this device for real (closed-app) push, if signed in.
+    if (granted && window.FirebaseSync) window.FirebaseSync.registerPushToken();
+    return granted;
   }
 
   /* -----------------------------------------------
@@ -99,7 +105,7 @@ const Notifications = (() => {
                           (now.getSeconds() * 1000 + now.getMilliseconds());
         if (msAtStart > 0) {
           const exTimer = setTimeout(() => {
-            show('💪 EXERCISE TIME!', 'No excuses today, Abhay. 20 minutes. GO! 🔥', '🏋️');
+            show('💪 EXERCISE TIME!', 'No excuses today. 20 minutes. GO! 🔥', '🏋️');
           }, msAtStart);
           timers.push(exTimer);
         }

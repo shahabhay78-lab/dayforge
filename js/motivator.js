@@ -9,7 +9,7 @@ const Motivator = (() => {
     "The secret of getting ahead is getting started. 🚀",
     "Your business won't build itself. But you will. 💪",
     "One task at a time. One day at a time. One goal at a time.",
-    "Every expert was once a beginner. Keep going, Abhay! 🔥",
+    "Every expert was once a beginner. Keep going! 🔥",
     "You didn't come this far to only come this far.",
     "Work hard in silence, let success make the noise. 🎯",
     "The best time to start was yesterday. The second best time is now.",
@@ -28,7 +28,10 @@ const Motivator = (() => {
     "Champions aren't made in gyms. They're made from dedication. 🥇",
   ];
 
-  const EXERCISE_MOTIVATIONS = [
+  // Two motivation styles, chosen by the user (Settings/onboarding), default
+  // 'supportive'. 'toughLove' keeps the original tough/guilt-leaning copy —
+  // opt-in only, for people who've said that kind of pressure works for them.
+  const EXERCISE_MOTIVATIONS_TOUGH = [
     "2+ years is too long. Today you end the streak of NOT exercising! 💥",
     "Your gym-going past self misses you. Time to reconnect. 🏋️",
     "20 minutes. That's all. You've done harder things than this.",
@@ -41,12 +44,31 @@ const Motivator = (() => {
     "20 minutes of exercise = 4 hours of better focus. The math is clear.",
   ];
 
-  const EXERCISE_SKIP_GUILT = [
+  const EXERCISE_MOTIVATIONS_SUPPORTIVE = [
+    "20 minutes is all it takes. You've got this. 💪",
+    "Small movement, real momentum. Just show up today.",
+    "Your body will thank you later. One session at a time.",
+    "No pressure — just progress. Let's get moving.",
+    "Future-you is already grateful you're doing this. 🌱",
+    "A short walk still counts. Meet yourself where you are today.",
+    "Exercise now = clearer head later. Worth the 20 minutes.",
+    "You don't have to be perfect, just consistent.",
+  ];
+
+  const EXERCISE_SKIP_TOUGH = [
     "That's okay... your body probably didn't want to be healthy today anyway. 😅",
     "Day {skip} of 'I'll start tomorrow'. How's that working out?",
     "Your 6am gym self from 2 years ago is very disappointed rn 😭",
     "Skipping again? Your future self is making notes...",
     "Fine. But tomorrow — NO EXCUSES. Deal? 🤝",
+  ];
+
+  const EXERCISE_SKIP_SUPPORTIVE = [
+    "Rest is part of the process too. Tomorrow's a fresh start. 🌱",
+    "One skipped day doesn't undo your progress. Be kind to yourself.",
+    "Life happens — no guilt needed. Just aim for tomorrow.",
+    "{skip} days off is okay. What matters is coming back, not being perfect.",
+    "Take care of yourself today. We'll pick this back up tomorrow.",
   ];
 
   const CELEBRATION_MESSAGES = {
@@ -190,9 +212,11 @@ const Motivator = (() => {
   }
 
   // --- Exercise Messages ---
-  function getExerciseMotivation(skipDays) {
-    if (skipDays === 0) return EXERCISE_MOTIVATIONS[Math.floor(Math.random() * EXERCISE_MOTIVATIONS.length)];
-    const msg = EXERCISE_SKIP_GUILT[Math.min(skipDays - 1, EXERCISE_SKIP_GUILT.length - 1)];
+  function getExerciseMotivation(skipDays, motivationStyle = 'supportive') {
+    const motivations = motivationStyle === 'toughLove' ? EXERCISE_MOTIVATIONS_TOUGH : EXERCISE_MOTIVATIONS_SUPPORTIVE;
+    const skipBank     = motivationStyle === 'toughLove' ? EXERCISE_SKIP_TOUGH : EXERCISE_SKIP_SUPPORTIVE;
+    if (skipDays === 0) return motivations[Math.floor(Math.random() * motivations.length)];
+    const msg = skipBank[Math.min(skipDays - 1, skipBank.length - 1)];
     return msg.replace('{skip}', skipDays);
   }
 

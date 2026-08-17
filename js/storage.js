@@ -13,7 +13,7 @@ const Storage = (() => {
   };
 
   const DEFAULT_STATE = {
-    name:           'Abhay',
+    name:           'Friend',
     defaultWakeTime:'07:00',
     defaultSleepTime:'23:00',
     setupComplete:  false,
@@ -25,6 +25,9 @@ const Storage = (() => {
     lastCheckinDate: null,
     currentWeight:   null,
     targetWeight:    null,
+    motivationStyle: 'supportive', // 'supportive' (default) | 'toughLove' (opt-in)
+    timezone:        null, // IANA tz, set automatically — used by the push-notification backend
+    fcmToken:        null, // push-notification device token, set automatically once permission is granted
   };
 
   const DEFAULT_STREAKS = {
