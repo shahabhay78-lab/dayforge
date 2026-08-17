@@ -15,7 +15,7 @@ const firebaseConfig = {
 // Public VAPID key from Firebase Console > Project Settings > Cloud Messaging >
 // Web configuration > "Generate key pair". Safe to keep in source (it's public,
 // unlike the admin service-account key used server-side in api/send-due-notifications.js).
-const VAPID_PUBLIC_KEY = "REPLACE_WITH_VAPID_PUBLIC_KEY";
+const VAPID_PUBLIC_KEY = "BNGnsvAG2SQ_EtYvg-4vYeMz_f7MP2UxYDeByHZHXXkbTR0aqmCQM7sQMwZeQneLGsODk0lz3qQ8OOkOIJ3C91U";
 
 const app      = initializeApp(firebaseConfig);
 const auth     = getAuth(app);
