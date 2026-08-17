@@ -89,22 +89,27 @@ export const FirebaseSync = {
   // (not signed in) user still gets the existing in-page notifications but
   // not push ones. Call after Notification permission has been granted.
   async registerPushToken() {
-    if (!currentUser) return null;
+    // TEMP DEBUG: on-screen alerts so push-registration failures are visible
+    // without needing remote console access from a phone. Remove once push
+    // notifications are confirmed working end to end.
+    if (!currentUser) { alert('DayForge debug: registerPushToken skipped — not signed in'); return null; }
     if (VAPID_PUBLIC_KEY.startsWith('REPLACE_WITH')) {
-      console.warn('DayForge: VAPID key not configured yet, skipping push registration');
+      alert('DayForge debug: VAPID key not configured');
       return null;
     }
     try {
       const supported = await isMessagingSupported();
-      if (!supported) return null;
+      if (!supported) { alert('DayForge debug: Firebase Messaging not supported on this browser'); return null; }
       const registration = await swRegistration;
-      if (!registration) return null;
+      if (!registration) { alert('DayForge debug: service worker registration unavailable'); return null; }
       const messaging = getMessaging(app);
       const token = await getToken(messaging, { vapidKey: VAPID_PUBLIC_KEY, serviceWorkerRegistration: registration });
-      if (token && window.Storage) window.Storage.setState({ fcmToken: token });
+      if (!token) { alert('DayForge debug: getToken returned empty'); return null; }
+      if (window.Storage) window.Storage.setState({ fcmToken: token });
+      alert('DayForge debug: token registered OK (' + token.slice(0, 12) + '…)');
       return token;
     } catch (e) {
-      console.warn('DayForge: push token registration failed', e);
+      alert('DayForge debug: push token registration failed — ' + (e && e.message ? e.message : e));
       return null;
     }
   },
