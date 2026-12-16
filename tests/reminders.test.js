@@ -19,8 +19,8 @@ r = buildReminder({ ...base, 'df_workouts_2026-12': JSON.stringify({ items: [{ d
 assert.equal(r.skip, 'not-due');
 r = buildReminder({ ...base, 'df_workouts_2026-12': JSON.stringify({ items: [{ date: '2026-12-14', routineId: 'full_a' }] }) }, now);
 assert.ok(r.title.includes('Full body B')); assert.ok(r.body.startsWith('1 of 3'));
-r = buildReminder(base, new Date('2026-12-16T02:10:00Z'));
-assert.equal(r.skip, 'not-due');
+r = buildReminder(base, new Date('2026-12-16T02:10:00Z')); // 10 minutes late: still sent
+assert.equal(r.skip, undefined);
 r = buildReminder({ df_app_state: base.df_app_state }, now);
 assert.equal(r.skip, 'coach-not-set-up');
 console.log('api tests passed');
@@ -38,8 +38,8 @@ assert.equal(pn.skip, undefined, JSON.stringify(pn));
 assert.ok(pn.title.startsWith('🗓️ Tomorrow:'), pn.title);
 assert.ok(/About \d+ min/.test(pn.body), pn.body);
 console.log(pn.title, '|', pn.body);
-// Only in its 5-minute window.
-assert.equal(buildPlanNotice({ ...base, df_coach: sixDays }, new Date('2026-12-16T13:32:00Z')).skip, 'plan-not-due');
+// From 5 minutes before the plan time, and still if the poll runs a little late.
+assert.equal(buildPlanNotice({ ...base, df_coach: sixDays }, new Date('2026-12-16T13:32:00Z')).skip, undefined); // a few minutes late: still sent
 // Switched off in Settings.
 assert.equal(buildPlanNotice({ ...base, df_coach: JSON.stringify({ ...JSON.parse(sixDays), planOn: false }) }, eve).skip, 'plan-not-due');
 // Away tomorrow: no plan notice.
@@ -48,3 +48,20 @@ assert.equal(buildPlanNotice({ ...base, df_coach: sixDays, df_away: JSON.stringi
 pn = buildPlanNotice({ ...base, df_coach: JSON.stringify({ ...JSON.parse(sixDays), planTime: '21:30' }) }, new Date('2026-12-16T15:57:00Z'));
 assert.equal(pn.skip, undefined);
 console.log('plan notice tests passed');
+
+// ---- Late polls still send (GitHub's scheduler often runs late) ----
+{
+  // 08:40 IST (03:10 UTC): 70 minutes after the 07:30 reminder time, still sent.
+  const late = buildReminder(base, new Date('2026-12-16T03:10:00Z'));
+  assert.equal(late.skip, undefined, JSON.stringify(late));
+  // 09:45 IST: more than 2 hours late, skipped.
+  assert.equal(buildReminder(base, new Date('2026-12-16T04:15:00Z')).skip, 'not-due');
+  // Plan: 20:30 IST is 90 minutes after 19:00, still sent; 23:10 IST is too late.
+  const six = { ...base, df_coach: JSON.stringify({ setupDone: true, trainingDays: [1, 2, 3, 4, 5, 6], reminderOn: true, reminderTime: '07:30' }) };
+  assert.equal(buildPlanNotice(six, new Date('2026-12-16T15:00:00Z')).skip, undefined);
+  assert.equal(buildPlanNotice(six, new Date('2026-12-16T17:40:00Z')).skip, 'plan-not-due');
+  // Clear reasons for skipping.
+  assert.equal(buildReminder({ ...base, df_app_state: JSON.stringify({ notificationsOn: false, fcmToken: 't', timezone: 'Asia/Kolkata' }) }, now).skip, 'notifications-off');
+  assert.equal(buildReminder({ ...base, df_app_state: JSON.stringify({ notificationsOn: true, timezone: 'Asia/Kolkata' }) }, now).skip, 'no-push-token');
+  console.log('late poll tests passed');
+}

@@ -4,7 +4,12 @@ on:
   schedule:
     # Every 5 minutes. Must match POLL_WINDOW_MIN in api/send-due-notifications.js.
     - cron: '*/5 * * * *'
-  workflow_dispatch: {} # allows a manual "Run workflow" trigger for testing
+  workflow_dispatch: # allows a manual "Run workflow" trigger for testing
+    inputs:
+      debug:
+        description: 'Show why each person was or was not notified (no tokens shown)'
+        type: boolean
+        default: false
 
 jobs:
   ping:
@@ -14,7 +19,7 @@ jobs:
         run: |
           status=$(curl -s -o /tmp/response.json -w "%{http_code}" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
-            https://dayforge-gray.vercel.app/api/send-due-notifications)
+            "https://dayforge-gray.vercel.app/api/send-due-notifications${{ inputs.debug && '?debug=1' || '' }}")
           echo "HTTP status: $status"
           cat /tmp/response.json
           if [ "$status" -ge 300 ]; then
