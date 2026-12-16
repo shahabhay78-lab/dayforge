@@ -105,8 +105,16 @@ function buildReminder(data, now) {
     : `💪 ${name ? name + ', time' : 'Time'} for ${routine.name}`;
   const body = due.status === 'catchup'
     ? `${due.done} of ${due.target} this week. A session today keeps your streak going.`
-    : `${due.done} of ${due.target} this week. Bands out, about ${routine.minutes} minutes.`;
+    : `${due.done} of ${due.target} this week. ${gearLine(routine)}, about ${routine.minutes} minutes.`;
   return { today, token: state.fcmToken, state, title, body, tag: 'dayforge-workout-' + today };
+}
+
+// What to get ready for a routine.
+function gearLine(routine) {
+  const style = WorkoutData.routineStyle(routine);
+  if (style === 'gym') return 'Gym time';
+  if (style === 'hiit' || routine.type === 'circuit') return 'No equipment needed';
+  return 'Bands out';
 }
 
 // Evening "tomorrow's plan" notice. Exported for tests.
@@ -131,7 +139,8 @@ function buildPlanNotice(data, now) {
   const title = plan.kind === 'catchup'
     ? `🗓️ Catch-up tomorrow: ${routine.name}`
     : `🗓️ Tomorrow: ${routine.name}`;
-  const body = `${plan.reason} About ${routine.minutes} min${routine.type === 'circuit' ? ', no band needed' : ''}.`;
+  const style = WorkoutData.routineStyle(routine);
+  const body = `${plan.reason} About ${routine.minutes} min${routine.type === 'circuit' ? (style === 'hiit' ? ', no equipment needed' : ', no band needed') : style === 'gym' ? ' at the gym' : ''}.`;
   return { today, token: state.fcmToken, state, title, body, tag: 'dayforge-plan-' + today };
 }
 

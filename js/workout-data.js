@@ -1,6 +1,7 @@
 /* ============================================
-   workout-data.js — Loop band exercise library, routines,
-   band levels, coach profiles and motivation copy.
+   workout-data.js — Exercise library (bands, gym weights and
+   no-equipment HIIT and core), routines, band levels, coach
+   profiles and motivation copy.
    Plain data only: no DOM, no storage.
    ============================================ */
 
@@ -22,6 +23,30 @@
     pull: { name: 'Back & biceps',              icon: '🫷' },
     core: { name: 'Core',                       icon: '🧱' },
     cardio: { name: 'Fat-burn (no band)',       icon: '⚡' },
+  };
+
+  // Three styles of training. Every exercise and routine belongs to one.
+  const STYLES = {
+    band: { name: 'Bands',           icon: '🟢', desc: 'Resistance loop bands at home.' },
+    gym:  { name: 'Gym & dumbbells', icon: '🏋️', desc: 'Dumbbells, barbell, cables and machines.' },
+    hiit: { name: 'HIIT & core',     icon: '⚡', desc: 'No equipment. Timed rounds, good when short on time.' },
+  };
+
+  // Muscles, for browsing variations and swapping one move for another.
+  const MUSCLES = {
+    chest:     { name: 'Chest',      icon: '🫁' },
+    back:      { name: 'Back',       icon: '🔙' },
+    shoulders: { name: 'Shoulders',  icon: '🤷' },
+    biceps:    { name: 'Biceps',     icon: '💪' },
+    triceps:   { name: 'Triceps',    icon: '🦾' },
+    legs:      { name: 'Legs',       icon: '🦵' },
+    glutes:    { name: 'Glutes',     icon: '🍑' },
+    core:      { name: 'Core & abs', icon: '🧱' },
+    cardio:    { name: 'Cardio',     icon: '⚡' },
+  };
+
+  const EQUIP = {
+    dumbbell: 'Dumbbells', barbell: 'Barbell', cable: 'Cable machine', machine: 'Machine',
   };
 
   // Every move works with a loop band (big "power" loop or mini loop).
@@ -69,6 +94,10 @@
     { id: 'hammer_curl',   group: 'pull', name: 'Hammer curl',         cue: 'Stand on the loop, palms facing each other. Curl up, elbows still, lower slowly.' },
     { id: 'single_arm_row',group: 'pull', name: 'Single-arm row',      cue: 'Front foot on the loop, hinge forward, free hand on your knee. Row the elbow back past your ribs. Reps per arm.' },
     { id: 'woodchop',      group: 'core', name: 'Band woodchop',       cue: 'Loop round a pole up high, stand side on. Pull it down across your body to the opposite hip. Reps per side.', anchor: 'pole' },
+    { id: 'band_fly',      group: 'push', muscle: 'chest', name: 'Band chest fly',      cue: 'Loop round a pole at chest height, back to it. Arms wide with soft elbows, hug them together in front.', anchor: 'pole' },
+    { id: 'band_incline_press', group: 'push', muscle: 'chest', name: 'Incline band press', cue: 'Loop round your upper back, one end in each hand. Press up and forward at 45 degrees for the upper chest.' },
+    { id: 'band_kickback', group: 'push', muscle: 'triceps', name: 'Band triceps kickback', cue: 'Stand on the loop, hinge forward, upper arm by your side. Straighten the elbow back and squeeze. Reps per arm.' },
+    { id: 'band_conc_curl',group: 'pull', muscle: 'biceps', name: 'Band concentration curl', cue: 'Sit, loop under one foot, elbow on your inner thigh. Curl up slowly and squeeze. Reps per arm.' },
 
     // Fat-burn: bodyweight moves for circuit days. No band.
     // Counted moves are logged in reps; holds and cardio are timed in seconds.
@@ -98,28 +127,111 @@
     { id: 'russian_twist', group: 'cardio', kind: 'bodyweight', target: [16, 20, 30], name: 'Russian twists',  cue: 'Sit with knees bent, lean back a little. Turn your hands to one hip, then the other. Count both sides.' },
     { id: 'bicycle_crunch',group: 'cardio', kind: 'bodyweight', target: [16, 20, 30], name: 'Bicycle crunches', cue: 'On your back, hands by your ears. Elbow to the opposite knee, switch. Count both sides.' },
     { id: 'superman',      group: 'cardio', kind: 'bodyweight', target: [10, 12, 15], name: 'Superman',        cue: 'Lie face down. Lift arms, chest and legs off the floor, hold a second, lower.' },
+
+    // More no-equipment moves: core, shoulders and triceps.
+    { id: 'crunch',        group: 'cardio', kind: 'bodyweight', target: [15, 20, 25], name: 'Crunches',        cue: 'On your back, knees bent, hands by your ears. Curl your shoulders up, pause, lower slowly.' },
+    { id: 'leg_raise',     group: 'cardio', kind: 'bodyweight', target: [10, 12, 15], name: 'Lying leg raises', cue: 'On your back, hands under your hips. Lift straight legs to vertical, lower slowly without touching the floor.' },
+    { id: 'reverse_crunch',group: 'cardio', kind: 'bodyweight', target: [10, 14, 18], name: 'Reverse crunches', cue: 'On your back, knees bent up. Roll your hips off the floor towards your chest, lower with control.' },
+    { id: 'heel_tap',      group: 'cardio', kind: 'bodyweight', target: [16, 20, 30], name: 'Heel taps',       cue: 'On your back, knees bent, shoulders lifted. Reach side to side to tap each heel. Count both sides.' },
+    { id: 'flutter_kick',  group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Flutter kicks',  cue: 'On your back, legs straight and just off the floor. Kick small and fast, lower back pressed down.' },
+    { id: 'hollow_hold',   group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Hollow hold',    cue: 'On your back, arms overhead. Lift shoulders and legs a little, press your lower back down. Hold.' },
+    { id: 'plank_jack',    group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Plank jacks',    cue: 'High plank. Jump your feet wide and back together, hips steady.' },
+    { id: 'pike_pushup',   group: 'cardio', kind: 'bodyweight', target: [6, 8, 12],   name: 'Pike push-ups',   cue: 'Hips high in an upside-down V. Bend the elbows to bring your head towards the floor, push back up. Works the shoulders.' },
+    { id: 'chair_dip',     group: 'cardio', kind: 'bodyweight', target: [8, 10, 15],  name: 'Chair dips',       cue: 'Hands on the edge of a sturdy chair or bed behind you. Bend the elbows to lower, push back up. Works the triceps.', prop: 'box' },
+
+    // Gym and dumbbell moves. Logged as reps and kilograms.
+    // Chest
+    { id: 'db_bench_press',  group: 'push', muscle: 'chest', kind: 'weights', equip: 'dumbbell', name: 'Dumbbell bench press',  cue: 'Lie on a flat bench, dumbbells over your chest. Lower them to the sides of your chest, press back up.' },
+    { id: 'db_incline_press',group: 'push', muscle: 'chest', kind: 'weights', equip: 'dumbbell', name: 'Incline dumbbell press', cue: 'Bench at about 30 degrees. Lower the dumbbells to your upper chest, press up and together.' },
+    { id: 'db_fly',          group: 'push', muscle: 'chest', kind: 'weights', equip: 'dumbbell', name: 'Dumbbell fly',          cue: 'Lie on a flat bench, arms up with a soft bend. Open wide until you feel a chest stretch, then hug back up.' },
+    { id: 'bb_bench_press',  group: 'push', muscle: 'chest', kind: 'weights', equip: 'barbell',  name: 'Barbell bench press',   cue: 'Eyes under the bar. Lower it to mid chest, press up. Use a spotter or safety bars when it gets heavy.' },
+    { id: 'cable_fly',       group: 'push', muscle: 'chest', kind: 'weights', equip: 'cable',    name: 'Cable crossover',       cue: 'Cables set high, one step forward. Bring your hands together in front of your hips and squeeze the chest.' },
+    { id: 'machine_chest_press', group: 'push', muscle: 'chest', kind: 'weights', equip: 'machine', name: 'Machine chest press', cue: 'Handles at mid chest. Press out without locking the elbows, return slowly.' },
+    // Shoulders
+    { id: 'db_shoulder_press', group: 'push', muscle: 'shoulders', kind: 'weights', equip: 'dumbbell', name: 'Dumbbell shoulder press', cue: 'Seated or standing, dumbbells at shoulder height. Press overhead without arching your back.' },
+    { id: 'arnold_press',      group: 'push', muscle: 'shoulders', kind: 'weights', equip: 'dumbbell', name: 'Arnold press',           cue: 'Start with palms facing you at chin height. Turn the palms out as you press overhead.' },
+    { id: 'db_lateral_raise',  group: 'push', muscle: 'shoulders', kind: 'weights', equip: 'dumbbell', name: 'Dumbbell lateral raise', cue: 'Light dumbbells at your sides. Raise out to shoulder height with soft elbows, lower slowly.' },
+    { id: 'db_front_raise',    group: 'push', muscle: 'shoulders', kind: 'weights', equip: 'dumbbell', name: 'Dumbbell front raise',   cue: 'Dumbbells in front of your thighs. Lift straight arms to shoulder height, lower slowly.' },
+    { id: 'db_rear_fly',       group: 'pull', muscle: 'shoulders', kind: 'weights', equip: 'dumbbell', name: 'Rear delt fly',          cue: 'Hinge forward with a flat back. Raise the dumbbells out to the sides and squeeze your upper back.' },
+    // Triceps
+    { id: 'db_overhead_ext', group: 'push', muscle: 'triceps', kind: 'weights', equip: 'dumbbell', name: 'Overhead dumbbell extension', cue: 'Hold one dumbbell overhead with both hands. Lower it behind your head, elbows up, then straighten.' },
+    { id: 'db_kickback',     group: 'push', muscle: 'triceps', kind: 'weights', equip: 'dumbbell', name: 'Dumbbell kickback',      cue: 'Hinge forward, upper arm by your side. Straighten the elbow back, squeeze, return. Reps per arm.' },
+    { id: 'skull_crusher',   group: 'push', muscle: 'triceps', kind: 'weights', equip: 'dumbbell', name: 'Lying triceps extension', cue: 'Lie on a bench, dumbbells up. Bend only the elbows to lower them beside your head, then straighten.' },
+    { id: 'close_grip_press',group: 'push', muscle: 'triceps', kind: 'weights', equip: 'dumbbell', name: 'Close-grip dumbbell press', cue: 'Lie on a bench, dumbbells touching, palms facing. Lower to your chest and press up with elbows tucked.' },
+    { id: 'cable_pushdown',  group: 'push', muscle: 'triceps', kind: 'weights', equip: 'cable',    name: 'Cable triceps pushdown', cue: 'Rope or bar on a high cable. Elbows pinned to your sides, push down to straight arms.' },
+    // Back
+    { id: 'db_row',         group: 'pull', muscle: 'back', kind: 'weights', equip: 'dumbbell', name: 'One-arm dumbbell row', cue: 'One knee and hand on a bench, back flat. Row the dumbbell to your hip, lower slowly. Reps per arm.' },
+    { id: 'bb_row',         group: 'pull', muscle: 'back', kind: 'weights', equip: 'barbell',  name: 'Barbell row',          cue: 'Hinge to about 45 degrees with a flat back. Pull the bar to your belly button, lower with control.' },
+    { id: 'lat_pulldown_m', group: 'pull', muscle: 'back', kind: 'weights', equip: 'machine',  name: 'Lat pulldown',         cue: 'Wide grip, chest up. Pull the bar to your upper chest, elbows down and back.' },
+    { id: 'cable_row',      group: 'pull', muscle: 'back', kind: 'weights', equip: 'cable',    name: 'Seated cable row',     cue: 'Sit tall with a slight lean. Pull the handle to your belly and squeeze the shoulder blades.' },
+    { id: 'db_pullover',    group: 'pull', muscle: 'back', kind: 'weights', equip: 'dumbbell', name: 'Dumbbell pullover',    cue: 'Lie on a bench holding one dumbbell over your chest. Lower it back over your head, then pull it back up.' },
+    // Biceps
+    { id: 'db_curl',            group: 'pull', muscle: 'biceps', kind: 'weights', equip: 'dumbbell', name: 'Dumbbell curl',         cue: 'Elbows by your sides, palms up. Curl, squeeze, lower for 3 seconds.' },
+    { id: 'db_hammer_curl',     group: 'pull', muscle: 'biceps', kind: 'weights', equip: 'dumbbell', name: 'Dumbbell hammer curl',  cue: 'Palms facing each other. Curl up without swinging, lower slowly.' },
+    { id: 'concentration_curl', group: 'pull', muscle: 'biceps', kind: 'weights', equip: 'dumbbell', name: 'Concentration curl',    cue: 'Sit, elbow against your inner thigh. Curl the dumbbell up, squeeze, lower. Reps per arm.' },
+    { id: 'incline_curl',       group: 'pull', muscle: 'biceps', kind: 'weights', equip: 'dumbbell', name: 'Incline dumbbell curl', cue: 'Lie back on an incline bench, arms hanging straight. Curl up without moving the elbows.' },
+    { id: 'bb_curl',            group: 'pull', muscle: 'biceps', kind: 'weights', equip: 'barbell',  name: 'Barbell curl',          cue: 'Shoulder-width grip, elbows by your sides. Curl the bar up, lower slowly, no swinging.' },
+    // Legs & glutes
+    { id: 'goblet_squat',    group: 'legs', muscle: 'legs',   kind: 'weights', equip: 'dumbbell', name: 'Goblet squat',          cue: 'Hold one dumbbell at your chest. Squat down between your knees, chest up, then stand tall.' },
+    { id: 'bb_squat',        group: 'legs', muscle: 'legs',   kind: 'weights', equip: 'barbell',  name: 'Barbell back squat',    cue: 'Bar on your upper back. Sit back and down to at least parallel, drive up through your heels.' },
+    { id: 'db_lunge',        group: 'legs', muscle: 'legs',   kind: 'weights', equip: 'dumbbell', name: 'Dumbbell lunge',        cue: 'Dumbbells at your sides. Step forward, lower the back knee, push back. Reps per leg.' },
+    { id: 'bulgarian_split', group: 'legs', muscle: 'legs',   kind: 'weights', equip: 'dumbbell', name: 'Bulgarian split squat', cue: 'Back foot on a bench, dumbbells at your sides. Lower straight down on the front leg. Reps per leg.' },
+    { id: 'db_rdl',          group: 'legs', muscle: 'legs',   kind: 'weights', equip: 'dumbbell', name: 'Dumbbell Romanian deadlift', cue: 'Soft knees, push hips back and slide the dumbbells down your thighs. Stand and squeeze.' },
+    { id: 'leg_press',       group: 'legs', muscle: 'legs',   kind: 'weights', equip: 'machine',  name: 'Leg press',             cue: 'Feet shoulder width on the platform. Lower until knees reach 90 degrees, press without locking out.' },
+    { id: 'db_step_up',      group: 'legs', muscle: 'legs',   kind: 'weights', equip: 'dumbbell', name: 'Dumbbell step-up',      cue: 'Step onto a bench or box, drive through the top foot, step down slowly. Reps per leg.' },
+    { id: 'db_calf_raise',   group: 'legs', muscle: 'legs',   kind: 'weights', equip: 'dumbbell', name: 'Dumbbell calf raise',   cue: 'Dumbbells at your sides. Rise onto your toes, pause, lower slowly.' },
+    { id: 'hip_thrust',      group: 'legs', muscle: 'glutes', kind: 'weights', equip: 'barbell',  name: 'Hip thrust',            cue: 'Upper back on a bench, weight across your hips. Drive your hips up until flat, squeeze the glutes.', prop: 'box' },
   ];
 
-  // Ready-made routines.
+  // Ready-made routines, by style.
   const ROUTINES = [
-    { id: 'full_a', name: 'Full body A',       icon: '💪', minutes: 25, desc: 'Squat, push, pull and core.',
+    // Bands at home
+    { id: 'full_a', style: 'band', name: 'Full body A',       icon: '💪', minutes: 25, desc: 'Squat, push, pull and core.',
       exercises: ['squat', 'band_pushup', 'bent_row', 'overhead_press', 'glute_bridge', 'dead_bug'] },
-    { id: 'full_b', name: 'Full body B',       icon: '🔥', minutes: 25, desc: 'Hinge, press, pull and arms.',
+    { id: 'full_b', style: 'band', name: 'Full body B',       icon: '🔥', minutes: 25, desc: 'Hinge, press, pull and arms.',
       exercises: ['rdl', 'chest_press', 'seated_row', 'reverse_lunge', 'biceps_curl', 'triceps_ext', 'bicycle'] },
-    { id: 'full_c', name: 'Full body C',       icon: '🌟', minutes: 30, desc: 'New variations: sumo squats, upright rows, single-arm rows.',
+    { id: 'full_c', style: 'band', name: 'Full body C',       icon: '🌟', minutes: 30, desc: 'New variations: sumo squats, upright rows, single-arm rows.',
       exercises: ['sumo_squat', 'upright_row', 'single_arm_row', 'split_squat', 'hammer_curl', 'overhead_triceps', 'donkey_kick', 'side_leg_raise'] },
-    { id: 'upper',  name: 'Upper body',        icon: '🫸', minutes: 25, desc: 'Chest, back, shoulders and arms.',
+    { id: 'upper',  style: 'band', name: 'Upper body',        icon: '🫸', minutes: 25, desc: 'Chest, back, shoulders and arms.',
       exercises: ['band_pushup', 'bent_row', 'overhead_press', 'pull_apart', 'lateral_raise', 'biceps_curl', 'triceps_ext'] },
-    { id: 'lower',  name: 'Lower body & core', icon: '🦵', minutes: 25, desc: 'Legs, glutes and a strong middle.',
+    { id: 'lower',  style: 'band', name: 'Lower body & core', icon: '🦵', minutes: 25, desc: 'Legs, glutes and a strong middle.',
       exercises: ['squat', 'rdl', 'reverse_lunge', 'lateral_walk', 'glute_bridge', 'mountain_climber'] },
-    { id: 'circuit_a', name: 'Fat-burn circuit A', icon: '⚡', minutes: 20, type: 'circuit', desc: 'No band. Classic moves, timed rounds.',
-      exercises: ['jumping_jack', 'bw_squat', 'pushup', 'mountain_climber_bw', 'bw_lunge', 'plank', 'bicycle_crunch'] },
-    { id: 'circuit_b', name: 'Fat-burn circuit B', icon: '🏃', minutes: 20, type: 'circuit', desc: 'No band. Harder moves, same timed rounds.',
-      exercises: ['high_knees', 'jump_squat', 'burpee', 'skater', 'side_plank', 'wide_pushup'] },
-    { id: 'circuit_c', name: 'Fat-burn circuit C', icon: '🌀', minutes: 25, type: 'circuit', desc: 'No band. Legs, core and push-up variations.',
-      exercises: ['butt_kicks', 'bw_sumo_squat', 'incline_pushup', 'lateral_lunge', 'russian_twist', 'star_jump', 'bw_glute_bridge', 'wall_sit'] },
-    { id: 'quick',  name: 'Quick 10',          icon: '⚡', minutes: 10, desc: 'Short on time? Four moves, two rounds.', sets: 2,
+    { id: 'quick',  style: 'band', name: 'Quick 10',          icon: '⏱️', minutes: 10, desc: 'Short on time? Four band moves, two rounds.', sets: 2,
       exercises: ['squat', 'band_pushup', 'pull_apart', 'glute_bridge'] },
+
+    // Gym and dumbbells
+    { id: 'gym_push',   style: 'gym', name: 'Push day A', icon: '🏋️', minutes: 45, desc: 'Chest, shoulders and triceps with dumbbells.',
+      exercises: ['db_bench_press', 'db_incline_press', 'db_fly', 'db_shoulder_press', 'db_lateral_raise', 'db_overhead_ext', 'db_kickback'] },
+    { id: 'gym_pull',   style: 'gym', name: 'Pull day A', icon: '🧗', minutes: 45, desc: 'Back, rear shoulders and biceps.',
+      exercises: ['db_row', 'lat_pulldown_m', 'cable_row', 'db_rear_fly', 'db_curl', 'db_hammer_curl', 'concentration_curl'] },
+    { id: 'gym_push_b', style: 'gym', name: 'Push day B', icon: '🏋️', minutes: 45, desc: 'Barbell bench, cables and new triceps moves.',
+      exercises: ['bb_bench_press', 'cable_fly', 'arnold_press', 'db_front_raise', 'close_grip_press', 'skull_crusher', 'cable_pushdown'] },
+    { id: 'gym_pull_b', style: 'gym', name: 'Pull day B', icon: '🧗', minutes: 45, desc: 'Barbell rows, pullovers and curl variations.',
+      exercises: ['bb_row', 'db_pullover', 'lat_pulldown_m', 'db_rear_fly', 'bb_curl', 'incline_curl'] },
+    { id: 'gym_legs_a', style: 'gym', name: 'Leg day A', icon: '🦵', minutes: 45, desc: 'Goblet squats, deadlifts, lunges and hip thrusts.',
+      exercises: ['goblet_squat', 'db_rdl', 'db_lunge', 'hip_thrust', 'leg_press', 'db_calf_raise'] },
+    { id: 'gym_legs_b', style: 'gym', name: 'Leg day B', icon: '🦵', minutes: 45, desc: 'Barbell squats, split squats and step-ups.',
+      exercises: ['bb_squat', 'bulgarian_split', 'db_step_up', 'db_rdl', 'db_calf_raise'] },
+    { id: 'gym_full_a', style: 'gym', name: 'Gym full body A', icon: '💪', minutes: 40, desc: 'One move for every muscle, mostly dumbbells.',
+      exercises: ['goblet_squat', 'db_bench_press', 'db_row', 'db_shoulder_press', 'db_rdl', 'db_curl', 'skull_crusher'] },
+    { id: 'gym_full_b', style: 'gym', name: 'Gym full body B', icon: '🔥', minutes: 40, desc: 'Machines, barbell and cables.',
+      exercises: ['leg_press', 'bb_bench_press', 'lat_pulldown_m', 'arnold_press', 'db_lunge', 'db_hammer_curl', 'cable_pushdown'] },
+    { id: 'gym_arms',   style: 'gym', name: 'Arms day', icon: '💪', minutes: 30, desc: 'Biceps and triceps, three variations each.',
+      exercises: ['db_curl', 'skull_crusher', 'incline_curl', 'db_overhead_ext', 'concentration_curl', 'db_kickback'] },
+
+    // HIIT and core, no equipment
+    { id: 'circuit_a', style: 'hiit', name: 'Fat-burn circuit A', icon: '⚡', minutes: 20, type: 'circuit', desc: 'Classic moves, timed rounds.',
+      exercises: ['jumping_jack', 'bw_squat', 'pushup', 'mountain_climber_bw', 'bw_lunge', 'plank', 'bicycle_crunch'] },
+    { id: 'circuit_b', style: 'hiit', name: 'Fat-burn circuit B', icon: '🏃', minutes: 20, type: 'circuit', desc: 'Harder moves, same timed rounds.',
+      exercises: ['high_knees', 'jump_squat', 'burpee', 'skater', 'side_plank', 'wide_pushup'] },
+    { id: 'circuit_c', style: 'hiit', name: 'Fat-burn circuit C', icon: '🌀', minutes: 25, type: 'circuit', desc: 'Legs, core and push-up variations.',
+      exercises: ['butt_kicks', 'bw_sumo_squat', 'incline_pushup', 'lateral_lunge', 'russian_twist', 'star_jump', 'bw_glute_bridge', 'wall_sit'] },
+    { id: 'hiit_upper', style: 'hiit', name: 'No-equipment upper body', icon: '💥', minutes: 20, type: 'circuit', desc: 'Push-up variations, dips and pike push-ups.',
+      exercises: ['pike_pushup', 'chair_dip', 'diamond_pushup', 'shoulder_tap', 'wide_pushup', 'superman', 'plank_jack'] },
+    { id: 'hiit_quick', style: 'hiit', name: 'Quick HIIT 12', icon: '⏱️', minutes: 12, type: 'circuit', desc: 'Short on time? Six hard moves, sweat fast.',
+      exercises: ['jumping_jack', 'burpee', 'mountain_climber_bw', 'jump_squat', 'high_knees', 'plank_jack'] },
+    { id: 'core_blast', style: 'hiit', name: 'Core blast', icon: '🧱', minutes: 15, type: 'circuit', desc: 'Abs and core only, timed rounds.',
+      exercises: ['crunch', 'leg_raise', 'flutter_kick', 'heel_tap', 'russian_twist', 'plank', 'hollow_hold', 'reverse_crunch'] },
   ];
 
   // Coach profile choices.
@@ -159,8 +271,8 @@
   // Coach messages. 'supportive' is the default; 'toughLove' only when picked.
   const MESSAGES = {
     supportive: {
-      fresh:     ['Your first band session is the hardest one. Ten minutes counts. 🌱', 'Grab your loop band. Today is day one.'],
-      planned:   ['Today is a training day. {routine} is ready for you.', 'Bands out, {name}. {routine} today, about {minutes} minutes.'],
+      fresh:     ['Your first session is the hardest one. Ten minutes counts. 🌱', 'Today is day one. Start small and just begin.'],
+      planned:   ['Today is a training day. {routine} is ready for you.', 'Kit ready, {name}? {routine} today, about {minutes} minutes.'],
       doneToday: ['Workout done today. Rest and recover well. ✅', 'Done for today. This is how habits get built.'],
       rest:      ['Rest day. Muscles grow while you recover. 😌', 'No session planned today. A walk or a stretch is a nice bonus.'],
       away:      ['You marked today as away. Your streak is paused, not broken. ✈️', 'Away today. Enjoy it, your progress is safe.'],
@@ -168,10 +280,10 @@
       catchup:   ['{left} more to hit this week\'s goal. Today is a good day for one.', 'You can still make this week. {left} to go.'],
       gap:       ['It\'s been {days} days. A Quick 10 keeps the habit alive.', 'No guilt, just start small today. Even 10 minutes resets things.'],
       finished:  ['Nice work. That\'s {count} workouts logged. 💪', 'Session saved. Every one of these adds up.'],
-      tomorrow:  ['Put your band out tonight and the hard part is done. 💪', 'Sleep well, {name}. Tomorrow\'s session is ready for you.', 'One more step for your streak tomorrow. You\'ve got this.'],
+      tomorrow:  ['Lay out your kit tonight and the hard part is done. 💪', 'Sleep well, {name}. Tomorrow\'s session is ready for you.', 'One more step for your streak tomorrow. You\'ve got this.'],
     },
     toughLove: {
-      fresh:     ['The band is sitting there. Pick it up. Day one starts now.', 'No more "tomorrow". 10 minutes. Go.'],
+      fresh:     ['Your workout is waiting. Day one starts now.', 'No more "tomorrow". 10 minutes. Go.'],
       planned:   ['Training day. {routine}. No negotiating.', '{name}, {routine} is on the plan. Get it done.'],
       doneToday: ['Done today. Don\'t get comfy, same again next time.', 'Box ticked. Recover and come back stronger.'],
       rest:      ['Rest day. Earned it? Then rest properly.', 'Recovery day. Sleep, eat, come back hungry.'],
@@ -180,25 +292,57 @@
       catchup:   ['{left} short this week. Today fixes that.', '{left} to go. The week isn\'t over. Move.'],
       gap:       ['{days} days off. That\'s enough rest.', '{days} days. Excuses don\'t build muscle. Today.'],
       finished:  ['Logged. That\'s {count}. Keep stacking.', 'Good. Now do it again next session.'],
-      tomorrow:  ['Tomorrow is decided. Just show up.', 'Plan\'s set, {name}. No thinking tomorrow, just doing.', 'Band out tonight. No excuses in the morning.'],
+      tomorrow:  ['Tomorrow is decided. Just show up.', 'Plan\'s set, {name}. No thinking tomorrow, just doing.', 'Kit out tonight. No excuses in the morning.'],
     },
   };
 
-  function getExercise(id) { return EXERCISES.find(e => e.id === id) || null; }
+  const EX_BY_ID = {};
+  EXERCISES.forEach(e => { EX_BY_ID[e.id] = e; });
+  function getExercise(id) { return EX_BY_ID[id] || null; }
   function getRoutine(id)  { return ROUTINES.find(r => r.id === id) || null; }
   function isTimed(id)     { const e = getExercise(id); return !!(e && e.unit === 'sec'); }
   function isBodyweight(id){ const e = getExercise(id); return !!(e && e.kind === 'bodyweight'); }
+  // Gym moves are logged with a weight in kilograms instead of a band.
+  function isWeights(id)   { const e = getExercise(id); return !!(e && e.kind === 'weights'); }
+  function styleOf(id)     { const e = getExercise(id); return !e ? 'band' : e.kind === 'weights' ? 'gym' : e.kind === 'bodyweight' ? 'hiit' : 'band'; }
   function unitOf(id)      { return isTimed(id) ? 'sec' : 'reps'; }
   // Which muscles a move mainly works. Band moves use their group;
   // no-band moves are mapped here so tomorrow's plan can avoid them.
   const WORKS = {
-    pushup: 'push', incline_pushup: 'push', wide_pushup: 'push', diamond_pushup: 'push',
+    pushup: 'push', incline_pushup: 'push', wide_pushup: 'push', diamond_pushup: 'push', pike_pushup: 'push', chair_dip: 'push',
+    crunch: 'core', leg_raise: 'core', reverse_crunch: 'core', heel_tap: 'core', flutter_kick: 'core', hollow_hold: 'core',
     bw_squat: 'legs', bw_sumo_squat: 'legs', jump_squat: 'legs', bw_lunge: 'legs', lateral_lunge: 'legs',
     calf_raise: 'legs', bw_glute_bridge: 'legs', skater: 'legs', wall_sit: 'legs',
     superman: 'pull', plank: 'core', side_plank: 'core', shoulder_tap: 'core', russian_twist: 'core',
     bicycle_crunch: 'core', star_jump: 'legs', mountain_climber_bw: 'core',
   };
   function muscleOf(id) { if (WORKS[id]) return WORKS[id]; const e = getExercise(id); return e ? e.group : 'cardio'; }
+  // The main muscle, in finer detail, for browsing and swapping variations.
+  const DETAIL = {
+    squat: 'legs', rdl: 'legs', glute_bridge: 'glutes', reverse_lunge: 'legs', lateral_walk: 'glutes', kickback: 'glutes',
+    clamshell: 'glutes', good_morning: 'legs', band_pushup: 'chest', chest_press: 'chest', overhead_press: 'shoulders',
+    lateral_raise: 'shoulders', triceps_ext: 'triceps', bent_row: 'back', seated_row: 'back', pull_apart: 'back',
+    face_pull: 'shoulders', lat_pulldown: 'back', biceps_curl: 'biceps', pallof_press: 'core', dead_bug: 'core',
+    mountain_climber: 'core', bicycle: 'core', sumo_squat: 'legs', split_squat: 'legs', side_leg_raise: 'glutes',
+    donkey_kick: 'glutes', front_raise: 'shoulders', upright_row: 'shoulders', overhead_triceps: 'triceps',
+    hammer_curl: 'biceps', single_arm_row: 'back', woodchop: 'core',
+    jumping_jack: 'cardio', high_knees: 'cardio', butt_kicks: 'cardio', star_jump: 'cardio', burpee: 'cardio', skater: 'cardio',
+    plank_jack: 'cardio', mountain_climber_bw: 'core', plank: 'core', side_plank: 'core', shoulder_tap: 'core',
+    russian_twist: 'core', bicycle_crunch: 'core', crunch: 'core', leg_raise: 'core', reverse_crunch: 'core',
+    heel_tap: 'core', flutter_kick: 'core', hollow_hold: 'core', wall_sit: 'legs', pushup: 'chest',
+    incline_pushup: 'chest', wide_pushup: 'chest', diamond_pushup: 'triceps', bw_squat: 'legs', bw_sumo_squat: 'legs',
+    jump_squat: 'legs', bw_lunge: 'legs', lateral_lunge: 'legs', calf_raise: 'legs', bw_glute_bridge: 'glutes',
+    superman: 'back', pike_pushup: 'shoulders', chair_dip: 'triceps',
+  };
+  function detailOf(id) { const e = getExercise(id); return (e && e.muscle) || DETAIL[id] || (e && e.group === 'core' ? 'core' : 'cardio'); }
+  // Other moves for the same muscle, in any style: the gym ones first when
+  // the move itself is a gym move, and so on.
+  function variationsOf(id) {
+    const m = detailOf(id), st = styleOf(id);
+    return EXERCISES.filter(e => e.id !== id && detailOf(e.id) === m)
+      .sort((a, b) => (styleOf(a.id) === st ? 0 : 1) - (styleOf(b.id) === st ? 0 : 1)).map(e => e.id);
+  }
+  function routineStyle(r) { return (r && r.style) || 'band'; }
   // Reps to aim for in one circuit interval, by level.
   function targetReps(id, level) {
     const e = getExercise(id);
@@ -218,8 +362,9 @@
     return text;
   }
 
-  const WorkoutData = { BANDS, GROUPS, EXERCISES, ROUTINES, GOALS, LEVELS, FEELS, AWAY_REASONS, MILESTONES, MESSAGES, CIRCUIT,
-                        getExercise, getRoutine, getBand, message, isTimed, isBodyweight, unitOf, targetReps, muscleOf, circuitFor };
+  const WorkoutData = { BANDS, GROUPS, STYLES, MUSCLES, EQUIP, EXERCISES, ROUTINES, GOALS, LEVELS, FEELS, AWAY_REASONS, MILESTONES, MESSAGES, CIRCUIT,
+                        getExercise, getRoutine, getBand, message, isTimed, isBodyweight, isWeights, styleOf, unitOf, targetReps,
+                        muscleOf, detailOf, variationsOf, routineStyle, circuitFor };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = WorkoutData;
   else root.WorkoutData = WorkoutData;
