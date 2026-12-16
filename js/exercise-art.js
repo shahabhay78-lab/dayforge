@@ -22,6 +22,7 @@
   const SHOULDER_W = 7, HIP_W = 4;   // half widths in front view
   const VIEWBOX = '0 -10 100 106';
   const BAND = '#ef4444';
+  const CABLE = '#8a8f98';
 
   const rad = d => d * Math.PI / 180;
   const dir = a => [Math.sin(rad(a)), -Math.cos(rad(a))];
@@ -320,7 +321,162 @@
         leg1: { u: -90, f: -90, foot: 180 }, leg2: { u: -88, f: -88, foot: 180 } },
       { view: 'side', hip: [42, 88], t: 74, headTilt: 0, arm1: { u: 68, f: 68 }, arm2: { u: 70, f: 70 },
         leg1: { u: -76, f: -76, foot: 180 }, leg2: { u: -78, f: -78, foot: 180 } } ] },
+
+    // ---------- More no-equipment moves ----------
+    crunch: { frames: [
+      P(LIE, { hip: [56, 86], t: -90, arm1: { u: -58, f: 102 }, arm2: { u: -62, f: 98 }, leg1: { to: [72, 90], bend: -1 }, leg2: { to: [70, 90], bend: -1 } }),
+      P(LIE, { hip: [56, 86], t: -66, arm1: { u: -34, f: 126 }, arm2: { u: -38, f: 122 }, leg1: { to: [72, 90], bend: -1 }, leg2: { to: [70, 90], bend: -1 } }) ] },
+    leg_raise: { frames: [
+      P(LIE, { arm1: { u: 90, f: 90 }, arm2: { u: 92, f: 92 }, leg1: { u: 84, f: 84, foot: 0 }, leg2: { u: 86, f: 86, foot: 0 } }),
+      P(LIE, { arm1: { u: 90, f: 90 }, arm2: { u: 92, f: 92 }, leg1: { u: 8, f: 8, foot: 90 }, leg2: { u: 10, f: 10, foot: 90 } }) ] },
+    reverse_crunch: { frames: [
+      P(LIE, { arm1: { u: 90, f: 90 }, arm2: { u: 92, f: 92 }, leg1: { u: 40, f: 120 }, leg2: { u: 42, f: 122 } }),
+      P(LIE, { hip: [58, 82], t: -100, arm1: { u: 90, f: 90 }, arm2: { u: 92, f: 92 }, leg1: { u: -10, f: 70 }, leg2: { u: -8, f: 72 } }) ] },
+    heel_tap: { speed: 700, frames: [
+      P(LIE, { t: -74, arm1: { u: 96, f: 96 }, arm2: { u: 86, f: 86 }, leg1: { to: [72, 90], bend: -1 }, leg2: { to: [70, 90], bend: -1 } }),
+      P(LIE, { t: -74, arm1: { u: 86, f: 86 }, arm2: { u: 96, f: 96 }, leg1: { to: [72, 90], bend: -1 }, leg2: { to: [70, 90], bend: -1 } }) ] },
+    flutter_kick: { speed: 450, frames: [
+      P(LIE, { arm1: { u: 90, f: 90 }, arm2: { u: 92, f: 92 }, leg1: { u: 76, f: 76, foot: 0 }, leg2: { u: 88, f: 88, foot: 0 } }),
+      P(LIE, { arm1: { u: 90, f: 90 }, arm2: { u: 92, f: 92 }, leg1: { u: 88, f: 88, foot: 0 }, leg2: { u: 76, f: 76, foot: 0 } }) ] },
+    hollow_hold: { frames: [
+      P(LIE, { hip: [56, 87], t: -80, arm1: { u: -102, f: -102 }, arm2: { u: -104, f: -104 }, leg1: { u: 80, f: 80, foot: 0 }, leg2: { u: 82, f: 82, foot: 0 } }),
+      P(LIE, { hip: [56, 87], t: -78, arm1: { u: -100, f: -100 }, arm2: { u: -102, f: -102 }, leg1: { u: 78, f: 78, foot: 0 }, leg2: { u: 80, f: 80, foot: 0 } }) ] },
+    plank_jack: { speed: 550, frames: [
+      PLANK_UP,
+      P(PLANK_UP, { hip: [41.2, 72], leg1: { to: [10, 89], foot: 160 }, leg2: { to: [4, 89], foot: 160 } }) ] },
+    pike_pushup: { frames: [
+      { view: 'side', hip: [44, 56], t: 150, arm1: { to: [66, 90], bend: 1 }, arm2: { to: [64, 90], bend: 1 },
+        leg1: { to: [30, 90], foot: 160 }, leg2: { to: [28, 90], foot: 160 } },
+      { view: 'side', hip: [46, 58], t: 165, arm1: { to: [66, 90], bend: 1 }, arm2: { to: [64, 90], bend: 1 },
+        leg1: { to: [30, 90], foot: 160 }, leg2: { to: [28, 90], foot: 160 } } ] },
+    chair_dip: { prop: 'box', box: [20, 66, 38], frames: [
+      { view: 'side', hip: [40, 68], t: 0, arm1: { to: [35, 66], bend: -1 }, arm2: { to: [33, 66], bend: -1 },
+        leg1: { to: [70, 90] }, leg2: { to: [68, 90] } },
+      { view: 'side', hip: [40, 78], t: 0, arm1: { to: [35, 66], bend: -1 }, arm2: { to: [33, 66], bend: -1 },
+        leg1: { to: [70, 90] }, leg2: { to: [68, 90] } } ] },
+
+    // ---------- More band variations ----------
+    band_fly: { band: [['pole', 'w1']], pole: [14, 34], prop: 'pole', frames: [
+      P(STAND, { arm1: { u: -112, f: -98 }, arm2: { u: -116, f: -102 } }),
+      P(STAND, { arm1: { u: 88, f: 92 }, arm2: { u: 90, f: 94 } }) ] },
+    band_incline_press: { band: [['w1', 's'], ['w2', 's']], frames: [
+      P(STAND, { arm1: { to: [58, 34], bend: 1 }, arm2: { to: [56, 35], bend: 1 } }),
+      P(STAND, { arm1: { to: [70, 6] }, arm2: { to: [68, 7] } }) ] },
+    band_kickback: { band: [['a1', 'w1']], frames: [
+      P(STAND, { hip: [45, 55], t: 62, arm1: { u: 236, f: 175 }, arm2: { u: 182, f: 182 } }),
+      P(STAND, { hip: [45, 55], t: 62, arm1: { u: 236, f: 236 }, arm2: { u: 182, f: 182 } }) ] },
+    band_conc_curl: { band: [['a1', 'w1']], prop: 'box', box: [24, 72, 42], frames: [
+      { view: 'side', hip: [36, 70], t: 30, arm1: { u: 172, f: 172 }, arm2: { u: 150, f: 160 }, leg1: { u: 90, f: 180 }, leg2: { u: 92, f: 182 } },
+      { view: 'side', hip: [36, 70], t: 30, arm1: { u: 172, f: 30 }, arm2: { u: 150, f: 160 }, leg1: { u: 90, f: 180 }, leg2: { u: 92, f: 182 } } ] },
   };
+
+  // ---------- Gym moves: same bodies, with dumbbells, a barbell or a machine ----------
+  // Lying on a flat bench, head to the left, feet on the floor.
+  const BENCH = [20, 66, 74];
+  const BLIE = { view: 'side', hip: [58, 70], t: -90, leg1: { to: [76, 90], bend: -1 }, leg2: { to: [74, 90], bend: -1 } };
+  // Sitting back on an incline bench.
+  const SLOPE = [62, 74, 28, 48, 54, 74];
+  const INC = { view: 'side', hip: [58, 72], t: -55, leg1: { to: [76, 90], bend: -1 }, leg2: { to: [74, 90], bend: -1 } };
+  // Sitting upright on a box or machine seat.
+  const SEAT = { view: 'side', hip: [40, 70], t: 0, leg1: { u: 90, f: 180 }, leg2: { u: 92, f: 182 } };
+  const DB2 = [{ db: 'w1' }, { db: 'w2' }];
+  const DB1 = [{ db: 'w1' }];
+  const BAR = [{ bar: 'w1' }];
+  const withKit = (id, kit, extra) => Object.assign({}, ART[id], { band: [], kit }, extra || {});
+  const HANG = { arm1: { u: 180, f: 180 }, arm2: { u: 182, f: 182 } };
+
+  Object.assign(ART, {
+    // Chest
+    db_bench_press: { bench: BENCH, kit: DB2, frames: [
+      P(BLIE, { arm1: { u: 112, f: 2 }, arm2: { u: 116, f: 6 } }),
+      P(BLIE, { arm1: { u: 18, f: 18 }, arm2: { u: 20, f: 20 } }) ] },
+    db_incline_press: { slope: SLOPE, kit: DB2, frames: [
+      P(INC, { arm1: { u: 140, f: 20 }, arm2: { u: 144, f: 24 } }),
+      P(INC, { arm1: { u: 22, f: 22 }, arm2: { u: 24, f: 24 } }) ] },
+    db_fly: { bench: BENCH, kit: DB2, frames: [
+      P(BLIE, { arm1: { u: 18, f: 18 }, arm2: { u: 20, f: 20 } }),
+      P(BLIE, { arm1: { u: 112, f: 96 }, arm2: { u: 116, f: 100 } }) ] },
+    bb_bench_press: { bench: BENCH, kit: BAR, frames: [
+      P(BLIE, { arm1: { u: 112, f: 2 }, arm2: { u: 116, f: 6 } }),
+      P(BLIE, { arm1: { u: 18, f: 18 }, arm2: { u: 20, f: 20 } }) ] },
+    cable_fly: { cable: true, poles: [6, 94], band: [[[6, 2], 'w2'], [[94, 2], 'w1']], frames: [
+      P(FSTAND, { arm1: { u: 62, f: 72 }, arm2: { u: -62, f: -72 } }),
+      P(FSTAND, { arm1: { to: [53, 60] }, arm2: { to: [47, 60] } }) ] },
+    machine_chest_press: { prop: 'box', box: [30, 72, 48], kit: [{ grip: 'w1' }], frames: [
+      P(SEAT, { arm1: { to: [50, 46], bend: 1 }, arm2: { to: [48, 47], bend: 1 } }),
+      P(SEAT, { arm1: { to: [66, 45] }, arm2: { to: [64, 46] } }) ] },
+    // Shoulders
+    db_shoulder_press: withKit('overhead_press', DB2),
+    arnold_press: { kit: DB2, frames: [
+      P(STAND, { arm1: { to: [55, 27], bend: 1 }, arm2: { to: [53, 28], bend: 1 } }),
+      P(STAND, { arm1: { to: [53, -1], bend: -1 }, arm2: { to: [51, -1], bend: -1 } }) ] },
+    db_lateral_raise: withKit('lateral_raise', DB2),
+    db_front_raise: withKit('front_raise', DB2),
+    db_rear_fly: { kit: DB2, frames: [
+      P(STAND, { hip: [45, 55], t: 62, arm1: { u: 180, f: 180 }, arm2: { u: 182, f: 182 } }),
+      P(STAND, { hip: [45, 55], t: 62, arm1: { u: 214, f: 220 }, arm2: { u: 216, f: 222 } }) ] },
+    // Triceps
+    db_overhead_ext: withKit('overhead_triceps', DB1),
+    db_kickback: withKit('band_kickback', DB1),
+    skull_crusher: { bench: BENCH, kit: DB2, frames: [
+      P(BLIE, { arm1: { u: 14, f: 14 }, arm2: { u: 16, f: 16 } }),
+      P(BLIE, { arm1: { u: 14, f: -118 }, arm2: { u: 16, f: -116 } }) ] },
+    close_grip_press: { bench: BENCH, kit: DB1, frames: [
+      P(BLIE, { arm1: { u: 132, f: 8 }, arm2: { u: 134, f: 10 } }),
+      P(BLIE, { arm1: { u: 10, f: 10 }, arm2: { u: 12, f: 12 } }) ] },
+    cable_pushdown: { cable: true, prop: 'pole', pole: [82, 2], band: [['pole', 'w1']], frames: [
+      P(STAND, { arm1: { u: 176, f: 40 }, arm2: { u: 178, f: 42 } }),
+      P(STAND, { arm1: { u: 176, f: 172 }, arm2: { u: 178, f: 174 } }) ] },
+    // Back
+    db_row: Object.assign(withKit('single_arm_row', DB1), { prop: 'box', box: [56, 67, 86] }),
+    bb_row: withKit('bent_row', BAR),
+    lat_pulldown_m: { cable: true, prop: 'box', box: [30, 72, 48], band: [[[48, -6], 'w1']], kit: [{ grip: 'w1' }], frames: [
+      P(SEAT, { t: -6, arm1: { to: [48, 18] }, arm2: { to: [46, 19] } }),
+      P(SEAT, { t: -10, arm1: { to: [44, 40], bend: -1 }, arm2: { to: [42, 41], bend: -1 } }) ] },
+    cable_row: Object.assign(withKit('seated_row', [{ grip: 'w1' }]), { cable: true, prop: 'pole', pole: [90, 78], band: [['pole', 'w1']] }),
+    db_pullover: { bench: BENCH, kit: DB1, frames: [
+      P(BLIE, { arm1: { u: 8, f: 8 }, arm2: { u: 10, f: 10 } }),
+      P(BLIE, { arm1: { u: -76, f: -82 }, arm2: { u: -74, f: -80 } }) ] },
+    // Biceps
+    db_curl: withKit('biceps_curl', DB2),
+    db_hammer_curl: withKit('hammer_curl', DB2),
+    concentration_curl: withKit('band_conc_curl', DB1),
+    incline_curl: { slope: SLOPE, kit: DB2, frames: [
+      P(INC, { arm1: { u: 186, f: 186 }, arm2: { u: 188, f: 188 } }),
+      P(INC, { arm1: { u: 186, f: 40 }, arm2: { u: 188, f: 42 } }) ] },
+    bb_curl: withKit('biceps_curl', BAR),
+    // Legs & glutes
+    goblet_squat: { kit: DB1, frames: [
+      P(STAND, { arm1: { ru: 150, rf: 8 }, arm2: { ru: 154, rf: 12 } }),
+      P(STAND, { hip: SQUAT_DOWN_HIP, t: 32, arm1: { ru: 150, rf: 8 }, arm2: { ru: 154, rf: 12 } }) ] },
+    bb_squat: { kit: [{ bar: 's' }], frames: [
+      P(STAND, { arm1: { ru: 200, rf: -20 }, arm2: { ru: 204, rf: -16 } }),
+      P(STAND, { hip: SQUAT_DOWN_HIP, t: 35, arm1: { ru: 200, rf: -20 }, arm2: { ru: 204, rf: -16 } }) ] },
+    db_lunge: { kit: DB2, frames: [
+      P(STAND, Object.assign({ leg1: { to: [56, 90] }, leg2: { to: [50, 90] } }, HANG)),
+      P(STAND, Object.assign({ hip: [46, 70], leg1: { to: [58, 90] }, leg2: { to: [26, 89], bend: -1, foot: 160 } }, HANG)) ] },
+    bulgarian_split: { kit: DB2, prop: 'box', box: [14, 72, 32], frames: [
+      P(STAND, Object.assign({ hip: [50, 54], leg1: { to: [62, 90] }, leg2: { to: [30, 72], bend: -1, foot: 160 } }, HANG)),
+      P(STAND, Object.assign({ hip: [48, 66], leg1: { to: [62, 90] }, leg2: { to: [30, 72], bend: -1, foot: 160 } }, HANG)) ] },
+    db_rdl: withKit('rdl', DB2),
+    leg_press: { slope: [54, 80, 24, 60, 40, 74], frames: [
+      { view: 'side', hip: [50, 78], t: -58, arm1: { u: 150, f: 150 }, arm2: { u: 152, f: 152 },
+        leg1: { to: [60, 54], bend: -1, foot: 30 }, leg2: { to: [58, 55], bend: -1, foot: 30 } },
+      { view: 'side', hip: [50, 78], t: -58, arm1: { u: 150, f: 150 }, arm2: { u: 152, f: 152 },
+        leg1: { to: [74, 50], bend: -1, foot: 30 }, leg2: { to: [72, 51], bend: -1, foot: 30 } } ] },
+    db_step_up: { kit: DB2, prop: 'box', box: [56, 74, 80], frames: [
+      P(STAND, Object.assign({ hip: [48, 54], leg1: { to: [62, 74], bend: -1 }, leg2: { to: [46, 90] } }, HANG)),
+      P(STAND, Object.assign({ hip: [60, 38], leg1: { to: [64, 74] }, leg2: { to: [56, 70], bend: -1 } }, HANG)) ] },
+    db_calf_raise: withKit('calf_raise', DB2, { frames: [P(STAND, HANG), P(STAND, Object.assign({ hip: [50, 48.5], leg1: { to: [52, 86.5], foot: 140 }, leg2: { to: [48, 86.5], foot: 140 } }, HANG))] }),
+    hip_thrust: { prop: 'box', box: [6, 76, 24], kit: [{ bar: 'h' }], frames: [
+      { view: 'side', hip: [44, 86], t: -70, arm1: { u: 120, f: 100 }, arm2: { u: 122, f: 102 }, leg1: { to: [66, 90], bend: -1 }, leg2: { to: [64, 90], bend: -1 } },
+      { view: 'side', hip: [46, 72], t: -88, arm1: { u: 120, f: 100 }, arm2: { u: 122, f: 102 }, leg1: { to: [66, 90], bend: -1 }, leg2: { to: [64, 90], bend: -1 } } ] },
+  });
+
+  (function fixGymCurl() {
+    // The concentration curl uses the band version's body without the band.
+    ART.concentration_curl.band = [];
+  })();
 
   // Static frame used when motion is reduced, and for thumbnails in tests.
   function frameCount(id) { return ART[id] ? ART[id].frames.length : 0; }
@@ -380,6 +536,10 @@
     if (art.prop === 'pole') { const pl = art.pole || [90, 30]; parts.push(`<line class="pole" x1="${pl[0]}" y1="-6" x2="${pl[0]}" y2="${FLOOR + 1}" />`); }
     if (art.prop === 'wall') parts.push(`<line class="pole" x1="${art.wall}" y1="-6" x2="${art.wall}" y2="${FLOOR + 1}" />`);
     if (art.prop === 'box') { const b = art.box; parts.push(`<polyline class="pole" fill="none" points="${b[0]},${FLOOR + 1} ${b[0]},${b[1]} ${b[2]},${b[1]} ${b[2]},${FLOOR + 1}" />`); }
+    // Gym kit: a flat bench, a sloped bench or platform, and machine columns.
+    if (art.bench) { const b = art.bench; parts.push(`<polyline class="bench" fill="none" points="${b[0] + 3},${FLOOR + 1} ${b[0] + 3},${b[2]} ${b[0]},${b[2]} ${b[1]},${b[2]} ${b[1] - 3},${b[2]} ${b[1] - 3},${FLOOR + 1}" />`); }
+    if (art.slope) { const b = art.slope; parts.push(`<line class="bench" x1="${b[0]}" y1="${b[1]}" x2="${b[2]}" y2="${b[3]}" />`, `<line class="bench" x1="${b[4]}" y1="${FLOOR + 1}" x2="${b[4]}" y2="${b[5]}" />`); }
+    (art.poles || []).forEach(x => parts.push(`<line class="pole" x1="${x}" y1="-6" x2="${x}" y2="${FLOOR + 1}" />`));
     // Far limbs first
     const limbs = (side, op) => {
       const s = side === 1 ? [J.S1, J.E1, J.W1, J.H1, J.K1, J.A1, J.F1] : [J.S2, J.E2, J.W2, J.H2, J.K2, J.A2, J.F2];
@@ -394,11 +554,23 @@
     parts.push(`<line class="lb" ${lineAttrs(J.S, J.N)} />`);
     parts.push(`<circle class="hd" cx="${r1(J.C[0])}" cy="${r1(J.C[1])}" r="${LEN.head}" />`);
     parts.push(limbs(1, 1));
-    // Band on top
+    // Band (or cable) on top
+    if (art.cable) bandColor = CABLE;
     (art.band || []).forEach(b => {
       if (b.ring) { const q = point(J, b.ring, art); parts.push(`<circle class="bd" stroke="${bandColor}" cx="${r1(q[0])}" cy="${r1(q[1])}" r="3.4" />`); return; }
       const pts = b.map(n => point(J, n, art));
       parts.push(`<polyline class="bd" stroke="${bandColor}" points="${pts.map(q => r1(q[0]) + ',' + r1(q[1])).join(' ')}" />`);
+    });
+    // Weights in the hands (or on the back / hips)
+    (art.kit || []).forEach(k => {
+      if (k.db) { const q = point(J, k.db, art); const x = r1(q[0]), y = r1(q[1]);
+        parts.push(`<g class="kit"><line x1="${r1(x - 3.4)}" y1="${y}" x2="${r1(x + 3.4)}" y2="${y}" stroke-width="1.6" />` +
+                   `<line x1="${r1(x - 3.4)}" y1="${r1(y - 2.6)}" x2="${r1(x - 3.4)}" y2="${r1(y + 2.6)}" stroke-width="2.6" />` +
+                   `<line x1="${r1(x + 3.4)}" y1="${r1(y - 2.6)}" x2="${r1(x + 3.4)}" y2="${r1(y + 2.6)}" stroke-width="2.6" /></g>`); }
+      if (k.bar) { const q = point(J, k.bar, art);
+        parts.push(`<g class="kit"><circle cx="${r1(q[0])}" cy="${r1(q[1])}" r="6.5" fill="none" stroke-width="2.4" /><circle cx="${r1(q[0])}" cy="${r1(q[1])}" r="1.4" /></g>`); }
+      if (k.grip) { const q = point(J, k.grip, art);
+        parts.push(`<g class="kit"><circle cx="${r1(q[0])}" cy="${r1(q[1])}" r="2.2" /></g>`); }
     });
     return parts.join('');
   }

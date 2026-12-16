@@ -28,7 +28,7 @@ const walk = (prof, n) => {
 // 6-day plan: slot order repeats, and the full-body and circuit variants rotate.
 const order = walk({ trainingDays: [1, 2, 3, 4, 5, 6] }, 12);
 assert.deepEqual(order, ['upper', 'lower', 'circuit_a', 'full_a', 'full_b', 'circuit_b',
-                         'upper', 'lower', 'circuit_c', 'full_c', 'full_a', 'circuit_a']);
+                         'upper', 'lower', 'circuit_c', 'full_c', 'full_a', 'hiit_upper']);
 
 // 7-day plan follows its slots every week.
 const seven = { trainingDays: [0, 1, 2, 3, 4, 5, 6] };

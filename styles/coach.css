@@ -385,6 +385,9 @@ textarea.input { resize: vertical; min-height: 70px; }
 .ex-art .bd  { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .ex-art .fl  { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: round; }
 .ex-art .pole { stroke: #A07850; stroke-width: 3; stroke-linecap: round; }
+.ex-art .bench { fill: none; stroke: #A07850; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ex-art .kit { stroke: #475569; fill: #475569; stroke-linecap: round; }
+.card.hero .ex-art .kit { stroke: #e2e8f0; fill: #e2e8f0; }
 .art-thumb {
   flex-shrink: 0; width: 76px; height: 76px; padding: 4px; border-radius: 12px;
   background: var(--card-2); border: none; cursor: zoom-in;
