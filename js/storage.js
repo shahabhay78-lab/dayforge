@@ -1,15 +1,16 @@
 /* ============================================
-   storage.js — localStorage persistence layer
+   storage.js — localStorage persistence layer (synced to the
+   cloud by firebase.js for every df_ key)
    ============================================ */
 
 const Storage = (() => {
   const KEYS = {
-    APP_STATE:    'df_app_state',
-    STREAKS:      'df_streaks',
-    REWARDS:      'df_rewards',
-    DAY_PREFIX:   'df_day_',
-    TASKS_PREFIX: 'df_tasks_',
-    WEEK_REWARDS: 'df_week_rewards',
+    APP_STATE:      'df_app_state',
+    COACH:          'df_coach',
+    WORKOUT_PREFIX: 'df_workouts_',
+    DRAFT:          'df_workout_draft',
+    AWAY:           'df_away',
+    WEIGHTS:        'df_weights',
   };
 
   const DEFAULT_STATE = {
@@ -30,13 +31,6 @@ const Storage = (() => {
     fcmToken:        null, // push-notification device token, set automatically once permission is granted
   };
 
-  const DEFAULT_STREAKS = {
-    daily:          0,
-    dailyLastDate:  null,
-    exercise:       0,
-    exerciseLastDate: null,
-    exerciseSkippedDays: 0, // consecutive skips
-  };
 
   // --- Generic helpers ---
   function get(key, defaultVal) {
@@ -67,6 +61,12 @@ const Storage = (() => {
     }
   }
 
+  function storageKeys() {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    return keys.filter(Boolean);
+  }
+
   function remove(key) {
     localStorage.removeItem(key);
   }
@@ -76,111 +76,102 @@ const Storage = (() => {
   function setState(partial)        { set(KEYS.APP_STATE, { ...getState(), ...partial }); }
   function isSetupComplete()        { return getState().setupComplete; }
 
-  // --- Streaks ---
-  function getStreaks()             { return { ...DEFAULT_STREAKS, ...get(KEYS.STREAKS, {}) }; }
-  function setStreaks(partial)      { set(KEYS.STREAKS, { ...getStreaks(), ...partial }); }
+  // ==============================================
+  // Workout coach data
+  // All keys start with df_ so they sync to the cloud like everything else.
+  // Nothing here deletes a key: the cloud listener would put a deleted key
+  // straight back, so removals are written as updated lists instead.
+  // ==============================================
 
-  function updateDailyStreak() {
-    const s   = getStreaks();
-    const today = todayStr();
-    if (s.dailyLastDate === today) return s; // already counted
-    const yesterday = offsetDateStr(-1);
-    const streak = s.dailyLastDate === yesterday ? s.daily + 1 : 1;
-    const updated = { ...s, daily: streak, dailyLastDate: today };
-    set(KEYS.STREAKS, updated);
-    return updated;
+  const DEFAULT_COACH = {
+    setupDone:    false,
+    goal:         'tone',          // strength | tone | active
+    level:        'returning',     // new | returning | regular
+    trainingDays: [1, 3, 5],       // 0 = Sunday … 6 = Saturday
+    reminderOn:   true,
+    reminderTime: '07:30',
+    bands:        [2, 3, 4],       // band levels owned (1–5)
+  };
+
+  function getCoach()          { return { ...DEFAULT_COACH, ...get(KEYS.COACH, {}) }; }
+  function setCoach(partial)   { set(KEYS.COACH, { ...getCoach(), ...partial }); }
+
+  // Workouts are stored one key per month: df_workouts_YYYY-MM = { items: [...] }
+  function workoutKey(dateStr) { return KEYS.WORKOUT_PREFIX + dateStr.slice(0, 7); }
+  function getWorkoutsForMonth(ym) {
+    const raw = get(KEYS.WORKOUT_PREFIX + ym, null);
+    return raw && raw.items ? raw.items : [];
+  }
+  function getAllWorkouts() {
+    const all = [];
+    storageKeys()
+      .filter(k => k.startsWith(KEYS.WORKOUT_PREFIX))
+      .forEach(k => {
+        const raw = get(k, null);
+        if (raw && Array.isArray(raw.items)) all.push(...raw.items);
+      });
+    return all.sort((a, b) => a.date === b.date
+      ? String(a.startedAt || '').localeCompare(String(b.startedAt || ''))
+      : a.date.localeCompare(b.date));
+  }
+  function saveWorkout(workout) {
+    // Remove it from whichever month it was in (its date may have changed)
+    storageKeys()
+      .filter(k => k.startsWith(KEYS.WORKOUT_PREFIX))
+      .forEach(k => {
+        const raw = get(k, null);
+        if (raw && Array.isArray(raw.items) && raw.items.some(w => w.id === workout.id) && k !== workoutKey(workout.date)) {
+          set(k, { items: raw.items.filter(w => w.id !== workout.id) });
+        }
+      });
+    const key   = workoutKey(workout.date);
+    const items = (get(key, null) || { items: [] }).items.filter(w => w.id !== workout.id);
+    items.push(workout);
+    set(key, { items });
+  }
+  function deleteWorkout(id, dateStr) {
+    const key = workoutKey(dateStr);
+    const raw = get(key, null);
+    if (!raw || !raw.items) return;
+    set(key, { items: raw.items.filter(w => w.id !== id) });
   }
 
-  function updateExerciseStreak(didExercise, dateStr) {
-    const date = dateStr || todayStr();
-    // Always update the day plan flag first
-    updateDayPlan(date, { exerciseDone: didExercise });
-    // Then recompute streak from actual stored data (never increment blindly)
-    return recomputeExerciseStreak();
+  // In-progress session, so leaving the app mid-workout loses nothing.
+  function getDraft()          { const d = get(KEYS.DRAFT, null); return d && d.active ? d : null; }
+  function setDraft(draft)     { set(KEYS.DRAFT, { ...draft, active: true }); }
+  function clearDraft()        { set(KEYS.DRAFT, { active: false }); }
+
+  // Away days: { items: [{ date, reason }] }
+  function getAway()           { const raw = get(KEYS.AWAY, null); return raw && raw.items ? raw.items : []; }
+  function setAway(items)      {
+    const byDate = {};
+    items.forEach(a => { byDate[a.date] = a; });
+    set(KEYS.AWAY, { items: Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date)) });
+  }
+  function addAwayRange(from, to, reason) {
+    const items = getAway();
+    for (let d = from, i = 0; d <= to && i < 120; d = addDaysStr(d, 1), i++) items.push({ date: d, reason });
+    setAway(items);
+  }
+  function removeAway(dates) {
+    const drop = new Set(dates);
+    setAway(getAway().filter(a => !drop.has(a.date)));
   }
 
-  // Recompute exercise streak from actual stored day plans — single source of truth
-  function recomputeExerciseStreak() {
-    const s = getStreaks();
-    let streak   = 0;
-    let lastDate = null;
-
-    // Walk backwards from today — count consecutive days with exerciseDone:true
-    for (let i = 0; i <= 90; i++) {
-      const d    = offsetDateStr(-i);
-      const plan = getDayPlan(d);
-
-      // A day counts if exerciseDone is true OR if the schedule has a done exercise block
-      const dayDone = plan && (
-        plan.exerciseDone === true ||
-        (plan.schedule || []).some(b => b.type === 'exercise' && b.status === 'done')
-      );
-
-      if (dayDone) {
-        streak++;
-        if (!lastDate) lastDate = d;
-      } else {
-        break; // streak broken — stop counting
-      }
-    }
-
-    const updated = {
-      ...s,
-      exercise: streak,
-      exerciseLastDate: lastDate,
-      exerciseSkippedDays: streak === 0 ? (s.exerciseSkippedDays || 0) + 1 : 0,
-    };
-    set(KEYS.STREAKS, updated);
-    return updated;
+  // Body weight log: { items: [{ date, kg }] }, one entry per day
+  function getWeights()        { const raw = get(KEYS.WEIGHTS, null); return raw && raw.items ? raw.items : []; }
+  function logWeight(dateStr, kg) {
+    const items = getWeights().filter(w => w.date !== dateStr);
+    items.push({ date: dateStr, kg });
+    items.sort((a, b) => a.date.localeCompare(b.date));
+    set(KEYS.WEIGHTS, { items });
+    setState({ currentWeight: kg });
   }
 
-  // --- Day Plans ---
-  function getDayKey(dateStr)       { return KEYS.DAY_PREFIX + dateStr; }
-  function getDayPlan(dateStr)      { return get(getDayKey(dateStr), null); }
-  function setDayPlan(dateStr, plan){ set(getDayKey(dateStr), plan); }
-  function updateDayPlan(dateStr, partial) {
-    const existing = getDayPlan(dateStr) || {};
-    set(getDayKey(dateStr), { ...existing, ...partial });
-  }
-
-  // --- Tasks ---
-  // Stored wrapped as { items: [...] } (not a bare array) so set() can stamp
-  // _ts on it — arrays are skipped by the _ts stamping below, which used to
-  // mean the cloud-sync "local wins if newer" conflict check never applied
-  // to task data at all. Old bare-array payloads are still read correctly
-  // for a seamless migration.
-  function getTasksKey(dateStr)     { return KEYS.TASKS_PREFIX + dateStr; }
-  function getTasks(dateStr) {
-    const raw = get(getTasksKey(dateStr), null);
-    if (!raw) return [];
-    if (Array.isArray(raw)) return raw; // legacy pre-migration format
-    return raw.items || [];
-  }
-  function setTasks(dateStr, tasks) { set(getTasksKey(dateStr), { items: tasks }); }
-  function addTask(dateStr, task)   {
-    const tasks = getTasks(dateStr);
-    tasks.push(task);
-    setTasks(dateStr, tasks);
-  }
-  function updateTask(dateStr, taskId, partial) {
-    const tasks = getTasks(dateStr).map(t => t.id === taskId ? { ...t, ...partial } : t);
-    setTasks(dateStr, tasks);
-  }
-  function removeTask(dateStr, taskId) {
-    setTasks(dateStr, getTasks(dateStr).filter(t => t.id !== taskId));
-  }
-
-  // Get tasks that were pending (not completed) from yesterday
-  function getPendingFromDate(dateStr) {
-    return getTasks(dateStr).filter(t => t.status === 'pending' || t.status === 'in_progress');
-  }
-
-  // --- Weekly Rewards ---
-  function getWeekRewards()         { return get(KEYS.WEEK_REWARDS, []); }
-  function addWeekReward(reward)    {
-    const arr = getWeekRewards();
-    arr.push({ ...reward, date: todayStr() });
-    set(KEYS.WEEK_REWARDS, arr);
+  function addDaysStr(dateStr, n) {
+    const d = new Date(dateStr + 'T00:00:00');
+    d.setDate(d.getDate() + n);
+    return toLocalDateStr(d);
   }
 
   // --- Date Utilities ---
@@ -242,11 +233,12 @@ const Storage = (() => {
 
   return {
     getState, setState, isSetupComplete,
-    getStreaks, setStreaks, updateDailyStreak, updateExerciseStreak, recomputeExerciseStreak,
-    getDayPlan, setDayPlan, updateDayPlan,
-    getTasks, setTasks, addTask, updateTask, removeTask, getPendingFromDate,
-    getWeekRewards, addWeekReward,
-    todayStr, offsetDateStr, toLocalDateStr, formatDate, formatDateShort, getWeekDates,
+    getCoach, setCoach,
+    getWorkoutsForMonth, getAllWorkouts, saveWorkout, deleteWorkout,
+    getDraft, setDraft, clearDraft,
+    getAway, setAway, addAwayRange, removeAway,
+    getWeights, logWeight,
+    todayStr, offsetDateStr, toLocalDateStr, addDaysStr, formatDate, formatDateShort, getWeekDates,
     resetAll, uuid,
   };
 })();

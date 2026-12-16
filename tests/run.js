@@ -1,0 +1,3 @@
+// Runs the plain-Node tests (no test framework needed): `npm test`
+require('./coach-logic.test.js');
+require('./reminders.test.js');
