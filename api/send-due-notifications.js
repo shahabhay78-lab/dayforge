@@ -15,6 +15,10 @@
    - no workout has been logged today.
    The rules live in js/coach-logic.js, shared with the app.
 
+   In the evening (default 7 PM, set in the app) it also sends one
+   "tomorrow's plan" notification naming tomorrow's workout and why
+   it was picked, based on what was logged today.
+
    Required env vars (set in Vercel dashboard, never in chat/repo):
      CRON_SECRET                  — shared secret checked against
                                     the x-cron-secret request header
@@ -53,9 +57,14 @@ function parse(json, fallback) {
   try { return json ? JSON.parse(json) : fallback; } catch (e) { return fallback; }
 }
 
-// Workouts for the months that today's week touches.
+// Workouts for the months that this week and last week touch, so the
+// rotation and tomorrow's plan can see what was done recently.
 function workoutsForWeek(data, today) {
-  const months = new Set([CoachLogic.monthKey(CoachLogic.weekStart(today)), CoachLogic.monthKey(today)]);
+  const months = new Set([
+    CoachLogic.monthKey(CoachLogic.addDays(CoachLogic.weekStart(today), -7)),
+    CoachLogic.monthKey(CoachLogic.weekStart(today)),
+    CoachLogic.monthKey(today),
+  ]);
   const all = [];
   months.forEach(m => {
     const raw = parse(data['df_workouts_' + m], null);
@@ -92,6 +101,28 @@ function buildReminder(data, now) {
   return { today, token: state.fcmToken, state, title, body, tag: 'dayforge-workout-' + today };
 }
 
+// Evening "tomorrow's plan" notice. Exported for tests.
+function buildPlanNotice(data, now) {
+  const state = parse(data.df_app_state, null);
+  if (!state || !state.notificationsOn || !state.fcmToken || !state.timezone) return { skip: 'no-state-token-or-tz' };
+  const coach = parse(data.df_coach, null);
+  if (!coach || !coach.setupDone) return { skip: 'coach-not-set-up' };
+
+  const today  = localDateStrInTz(state.timezone, now);
+  const nowMin = localMinutesInTz(state.timezone, now);
+  const away   = (parse(data.df_away, {}) || {}).items || [];
+  const workouts = workoutsForWeek(data, today);
+
+  const plan = CoachLogic.planDue(today, nowMin, coach, workouts, away, POLL_WINDOW_MIN, WorkoutData);
+  if (!plan) return { skip: 'plan-not-due', today, nowMin };
+  const routine = WorkoutData.getRoutine(plan.routineId) || WorkoutData.ROUTINES[0];
+  const title = plan.kind === 'catchup'
+    ? `🗓️ Catch-up tomorrow: ${routine.name}`
+    : `🗓️ Tomorrow: ${routine.name}`;
+  const body = `${plan.reason} About ${routine.minutes} min${routine.type === 'circuit' ? ', no band needed' : ''}.`;
+  return { today, token: state.fcmToken, state, title, body, tag: 'dayforge-plan-' + today };
+}
+
 async function handler(req, res) {
   if (!process.env.CRON_SECRET || req.headers['x-cron-secret'] !== process.env.CRON_SECRET) {
     res.status(401).json({ error: 'unauthorized' });
@@ -115,22 +146,26 @@ async function handler(req, res) {
     summary.usersScanned++;
     const uid = userDoc.id;
     try {
-      const r = buildReminder(userDoc.data(), now);
-      if (debug) summary.debug.push({ uid: uid.slice(0, 6) + '…', skip: r.skip || null, today: r.today, nowMin: r.nowMin });
+      const data = userDoc.data();
+      const notices = [['workout-reminder', buildReminder(data, now)], ['tomorrow-plan', buildPlanNotice(data, now)]];
+      if (debug) notices.forEach(([id, r]) =>
+        summary.debug.push({ uid: uid.slice(0, 6) + '…', notice: id, skip: r.skip || null, today: r.today, nowMin: r.nowMin }));
+
+      for (const [blockId, r] of notices) {
       if (r.skip) continue;
 
-      // Send at most one workout reminder per user per day.
+      // Send each kind of notice at most once per user per day.
       const notifiedRef = db.collection('users').doc(uid).collection('_notified').doc(r.today);
       const notifiedSnap = await notifiedRef.get();
       const sent = new Set(notifiedSnap.exists ? (notifiedSnap.data().blockIds || []) : []);
-      if (sent.has('workout-reminder')) continue;
+      if (sent.has(blockId)) continue;
 
       try {
         await messaging.send({
           token: r.token,
           webpush: { notification: { title: r.title, body: r.body, icon: '/icon.svg', tag: r.tag } },
         });
-        sent.add('workout-reminder');
+        sent.add(blockId);
         await notifiedRef.set({ blockIds: Array.from(sent) });
         summary.usersNotified++;
       } catch (sendErr) {
@@ -142,6 +177,8 @@ async function handler(req, res) {
         } else {
           summary.errors.push(`${uid.slice(0, 6)}…: ${sendErr.message}`);
         }
+        break;
+      }
       }
     } catch (e) {
       summary.errors.push(`${uid.slice(0, 6)}…: ${e.message}`);
@@ -153,3 +190,4 @@ async function handler(req, res) {
 
 module.exports = handler;
 module.exports.buildReminder = buildReminder;
+module.exports.buildPlanNotice = buildPlanNotice;

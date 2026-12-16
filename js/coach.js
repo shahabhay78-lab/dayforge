@@ -57,6 +57,9 @@ function defaultBand() {
 }
 function bandLabel(level) { const b = D.getBand(level); return b.name; }
 function isTimed(ex) { return !!ex && (ex.unit === 'sec' || D.isTimed(ex.id || ex)); }
+// No band: bodyweight moves (timed or counted), and anything logged without a band.
+function noBand(ex) { return !!ex && (isTimed(ex) || D.isBodyweight(ex.id || ex)); }
+function setText(ex, x) { return isTimed(ex) ? `${x.reps}s` : (noBand(ex) || !x.band) ? `${x.reps}` : `${bandDot(x.band)}${x.reps}`; }
 function circuitCfg() { return D.circuitFor(profile().level); }
 function isCircuit(routine) { return !!routine && routine.type === 'circuit'; }
 // Animated picture of how to do an exercise. Tap it to see it big.
@@ -77,7 +80,7 @@ function openArtSheet(id) {
   const html = `<div class="art-big"><span class="art-box" data-art="${id}"></span></div>
     <p style="margin:12px 0 4px">${esc(ex.cue)}</p>
     ${ex.anchor === 'pole' ? '<p class="muted small">Needs an anchor point: a sturdy pole, bed leg or door anchor.</p>' : ''}
-    ${isTimed(ex) ? '<p class="muted small">No band needed. Timed move.</p>' : ''}`;
+    ${isTimed(ex) ? '<p class="muted small">No band needed. Timed move.</p>' : noBand(ex) ? '<p class="muted small">No band needed. Count your reps.</p>' : ''}`;
   openSheet(ex.name, html, body => { if (window.ExerciseArt) ExerciseArt.mount(body); });
 }
 function bandDot(level)   { return `<span class="band-dot" style="background:${D.getBand(level).color}"></span>`; }
@@ -348,6 +351,8 @@ function renderHome() {
   chip.classList.toggle('on', streak > 0);
   chip.title = `${plural(streak, 'week')} in a row hitting your goal`;
 
+  renderPlan(t, p, ws, aw);
+
   // Resume an unfinished session
   const draft = Storage.getDraft();
   $('#home-resume').innerHTML = draft ? `
@@ -448,6 +453,37 @@ function renderHome() {
   if (last) $('#home-last-item').onclick = () => openWorkoutDetail(last);
 }
 
+// Tomorrow's plan: on top of Home from 4 PM, predicted from what you did today.
+function renderPlan(t, p, ws, aw) {
+  const box = $('#home-plan');
+  if (!box) return;
+  if (new Date().getHours() < 16 || !p.setupDone) { box.innerHTML = ''; return; }
+  const plan = L.planTomorrow(t, p, ws, aw, D);
+  const dayName = prettyDate(plan.date, { weekday: 'long' });
+  let html;
+  if (plan.kind === 'away') {
+    html = `<div class="today-label">🗓️ Tomorrow · ${dayName}</div>
+      <div class="plan-title">Away ✈️</div>
+      <p class="plan-why">You marked tomorrow as away, so your streak stays paused. Enjoy it.</p>`;
+  } else if (plan.kind === 'rest') {
+    const nextR = D.getRoutine(plan.routineId);
+    html = `<div class="today-label">🗓️ Tomorrow · ${dayName}</div>
+      <div class="plan-title">Rest day 😌</div>
+      <p class="plan-why">${plan.nextDate ? `Next workout: ${esc(nextR.name)} on ${prettyDate(plan.nextDate, { weekday: 'long' })}.` : 'Recover well.'}</p>`;
+  } else {
+    const r = D.getRoutine(plan.routineId);
+    const st = Storage.getState();
+    html = `<div class="today-label">🗓️ ${plan.kind === 'catchup' ? 'Catch-up tomorrow' : 'Tomorrow'} · ${dayName}</div>
+      <div class="plan-title">${r.icon} ${esc(r.name)}</div>
+      <div class="muted small">${r.exercises.length} ${isCircuit(r) ? 'moves' : 'exercises'} · about ${r.minutes} min${isCircuit(r) ? ' · no band' : ''}</div>
+      <p class="plan-why">${esc(plan.reason)}</p>
+      <div class="move-strip">${r.exercises.map(id => `<div class="move">${artThumb(id, null, 'sm')}<small>${esc((D.getExercise(id) || {}).name || id)}</small></div>`).join('')}</div>
+      <p class="plan-cheer">${esc(D.message(style(), 'tomorrow', { name: st.name || 'friend' }, (Number(plan.date.slice(8)) % 7) / 7))}</p>`;
+  }
+  box.innerHTML = `<div class="card plan">${html}</div>`;
+  mountArt(box);
+}
+
 function workoutLine(w) {
   const tot = L.totals([w]);
   const feel = D.FEELS[w.feel] ? ' · ' + D.FEELS[w.feel].icon : '';
@@ -485,11 +521,16 @@ function openRoutinePicker(past) {
    Workout session (logging)
 ================================================ */
 function newSet(exId, index) {
-  const last = L.lastSetsFor(exId, workouts());
+  const last = L.lastSetsFor(exId, workouts(), null, D.unitOf);
   const ref  = last ? (last.sets[index] || last.sets[last.sets.length - 1]) : null;
   if (D.isTimed(exId)) {
     const work = App.session && App.session.circuit ? App.session.circuit.work : circuitCfg().work;
     return { reps: '', hint: work, band: 0, done: false };
+  }
+  if (D.isBodyweight(exId)) {
+    // Counted no-band move: aim for last time's reps, or the coach's target for your level.
+    const target = D.targetReps(exId, profile().level);
+    return { reps: '', hint: ref ? ref.reps : (target || repRange()[0]), band: 0, done: false };
   }
   return { reps: '', hint: ref ? ref.reps : repRange()[0], band: ref ? Number(ref.band) || defaultBand() : defaultBand(), done: false };
 }
@@ -585,7 +626,7 @@ function renderSession() {
   const [lo, hi] = repRange();
   $('#session-tip').classList.toggle('hidden', !!s.tipSeen);
   $('#session-tip').innerHTML = s.circuit
-    ? `<b>${s.circuit.work}s work, ${s.circuit.rest}s rest</b>, ${plural(s.circuit.rounds, 'round')}. Tap <b>Start circuit timer</b> and follow along; each move gets ticked as you finish it. Tap a picture to see a move big. <button class="link-btn" id="tip-ok">Got it</button>`
+    ? `<b>${s.circuit.work}s work, ${s.circuit.rest}s rest</b>, ${plural(s.circuit.rounds, 'round')}. Tap <b>Start circuit timer</b> and follow along. Push-ups, squats and other counted moves are in reps: aim for the grey number each round, and change it if you did more or fewer. Planks and cardio moves are in seconds. Tap a picture to see a move big. <button class="link-btn" id="tip-ok">Got it</button>`
     : `Aim for <b>${lo}–${hi} reps</b>. Tap ✓ when a set is done; an empty box takes the grey number (your last time). Rest ${restSecs()}s between sets. Tap a picture to see a move big. <button class="link-btn" id="tip-ok">Got it</button>`;
   const tipOk = $('#tip-ok');
   if (tipOk) tipOk.onclick = () => { s.tipSeen = true; saveDraft(); $('#session-tip').classList.add('hidden'); };
@@ -600,12 +641,14 @@ function renderSession() {
   $('#session-exercises').innerHTML = circuitBtn + (s.exercises.length ? s.exercises.map((ex, ei) => {
     const info = D.getExercise(ex.id) || {};
     const timed = isTimed(ex);
-    const last = L.lastSetsFor(ex.id, ws);
-    const tip  = timed ? null : L.progressionTip(ex.id, ws, repRange(), Math.max(...owned, 1));
+    const nb = noBand(ex);
+    const last = L.lastSetsFor(ex.id, ws, null, D.unitOf);
+    const tip  = nb ? null : L.progressionTip(ex.id, ws, repRange(), Math.max(...owned, 1));
     const lastTxt = !last ? 'First time doing this one.'
       : timed ? `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}s`).join(', ')
+      : nb ? `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}`).join(', ') + ' reps'
       : `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}`).join(', ') + ' reps on ' + bandLabel(Math.max(...last.sets.map(x => Number(x.band) || 0)));
-    const curBand = timed ? null : ((ex.sets.find(x => !x.done) || ex.sets[ex.sets.length - 1] || {}).band || defaultBand());
+    const curBand = nb ? null : ((ex.sets.find(x => !x.done) || ex.sets[ex.sets.length - 1] || {}).band || defaultBand());
     return `<div class="ex-card" data-ex="${ei}">
       <div class="ex-head">
         ${artThumb(ex.id, curBand)}
@@ -617,7 +660,7 @@ function renderSession() {
         </div>
         <button class="ex-menu" data-remove-ex="${ei}" aria-label="Remove exercise">✕</button>
       </div>
-      <div class="set-head"><span>${s.circuit && timed ? 'Round' : 'Set'}</span><span>${timed ? 'Seconds' : 'Reps'}</span><span>${timed ? '' : 'Band'}</span><span></span></div>
+      <div class="set-head"><span>${s.circuit ? 'Round' : 'Set'}</span><span>${timed ? 'Seconds' : 'Reps'}</span><span>${nb ? '' : 'Band'}</span><span></span></div>
       ${ex.sets.map((set, si) => `
         <div class="set-row ${set.done ? 'done' : ''}">
           <span class="set-num">${si + 1}</span>
@@ -626,7 +669,7 @@ function renderSession() {
             <input type="number" inputmode="numeric" min="0" max="${timed ? 600 : 200}" placeholder="${esc(set.hint)}" value="${esc(set.reps)}" data-reps data-e="${ei}" data-s="${si}" />
             <button data-step="${timed ? 5 : 1}" data-e="${ei}" data-s="${si}" aria-label="${timed ? 'More seconds' : 'More reps'}">+</button>
           </div>
-          ${timed ? '<span class="no-band">No band</span>' : `<select class="band-select" data-band data-e="${ei}" data-s="${si}">${bandOptions(set.band)}</select>`}
+          ${nb ? '<span class="no-band">No band</span>' : `<select class="band-select" data-band data-e="${ei}" data-s="${si}">${bandOptions(set.band)}</select>`}
           <button class="check ${set.done ? 'on' : ''}" data-check data-e="${ei}" data-s="${si}" aria-label="Set done">✓</button>
         </div>`).join('')}
       <div class="set-actions">
@@ -668,7 +711,7 @@ function renderSession() {
     if (set.done && (set.reps === '' || set.reps === 0)) set.reps = Number(set.hint) || 0;
     saveDraft();
     renderSession();
-    if (set.done) startRest(isTimed(s.exercises[Number(btn.dataset.e)]) && s.circuit ? s.circuit.rest : null);
+    if (set.done) startRest(s.circuit ? s.circuit.rest : null);
   });
   $$('[data-add-set]', root).forEach(btn => btn.onclick = () => {
     const ex = s.exercises[Number(btn.dataset.addSet)];
@@ -787,6 +830,7 @@ function startCircuit() {
     <div class="co-art"><span class="art-box" id="co-art"></span></div>
     <div class="co-name" id="co-name"></div>
     <div class="co-cue muted" id="co-cue"></div>
+    <div class="co-goal" id="co-goal"></div>
     <div class="co-time" id="co-time"></div>
     <div class="co-bar"><div id="co-fill"></div></div>
     <div class="co-next muted" id="co-next"></div>
@@ -825,6 +869,9 @@ function beginCircuitStep() {
   $('#co-name').textContent = ex.name;
   const info = D.getExercise(ex.id) || {};
   $('#co-cue').textContent = info.cue || '';
+  // Counted moves show a rep target; the countdown is the time you have for it.
+  const goalSet = ex.sets[st.round] || ex.sets[ex.sets.length - 1] || {};
+  $('#co-goal').textContent = isTimed(ex) ? '' : `Aim for ${goalSet.reps !== '' && goalSet.reps != null ? goalSet.reps : goalSet.hint} reps`;
   const art = $('#co-art');
   art.innerHTML = '';
   art.dataset.art = ex.id;
@@ -864,7 +911,7 @@ function nextCircuitStep(finished) {
     while (ex.sets.length <= st.round) ex.sets.push(newSet(ex.id, ex.sets.length));
     const set = ex.sets[st.round];
     set.done = true;
-    if (set.reps === '' || !(Number(set.reps) > 0)) set.reps = st.secs;
+    if (set.reps === '' || !(Number(set.reps) > 0)) set.reps = isTimed(ex) ? st.secs : Number(set.hint) || 0;
     saveDraft();
   }
   C.i++;
@@ -889,8 +936,8 @@ function stopCircuit(completed) {
 function cleanedExercises(s) {
   return s.exercises
     .map(ex => {
-      const timed = isTimed(ex);
-      const out = { id: ex.id, name: ex.name, sets: ex.sets.filter(x => Number(x.reps) > 0).map(x => timed ? { reps: Number(x.reps) } : { reps: Number(x.reps), band: Number(x.band) }) };
+      const timed = isTimed(ex), nb = noBand(ex);
+      const out = { id: ex.id, name: ex.name, sets: ex.sets.filter(x => Number(x.reps) > 0).map(x => nb ? { reps: Number(x.reps) } : { reps: Number(x.reps), band: Number(x.band) }) };
       if (timed) out.unit = 'sec';
       return out;
     })
@@ -941,7 +988,7 @@ function saveSession({ feel, minutes, notes }) {
 
   const after  = workouts();
   const count  = after.length;
-  const pbs    = L.newBests(workout, before);
+  const pbs    = L.newBests(workout, before, D.unitOf);
   const weekAfter = L.weekSummary(L.weekStart(workout.date), goal, after, aw);
   const milestone = L.milestoneReached(count, D.MILESTONES);
   const streak = L.weekStreak(today(), goal, after, aw);
@@ -954,6 +1001,7 @@ function saveSession({ feel, minutes, notes }) {
 
   const extra = pbs.map(pb => pb.unit === 'sec'
     ? `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps}s (was ${pb.prev.reps}s)</div>`
+    : !pb.band ? `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps} reps (was ${pb.prev.reps})</div>`
     : `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps} reps on ${bandLabel(pb.band)} (was ${pb.prev.reps} on ${bandLabel(pb.prev.band)})</div>`).join('');
   show('home');
   celebrate({ icon, title, msg, extraHtml: extra });
@@ -1012,7 +1060,7 @@ function openWorkoutDetail(w) {
     <p class="muted" style="margin-bottom:8px">${prettyDate(w.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${workoutLine(w)}</p>
     ${w.notes ? `<p style="margin-bottom:10px">📝 ${esc(w.notes)}</p>` : ''}
     ${w.exercises.map(ex => `<div class="detail-ex"><strong>${esc(ex.name)}</strong>
-      <div class="detail-sets">${ex.sets.map(x => isTimed(ex) ? `${x.reps}s` : `${bandDot(x.band)}${x.reps}`).join(' &nbsp; ')}</div></div>`).join('')}
+      <div class="detail-sets">${ex.sets.map(x => setText(ex, x)).join(' &nbsp; ')}</div></div>`).join('')}
     <button class="btn danger full" style="margin-top:16px" id="detail-delete">Delete this workout</button>`;
   openSheet(w.name, html, () => {
     $('#detail-delete').onclick = () => {
@@ -1060,10 +1108,10 @@ function renderProgress() {
   $('#progress-milestones').innerHTML = D.MILESTONES.slice(0, 10).map(m =>
     `<div class="badge ${all.workouts >= m ? 'on' : ''}"><b>${m}</b>${m === 1 ? 'first' : 'workouts'}</div>`).join('');
 
-  const pbs = L.personalBests(ws);
+  const pbs = L.personalBests(ws, D.unitOf);
   const rows = Object.values(pbs).sort((a, b) => a.name.localeCompare(b.name));
   $('#progress-pbs').innerHTML = rows.length
-    ? rows.map(pb => `<div class="pb-row"><span>${esc(pb.name)}</span><span>${pb.unit === 'sec' ? `${pb.reps}s` : `${bandDot(pb.band)}${bandLabel(pb.band)} × ${pb.reps}`}</span></div>`).join('')
+    ? rows.map(pb => `<div class="pb-row"><span>${esc(pb.name)}</span><span>${pb.unit === 'sec' ? `${pb.reps}s` : !pb.band ? `${pb.reps} reps` : `${bandDot(pb.band)}${bandLabel(pb.band)} × ${pb.reps}`}</span></div>`).join('')
     : '<p class="muted small">Your best band and reps for each exercise will appear here.</p>';
 
   // Body weight
@@ -1195,6 +1243,9 @@ function renderSettings() {
       <h3>Reminders</h3>
       <div class="toggle-row"><span>Remind me on training days</span><label class="switch"><input type="checkbox" id="set-rem" ${p.reminderOn ? 'checked' : ''}><span></span></label></div>
       <div class="field"><label>Time</label><input type="time" class="input" id="set-time" value="${esc(p.reminderTime)}" /></div>
+      <div class="toggle-row"><span>Tomorrow's plan in the evening</span><label class="switch"><input type="checkbox" id="set-plan" ${p.planOn !== false ? 'checked' : ''}><span></span></label></div>
+      <div class="field"><label>Plan notification time</label><input type="time" class="input" id="set-plan-time" value="${esc(p.planTime || '19:00')}" /></div>
+      <p class="muted small" style="margin:2px 0 12px">From 4 PM, tomorrow's workout shows at the top of Home. You get one notification with it at this time.</p>
       <div class="toggle-row"><span>Sound and rest-timer chime</span><label class="switch"><input type="checkbox" id="set-sound" ${st.soundOn ? 'checked' : ''}><span></span></label></div>
       <p class="muted small" style="margin:6px 0 10px">Notifications: ${permText} Reminders with the app closed need you signed in below.</p>
       <button class="btn soft full" id="set-notif">${perm === 'granted' ? 'Send a test notification' : 'Allow notifications'}</button>
@@ -1247,6 +1298,8 @@ function renderSettings() {
     if (e.target.checked) Notifications.requestPermission().then(() => renderSettings());
   };
   $('#set-time').onchange = e => save({ reminderTime: e.target.value || '07:30' }, 'Reminder time saved.');
+  $('#set-plan').onchange = e => save({ planOn: e.target.checked }, e.target.checked ? 'Evening plan on.' : 'Evening plan notification off.');
+  $('#set-plan-time').onchange = e => save({ planTime: e.target.value || '19:00' }, 'Plan time saved.');
   $('#set-sound').onchange = e => Storage.setState({ soundOn: e.target.checked });
   $('#set-notif').onclick = () => {
     Storage.setState({ notificationsOn: true });

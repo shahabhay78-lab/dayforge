@@ -58,18 +58,46 @@
     { id: 'mountain_climber', group: 'core', name: 'Banded mountain climber', cue: 'Mini loop round both feet in a plank. Drive knees in one at a time. Reps per leg.' },
     { id: 'bicycle',       group: 'core', name: 'Banded bicycle',      cue: 'Mini loop round your feet, lying down. Pedal slowly, touch elbow to opposite knee.' },
 
-    // Fat-burn: bodyweight moves for circuit days. No band, timed in seconds.
+    // More band variations
+    { id: 'sumo_squat',    group: 'legs', name: 'Sumo band squat',     cue: 'Wide stance, toes out, standing on the loop. Sit straight down, knees over toes, stand and squeeze.' },
+    { id: 'split_squat',   group: 'legs', name: 'Split squat',         cue: 'Front foot on the loop, back foot stays put. Drop the back knee straight down. Reps per leg.' },
+    { id: 'side_leg_raise',group: 'legs', name: 'Standing side leg raise', cue: 'Mini loop round your ankles. Stand tall and lift one leg out to the side. Reps per leg.' },
+    { id: 'donkey_kick',   group: 'legs', name: 'Donkey kick',         cue: 'On all fours, mini loop above the knees. Keep the knee bent and push the foot up to the ceiling. Reps per leg.' },
+    { id: 'front_raise',   group: 'push', name: 'Front raise',         cue: 'Stand on the loop. Lift straight arms forward to shoulder height, lower slowly.' },
+    { id: 'upright_row',   group: 'push', name: 'Upright row',         cue: 'Stand on the loop, hands close. Pull up to your chest, elbows high and out.' },
+    { id: 'overhead_triceps', group: 'push', name: 'Overhead triceps press', cue: 'Loop under one foot, hands behind your head. Straighten your arms up, elbows pointing forward.' },
+    { id: 'hammer_curl',   group: 'pull', name: 'Hammer curl',         cue: 'Stand on the loop, palms facing each other. Curl up, elbows still, lower slowly.' },
+    { id: 'single_arm_row',group: 'pull', name: 'Single-arm row',      cue: 'Front foot on the loop, hinge forward, free hand on your knee. Row the elbow back past your ribs. Reps per arm.' },
+    { id: 'woodchop',      group: 'core', name: 'Band woodchop',       cue: 'Loop round a pole up high, stand side on. Pull it down across your body to the opposite hip. Reps per side.', anchor: 'pole' },
+
+    // Fat-burn: bodyweight moves for circuit days. No band.
+    // Counted moves are logged in reps; holds and cardio are timed in seconds.
+    // target = reps to aim for in one circuit interval: [new, returning, regular].
     { id: 'jumping_jack',  group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Jumping jacks',    cue: 'Jump feet wide as your arms go overhead, then back. Stay light on your toes.' },
     { id: 'high_knees',    group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'High knees',       cue: 'Run on the spot, knees up to hip height, arms pumping.' },
-    { id: 'pushup',        group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Push-ups',         cue: 'Hands under shoulders, body straight, chest to the floor. Knees down is fine.' },
-    { id: 'bw_squat',      group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Bodyweight squat', cue: 'Feet shoulder width, arms forward. Sit back and down, then stand tall.' },
-    { id: 'jump_squat',    group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Jump squat',       cue: 'Squat down, then jump up. Land softly and go straight into the next one.' },
+    { id: 'butt_kicks',    group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Butt kicks',       cue: 'Jog on the spot, kicking your heels up to your glutes.' },
     { id: 'mountain_climber_bw', group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Mountain climbers', cue: 'High plank, drive knees to your chest one after the other, fast.' },
-    { id: 'side_plank',    group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Side plank',       cue: 'On one forearm, body in a straight line, hips up. Switch sides halfway.' },
     { id: 'plank',         group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Plank',            cue: 'Forearms down, body straight from head to heels. Squeeze your belly and glutes.' },
-    { id: 'burpee',        group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Burpees',          cue: 'Squat, hands down, jump feet back to a plank, jump them in, jump up. Step back instead of jumping if needed.' },
-    { id: 'skater',        group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Skater jumps',     cue: 'Leap sideways onto one foot, swing the other leg behind, then leap back.' },
-    { id: 'bw_lunge',      group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Alternating lunges', cue: 'Step back into a lunge, back knee close to the floor. Switch legs each rep.' },
+    { id: 'side_plank',    group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Side plank',       cue: 'On one forearm, body in a straight line, hips up. Switch sides halfway.' },
+    { id: 'wall_sit',      group: 'cardio', kind: 'bodyweight', unit: 'sec', name: 'Wall sit',         cue: 'Back flat on a wall, slide down until thighs are level with the floor. Hold.', prop: 'wall' },
+    { id: 'pushup',        group: 'cardio', kind: 'bodyweight', target: [8, 10, 15],  name: 'Push-ups',        cue: 'Hands under shoulders, body straight, chest to the floor. Knees down is fine.' },
+    { id: 'incline_pushup',group: 'cardio', kind: 'bodyweight', target: [10, 12, 16], name: 'Incline push-ups', cue: 'Hands on a bed, sofa or table edge, body straight. Easier than the floor.' },
+    { id: 'wide_pushup',   group: 'cardio', kind: 'bodyweight', target: [8, 10, 14],  name: 'Wide push-ups',   cue: 'Hands wider than your shoulders. Works more chest. Knees down is fine.' },
+    { id: 'diamond_pushup',group: 'cardio', kind: 'bodyweight', target: [5, 8, 12],   name: 'Diamond push-ups', cue: 'Hands close together under your chest, elbows brush your ribs. Works the triceps.' },
+    { id: 'shoulder_tap',  group: 'cardio', kind: 'bodyweight', target: [16, 20, 28], name: 'Plank shoulder taps', cue: 'High plank, feet wide. Tap each shoulder with the opposite hand without rocking. Count both sides.' },
+    { id: 'bw_squat',      group: 'cardio', kind: 'bodyweight', target: [15, 18, 22], name: 'Bodyweight squat', cue: 'Feet shoulder width, arms forward. Sit back and down, then stand tall.' },
+    { id: 'bw_sumo_squat', group: 'cardio', kind: 'bodyweight', target: [15, 18, 22], name: 'Sumo squat',      cue: 'Wide stance, toes out, hands at your chest. Sit straight down, then stand and squeeze.' },
+    { id: 'jump_squat',    group: 'cardio', kind: 'bodyweight', target: [8, 10, 14],  name: 'Jump squat',      cue: 'Squat down, then jump up. Land softly and go straight into the next one.' },
+    { id: 'bw_lunge',      group: 'cardio', kind: 'bodyweight', target: [12, 16, 20], name: 'Alternating lunges', cue: 'Step back into a lunge, back knee close to the floor. Switch legs each rep. Count both legs.' },
+    { id: 'lateral_lunge', group: 'cardio', kind: 'bodyweight', target: [10, 12, 16], name: 'Side lunges',     cue: 'Big step to the side, sit back into that hip, other leg straight. Push back. Count both sides.' },
+    { id: 'calf_raise',    group: 'cardio', kind: 'bodyweight', target: [15, 20, 25], name: 'Calf raises',     cue: 'Stand tall, rise onto your toes, pause, lower slowly.' },
+    { id: 'bw_glute_bridge', group: 'cardio', kind: 'bodyweight', target: [15, 18, 22], name: 'Glute bridge (no band)', cue: 'Lie on your back, feet flat. Drive hips up, squeeze, lower slowly.' },
+    { id: 'star_jump',     group: 'cardio', kind: 'bodyweight', target: [8, 10, 14],  name: 'Star jumps',      cue: 'Crouch a little, then jump up spreading arms and legs into a star. Land soft with knees bent.' },
+    { id: 'burpee',        group: 'cardio', kind: 'bodyweight', target: [5, 7, 10],   name: 'Burpees',         cue: 'Squat, hands down, jump feet back to a plank, jump them in, jump up. Step back instead of jumping if needed.' },
+    { id: 'skater',        group: 'cardio', kind: 'bodyweight', target: [16, 20, 24], name: 'Skater jumps',    cue: 'Leap sideways onto one foot, swing the other leg behind, then leap back. Count both sides.' },
+    { id: 'russian_twist', group: 'cardio', kind: 'bodyweight', target: [16, 20, 30], name: 'Russian twists',  cue: 'Sit with knees bent, lean back a little. Turn your hands to one hip, then the other. Count both sides.' },
+    { id: 'bicycle_crunch',group: 'cardio', kind: 'bodyweight', target: [16, 20, 30], name: 'Bicycle crunches', cue: 'On your back, hands by your ears. Elbow to the opposite knee, switch. Count both sides.' },
+    { id: 'superman',      group: 'cardio', kind: 'bodyweight', target: [10, 12, 15], name: 'Superman',        cue: 'Lie face down. Lift arms, chest and legs off the floor, hold a second, lower.' },
   ];
 
   // Ready-made routines.
@@ -78,14 +106,18 @@
       exercises: ['squat', 'band_pushup', 'bent_row', 'overhead_press', 'glute_bridge', 'dead_bug'] },
     { id: 'full_b', name: 'Full body B',       icon: '🔥', minutes: 25, desc: 'Hinge, press, pull and arms.',
       exercises: ['rdl', 'chest_press', 'seated_row', 'reverse_lunge', 'biceps_curl', 'triceps_ext', 'bicycle'] },
+    { id: 'full_c', name: 'Full body C',       icon: '🌟', minutes: 30, desc: 'New variations: sumo squats, upright rows, single-arm rows.',
+      exercises: ['sumo_squat', 'upright_row', 'single_arm_row', 'split_squat', 'hammer_curl', 'overhead_triceps', 'donkey_kick', 'side_leg_raise'] },
     { id: 'upper',  name: 'Upper body',        icon: '🫸', minutes: 25, desc: 'Chest, back, shoulders and arms.',
       exercises: ['band_pushup', 'bent_row', 'overhead_press', 'pull_apart', 'lateral_raise', 'biceps_curl', 'triceps_ext'] },
     { id: 'lower',  name: 'Lower body & core', icon: '🦵', minutes: 25, desc: 'Legs, glutes and a strong middle.',
       exercises: ['squat', 'rdl', 'reverse_lunge', 'lateral_walk', 'glute_bridge', 'mountain_climber'] },
-    { id: 'circuit_a', name: 'Fat-burn circuit A', icon: '⚡', minutes: 20, type: 'circuit', desc: 'No band. Timed rounds to burn fat.',
-      exercises: ['jumping_jack', 'bw_squat', 'pushup', 'mountain_climber_bw', 'bw_lunge', 'plank'] },
+    { id: 'circuit_a', name: 'Fat-burn circuit A', icon: '⚡', minutes: 20, type: 'circuit', desc: 'No band. Classic moves, timed rounds.',
+      exercises: ['jumping_jack', 'bw_squat', 'pushup', 'mountain_climber_bw', 'bw_lunge', 'plank', 'bicycle_crunch'] },
     { id: 'circuit_b', name: 'Fat-burn circuit B', icon: '🏃', minutes: 20, type: 'circuit', desc: 'No band. Harder moves, same timed rounds.',
-      exercises: ['high_knees', 'jump_squat', 'burpee', 'skater', 'side_plank', 'pushup'] },
+      exercises: ['high_knees', 'jump_squat', 'burpee', 'skater', 'side_plank', 'wide_pushup'] },
+    { id: 'circuit_c', name: 'Fat-burn circuit C', icon: '🌀', minutes: 25, type: 'circuit', desc: 'No band. Legs, core and push-up variations.',
+      exercises: ['butt_kicks', 'bw_sumo_squat', 'incline_pushup', 'lateral_lunge', 'russian_twist', 'star_jump', 'bw_glute_bridge', 'wall_sit'] },
     { id: 'quick',  name: 'Quick 10',          icon: '⚡', minutes: 10, desc: 'Short on time? Four moves, two rounds.', sets: 2,
       exercises: ['squat', 'band_pushup', 'pull_apart', 'glute_bridge'] },
   ];
@@ -136,6 +168,7 @@
       catchup:   ['{left} more to hit this week\'s goal. Today is a good day for one.', 'You can still make this week. {left} to go.'],
       gap:       ['It\'s been {days} days. A Quick 10 keeps the habit alive.', 'No guilt, just start small today. Even 10 minutes resets things.'],
       finished:  ['Nice work. That\'s {count} workouts logged. 💪', 'Session saved. Every one of these adds up.'],
+      tomorrow:  ['Put your band out tonight and the hard part is done. 💪', 'Sleep well, {name}. Tomorrow\'s session is ready for you.', 'One more step for your streak tomorrow. You\'ve got this.'],
     },
     toughLove: {
       fresh:     ['The band is sitting there. Pick it up. Day one starts now.', 'No more "tomorrow". 10 minutes. Go.'],
@@ -147,12 +180,32 @@
       catchup:   ['{left} short this week. Today fixes that.', '{left} to go. The week isn\'t over. Move.'],
       gap:       ['{days} days off. That\'s enough rest.', '{days} days. Excuses don\'t build muscle. Today.'],
       finished:  ['Logged. That\'s {count}. Keep stacking.', 'Good. Now do it again next session.'],
+      tomorrow:  ['Tomorrow is decided. Just show up.', 'Plan\'s set, {name}. No thinking tomorrow, just doing.', 'Band out tonight. No excuses in the morning.'],
     },
   };
 
   function getExercise(id) { return EXERCISES.find(e => e.id === id) || null; }
   function getRoutine(id)  { return ROUTINES.find(r => r.id === id) || null; }
   function isTimed(id)     { const e = getExercise(id); return !!(e && e.unit === 'sec'); }
+  function isBodyweight(id){ const e = getExercise(id); return !!(e && e.kind === 'bodyweight'); }
+  function unitOf(id)      { return isTimed(id) ? 'sec' : 'reps'; }
+  // Which muscles a move mainly works. Band moves use their group;
+  // no-band moves are mapped here so tomorrow's plan can avoid them.
+  const WORKS = {
+    pushup: 'push', incline_pushup: 'push', wide_pushup: 'push', diamond_pushup: 'push',
+    bw_squat: 'legs', bw_sumo_squat: 'legs', jump_squat: 'legs', bw_lunge: 'legs', lateral_lunge: 'legs',
+    calf_raise: 'legs', bw_glute_bridge: 'legs', skater: 'legs', wall_sit: 'legs',
+    superman: 'pull', plank: 'core', side_plank: 'core', shoulder_tap: 'core', russian_twist: 'core',
+    bicycle_crunch: 'core', star_jump: 'legs', mountain_climber_bw: 'core',
+  };
+  function muscleOf(id) { if (WORKS[id]) return WORKS[id]; const e = getExercise(id); return e ? e.group : 'cardio'; }
+  // Reps to aim for in one circuit interval, by level.
+  function targetReps(id, level) {
+    const e = getExercise(id);
+    if (!e || !e.target) return null;
+    const i = level === 'new' ? 0 : level === 'regular' ? 2 : 1;
+    return e.target[i];
+  }
   function circuitFor(level) { return CIRCUIT[level] || CIRCUIT.returning; }
   function getBand(level)  { return BANDS.find(b => b.level === Number(level)) || BANDS[2]; }
 
@@ -166,7 +219,7 @@
   }
 
   const WorkoutData = { BANDS, GROUPS, EXERCISES, ROUTINES, GOALS, LEVELS, FEELS, AWAY_REASONS, MILESTONES, MESSAGES, CIRCUIT,
-                        getExercise, getRoutine, getBand, message, isTimed, circuitFor };
+                        getExercise, getRoutine, getBand, message, isTimed, isBodyweight, unitOf, targetReps, muscleOf, circuitFor };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = WorkoutData;
   else root.WorkoutData = WorkoutData;

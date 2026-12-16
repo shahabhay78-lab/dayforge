@@ -5,7 +5,8 @@ const Art = require('../js/exercise-art.js');
 const w = (date, routineId) => ({ id: date + routineId, date, routineId, minutes: 20, exercises: [] });
 
 // Up to 4 days: band workouts only.
-assert.deepEqual(L.rotationFor({ trainingDays: [1, 3, 5] }), ['full_a', 'full_b']);
+assert.deepEqual(L.rotationFor({ trainingDays: [1, 3, 5] }), ['full']);
+assert.deepEqual(L.rotationFor({ trainingDays: [1, 2, 4, 5] }), ['upper', 'lower', 'full', 'full']);
 assert.equal(L.circuitsPerWeek({ trainingDays: [1, 2, 4, 5] }), 0);
 // 5, 6, 7 days: 1, 2, 3 circuit days.
 assert.equal(L.circuitsPerWeek({ trainingDays: [1, 2, 3, 4, 5] }), 1);
@@ -14,38 +15,49 @@ assert.equal(L.circuitsPerWeek({ trainingDays: [0, 1, 2, 3, 4, 5, 6] }), 3);
 // Can be turned off.
 assert.equal(L.circuitsPerWeek({ trainingDays: [1, 2, 3, 4, 5, 6], circuits: false }), 0);
 
-// 6-day plan order.
-const six = { trainingDays: [1, 2, 3, 4, 5, 6] };
-const order = [];
-let hist = [];
-for (let i = 0; i < 12; i++) {
-  const next = L.nextRoutineId(six, hist);
-  order.push(next);
-  hist = hist.concat([w('2026-12-' + String(1 + i).padStart(2, '0'), next)]);
-}
-assert.deepEqual(order.slice(0, 6), ['upper', 'lower', 'circuit_a', 'full_a', 'full_b', 'circuit_b']);
-assert.deepEqual(order.slice(6), order.slice(0, 6));
+const walk = (prof, n) => {
+  let hist = []; const order = [];
+  for (let i = 0; i < n; i++) {
+    const next = L.nextRoutineId(prof, hist);
+    order.push(next);
+    hist = hist.concat([w('2026-12-' + String(1 + i).padStart(2, '0'), next)]);
+  }
+  return order;
+};
 
-// 7-day plan has circuit_a twice and still walks the whole list in order.
+// 6-day plan: slot order repeats, and the full-body and circuit variants rotate.
+const order = walk({ trainingDays: [1, 2, 3, 4, 5, 6] }, 12);
+assert.deepEqual(order, ['upper', 'lower', 'circuit_a', 'full_a', 'full_b', 'circuit_b',
+                         'upper', 'lower', 'circuit_c', 'full_c', 'full_a', 'circuit_a']);
+
+// 7-day plan follows its slots every week.
 const seven = { trainingDays: [0, 1, 2, 3, 4, 5, 6] };
 const rot7 = L.rotationFor(seven);
-hist = [];
-const order7 = [];
-for (let i = 0; i < 14; i++) {
-  const next = L.nextRoutineId(seven, hist);
-  order7.push(next);
-  hist = hist.concat([w('2026-12-' + String(1 + i).padStart(2, '0'), next)]);
-}
-assert.deepEqual(order7.slice(0, 7), rot7);
-assert.deepEqual(order7.slice(7), rot7);
+const order7 = walk(seven, 14);
+order7.forEach((id, i) => assert.equal(L.familyOf(id), rot7[i % 7], i + ': ' + id));
+// Each circuit variant comes up in two weeks.
+['circuit_a', 'circuit_b', 'circuit_c'].forEach(c => assert.ok(order7.includes(c), c));
 
 // Every routine exercise exists; circuits are all timed bodyweight moves.
 D.ROUTINES.forEach(r => r.exercises.forEach(id => assert.ok(D.getExercise(id), 'missing exercise ' + id)));
-['circuit_a', 'circuit_b'].forEach(id => {
+['circuit_a', 'circuit_b', 'circuit_c'].forEach(id => {
   const r = D.getRoutine(id);
   assert.equal(r.type, 'circuit');
-  r.exercises.forEach(x => assert.ok(D.isTimed(x), x + ' should be timed'));
+  r.exercises.forEach(x => assert.ok(D.isBodyweight(x), x + ' should need no band'));
 });
+// Counted moves are reps, holds and cardio are seconds.
+['pushup', 'bw_squat', 'bw_lunge', 'burpee', 'jump_squat', 'wide_pushup', 'star_jump'].forEach(x => {
+  assert.equal(D.unitOf(x), 'reps', x);
+  assert.ok(D.targetReps(x, 'new') > 0 && D.targetReps(x, 'regular') >= D.targetReps(x, 'new'), x);
+});
+['plank', 'side_plank', 'jumping_jack', 'high_knees', 'wall_sit'].forEach(x => assert.equal(D.unitOf(x), 'sec', x));
+assert.equal(D.unitOf('squat'), 'reps');
+// Old push-ups logged in seconds don't count as a rep best.
+const oldSec = { date: '2026-12-01', routineId: 'circuit_a', exercises: [{ id: 'pushup', unit: 'sec', sets: [{ reps: 40 }] }] };
+const newRep = { date: '2026-12-10', routineId: 'circuit_a', exercises: [{ id: 'pushup', sets: [{ reps: 12 }] }] };
+assert.equal(L.personalBests([oldSec], D.unitOf).pushup, undefined);
+assert.ok(L.personalBests([oldSec, newRep], D.unitOf).pushup);
+assert.equal(L.lastSetsFor('pushup', [oldSec], '2026-12-15', D.unitOf), null);
 assert.equal(D.circuitFor('regular').work, 40);
 assert.equal(D.circuitFor('nope').work, 35);
 
@@ -68,3 +80,28 @@ D.EXERCISES.forEach(e => {
 });
 
 console.log('all circuit and picture tests passed');
+
+// ---- Tomorrow's plan ----
+const sixP = { trainingDays: [1, 2, 3, 4, 5, 6], setupDone: true };
+const legs = { date: '2026-12-16', routineId: 'lower', exercises: [
+  { id: 'squat', sets: [{ reps: 12, band: 3 }] }, { id: 'rdl', sets: [{ reps: 12, band: 3 }] }] };
+let plan = L.planTomorrow('2026-12-16', sixP, [w('2026-12-15', 'upper'), legs], [], D);
+assert.equal(plan.date, '2026-12-17');
+assert.equal(plan.kind, 'train');
+assert.ok(D.getRoutine(plan.routineId), plan.routineId);
+assert.ok(plan.reason.length > 10);
+// A legs-heavy custom workout today steers tomorrow away from legs.
+const custom = { date: '2026-12-16', exercises: [
+  { id: 'squat', sets: [{ reps: 12, band: 3 }] }, { id: 'bw_lunge', sets: [{ reps: 12 }] }, { id: 'sumo_squat', sets: [{ reps: 12, band: 2 }] }] };
+plan = L.planTomorrow('2026-12-16', sixP, [w('2026-12-15', 'upper'), custom], [], D);
+assert.notEqual(plan.routineId, 'lower');
+// Away tomorrow.
+plan = L.planTomorrow('2026-12-16', sixP, [legs], ['2026-12-17'], D);
+assert.equal(plan.kind, 'away');
+// Rest day tomorrow on a 3-day plan (Mon, Wed, Fri): Thursday is rest.
+plan = L.planTomorrow('2026-12-16', { trainingDays: [1, 3, 5], setupDone: true }, [legs], [], D);
+assert.ok(plan.kind === 'rest' || plan.kind === 'catchup', plan.kind);
+// planDue only inside its window.
+assert.ok(L.planDue('2026-12-16', 18 * 60 + 58, sixP, [legs], [], 5, D));
+assert.equal(L.planDue('2026-12-16', 19 * 60 + 2, sixP, [legs], [], 5, D), null);
+console.log('plan tests passed');
