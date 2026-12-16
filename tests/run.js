@@ -2,3 +2,4 @@
 require('./coach-logic.test.js');
 require('./reminders.test.js');
 require('./circuits.test.js');
+require('./duo.test.js');

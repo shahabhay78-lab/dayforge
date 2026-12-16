@@ -11,6 +11,7 @@ const Storage = (() => {
     DRAFT:          'df_workout_draft',
     AWAY:           'df_away',
     WEIGHTS:        'df_weights',
+    STEPS:          'df_steps',
   };
 
   const DEFAULT_STATE = {
@@ -91,6 +92,7 @@ const Storage = (() => {
     reminderOn:   true,
     reminderTime: '07:30',
     bands:        [2, 3, 4],       // band levels owned (1–5)
+    stepGoal:     10000,           // daily steps goal
   };
 
   function getCoach()          { return { ...DEFAULT_COACH, ...get(KEYS.COACH, {}) }; }
@@ -168,6 +170,16 @@ const Storage = (() => {
     setState({ currentWeight: kg });
   }
 
+  // Daily steps: { items: [{ date, steps }] }, one total per day, last 120 days kept
+  function getSteps()          { const raw = get(KEYS.STEPS, null); return raw && raw.items ? raw.items : []; }
+  function logSteps(dateStr, steps) {
+    const cutoff = addDaysStr(todayStr(), -120);
+    const items = getSteps().filter(x => x.date !== dateStr && x.date >= cutoff);
+    if (steps > 0) items.push({ date: dateStr, steps });
+    items.sort((a, b) => a.date.localeCompare(b.date));
+    set(KEYS.STEPS, { items });
+  }
+
   function addDaysStr(dateStr, n) {
     const d = new Date(dateStr + 'T00:00:00');
     d.setDate(d.getDate() + n);
@@ -238,6 +250,7 @@ const Storage = (() => {
     getDraft, setDraft, clearDraft,
     getAway, setAway, addAwayRange, removeAway,
     getWeights, logWeight,
+    getSteps, logSteps,
     todayStr, offsetDateStr, toLocalDateStr, addDaysStr, formatDate, formatDateShort, getWeekDates,
     resetAll, uuid,
   };

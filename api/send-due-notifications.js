@@ -191,3 +191,4 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports.buildReminder = buildReminder;
 module.exports.buildPlanNotice = buildPlanNotice;
+module.exports.helpers = { getApp, parse, localDateStrInTz };

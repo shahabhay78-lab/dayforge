@@ -436,3 +436,29 @@ textarea.input { resize: vertical; min-height: 70px; }
 .plan-why { margin: 8px 0 10px; font-size: 14px; line-height: 1.45; }
 .plan-cheer { margin: 0; font-size: 13px; font-weight: 600; }
 .co-goal { font-size: 20px; font-weight: 800; color: #fbbf24; min-height: 24px; margin-top: 6px; }
+
+/* ---- Two-player: you vs your partner ---- */
+.duo-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.duo-head h3 { margin: 0; }
+.duo-row { display: grid; grid-template-columns: 88px 1fr auto; gap: 10px; align-items: center; margin: 8px 0; }
+.duo-who { display: flex; flex-direction: column; min-width: 0; }
+.duo-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duo-bar { margin: 0; }
+.duo-score { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 48px; text-align: right; }
+.duo-line { margin: 10px 0 4px; font-weight: 600; }
+.duo-cheered { margin: 4px 0 6px; padding: 8px 10px; border-radius: 12px; background: var(--card-2); font-size: 14px; }
+.duo-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; }
+.duo-hint { display: flex; align-items: center; gap: 10px; position: relative; }
+.duo-hint-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.icon-x { background: none; border: 0; color: var(--text-2); font-size: 14px; padding: 4px; cursor: pointer; }
+.duo-code { font-size: 32px; font-weight: 800; letter-spacing: 6px; text-align: center; margin: 8px 0 2px; font-variant-numeric: tabular-nums; }
+.duo-join { display: flex; gap: 8px; }
+.duo-join .input { flex: 1; text-transform: uppercase; letter-spacing: 2px; }
+
+/* ---- Daily steps ---- */
+.progress.steps > div { background: linear-gradient(90deg, #00C9A7, #4FC3F7); }
+.steps-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.duo-steps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 10px 0 4px; padding: 10px; border-radius: 12px; background: var(--card-2); }
+.duo-steps-title { grid-column: 1 / -1; font-weight: 600; font-size: 14px; }
+.duo-steps-grid > div { display: flex; flex-direction: column; }
+.duo-steps { margin-top: 8px; }

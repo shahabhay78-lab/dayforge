@@ -128,6 +128,11 @@ export const FirebaseSync = {
     }
   },
 
+  // Short-lived token the partner endpoint uses to know who is asking.
+  async getIdToken() {
+    return currentUser ? currentUser.getIdToken() : null;
+  },
+
   async logout() {
     await signOut(auth);
     // Do NOT clear localStorage — keep local data safe on device
