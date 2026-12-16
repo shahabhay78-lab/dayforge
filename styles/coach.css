@@ -428,3 +428,11 @@ textarea.input { resize: vertical; min-height: 70px; }
 .co-btns { display: flex; gap: 10px; margin-top: 14px; width: 100%; max-width: 420px; }
 .co-btns .btn { flex: 1; }
 .circuit-ov.paused .co-time { opacity: .4; }
+
+/* Tomorrow's plan card (Home, from 4 PM) */
+.card.plan { border: 1.5px solid var(--accent, #6366f1); background: linear-gradient(180deg, rgba(99,102,241,.12), transparent 70%), var(--card, transparent); }
+.card.plan .today-label { color: var(--accent, #6366f1); opacity: 1; }
+.plan-title { font-size: 20px; font-weight: 800; margin: 4px 0 2px; }
+.plan-why { margin: 8px 0 10px; font-size: 14px; line-height: 1.45; }
+.plan-cheer { margin: 0; font-size: 13px; font-weight: 600; }
+.co-goal { font-size: 20px; font-weight: 800; color: #fbbf24; min-height: 24px; margin-top: 6px; }

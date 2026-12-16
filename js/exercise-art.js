@@ -231,6 +231,95 @@
     bw_lunge: { frames: [
       P(STAND, { leg1: { to: [56, 90] }, leg2: { to: [50, 90] } }),
       P(STAND, { hip: [46, 70], leg1: { to: [58, 90] }, leg2: { to: [26, 89], bend: -1, foot: 160 } }) ] },
+    // ---------- More band variations ----------
+    sumo_squat: { band: [['a1', 'w1'], ['a2', 'w2']], frames: [
+      P(FSTAND, { arm1: { u: 150, f: 15 }, arm2: { u: -150, f: -15 }, leg1: { to: [63, 90] }, leg2: { to: [37, 90] } }),
+      P(FSTAND, { hip: [50, 68], arm1: { u: 150, f: 15 }, arm2: { u: -150, f: -15 }, leg1: { to: [63, 90] }, leg2: { to: [37, 90] } }) ] },
+    split_squat: { band: [['a1', 'w1']], frames: [
+      P(STAND, { hip: [48, 53], leg1: { to: [60, 90] }, leg2: { to: [33, 89], bend: -1, foot: 160 } }),
+      P(STAND, { hip: [47, 69], leg1: { to: [60, 90] }, leg2: { to: [33, 89], bend: -1, foot: 160 } }) ] },
+    side_leg_raise: { band: [['a1', 'a2']], frames: [
+      P(FSTAND, { arm1: { u: 150, f: 220 }, arm2: { u: -150, f: -220 }, leg1: { to: [54, 90] }, leg2: { to: [46, 90] } }),
+      P(FSTAND, { t: -5, arm1: { u: 150, f: 220 }, arm2: { u: -150, f: -220 }, leg1: { u: 140, f: 140, foot: 120 }, leg2: { to: [46, 90] } }) ] },
+    donkey_kick: { band: [{ ring: 'k1' }], frames: [
+      FOURS,
+      P(FOURS, { leg1: { u: -80, f: 5, foot: -80 } }) ] },
+    front_raise: { band: [['a1', 'w1']], frames: [
+      STAND,
+      P(STAND, { arm1: { u: 90, f: 88 }, arm2: { u: 92, f: 90 } }) ] },
+    upright_row: { band: [['a1', 'w1']], frames: [
+      P(STAND, { arm1: { to: [53, 60] }, arm2: { to: [51, 60] } }),
+      P(STAND, { arm1: { to: [54, 31], bend: -1 }, arm2: { to: [52, 32], bend: -1 } }) ] },
+    overhead_triceps: { band: [['a1', 'w1']], frames: [
+      P(STAND, { arm1: { u: 10, f: 190 }, arm2: { u: 14, f: 194 } }),
+      P(STAND, { arm1: { u: 8, f: 5 }, arm2: { u: 12, f: 9 } }) ] },
+    hammer_curl: { band: [['a1', 'w1']], frames: [
+      STAND,
+      P(STAND, { arm1: { u: 178, f: 35 }, arm2: { u: 182, f: 40 } }) ] },
+    single_arm_row: { band: [['a1', 'w1']], frames: [
+      { view: 'side', hip: [44, 55], t: 55, arm1: { u: 175, f: 178 }, arm2: { to: [60, 66], bend: 1 },
+        leg1: { to: [62, 90] }, leg2: { to: [33, 90] } },
+      { view: 'side', hip: [44, 55], t: 55, arm1: { to: [55, 52], bend: 1 }, arm2: { to: [60, 66], bend: 1 },
+        leg1: { to: [62, 90] }, leg2: { to: [33, 90] } } ] },
+    woodchop: { band: [['pole', 'w1']], pole: [90, 4], prop: 'pole', frames: [
+      P(STAND, { t: 6, arm1: { to: [74, 8] }, arm2: { to: [72, 9] } }),
+      P(STAND, { hip: [50, 56], t: -8, arm1: { to: [40, 58] }, arm2: { to: [38, 59] } }) ] },
+
+    // ---------- More no-band moves ----------
+    butt_kicks: { speed: 500, frames: [
+      P(STAND, { arm1: { u: 215, f: 160 }, arm2: { u: 150, f: 30 }, leg1: { u: 185, f: -25, foot: -60 }, leg2: { to: [48, 90] } }),
+      P(STAND, { arm1: { u: 150, f: 30 }, arm2: { u: 215, f: 160 }, leg1: { to: [52, 90] }, leg2: { u: 185, f: -25, foot: -60 } }) ] },
+    star_jump: { speed: 800, frames: [
+      P(FSTAND, { hip: [50, 64], arm1: { u: 175, f: 190 }, arm2: { u: -175, f: -190 }, leg1: { to: [56, 90] }, leg2: { to: [44, 90] } }),
+      P(FSTAND, { hip: [50, 42], arm1: { u: 40, f: 40 }, arm2: { u: -40, f: -40 }, leg1: { u: 160, f: 160, foot: 140 }, leg2: { u: -160, f: -160, foot: -140 } }) ] },
+    wall_sit: { prop: 'wall', wall: 25, frames: [
+      { view: 'side', hip: [32, 67], t: 0, arm1: { u: 150, f: 40 }, arm2: { u: 154, f: 44 },
+        leg1: { to: [52, 90], bend: -1 }, leg2: { to: [50, 90], bend: -1 } },
+      { view: 'side', hip: [32, 68], t: 0, arm1: { u: 150, f: 40 }, arm2: { u: 154, f: 44 },
+        leg1: { to: [52, 90], bend: -1 }, leg2: { to: [50, 90], bend: -1 } } ] },
+    incline_pushup: { prop: 'box', box: [58, 70, 84], frames: [
+      { view: 'side', hip: [47.9, 61.7], t: 44, arm1: { to: [67, 70], bend: 1 }, arm2: { to: [65, 70], bend: 1 },
+        leg1: { ru: 180, rf: 180, foot: 150 }, leg2: { ru: 180, rf: 180, foot: 150 } },
+      { view: 'side', hip: [48.5, 69.5], t: 58, arm1: { to: [67, 70], bend: 1 }, arm2: { to: [65, 70], bend: 1 },
+        leg1: { ru: 180, rf: 180, foot: 150 }, leg2: { ru: 180, rf: 180, foot: 150 } } ] },
+    wide_pushup: { frames: [
+      P(PLANK_UP, { arm1: { to: [70, 90], bend: 1 }, arm2: { to: [68, 90], bend: 1 } }),
+      P(PLANK_DOWN, { arm1: { to: [70, 90], bend: 1 }, arm2: { to: [68, 90], bend: 1 } }) ] },
+    diamond_pushup: { frames: [
+      P(PLANK_UP, { arm1: { to: [59, 90], bend: 1 }, arm2: { to: [58, 90], bend: 1 } }),
+      P(PLANK_DOWN, { arm1: { to: [60, 90], bend: 1 }, arm2: { to: [59, 90], bend: 1 } }) ] },
+    shoulder_tap: { frames: [
+      PLANK_UP,
+      P(PLANK_UP, { arm1: { to: [62, 66], bend: -1 } }),
+      PLANK_UP,
+      P(PLANK_UP, { arm2: { to: [61, 66], bend: -1 } }) ] },
+    bw_sumo_squat: { frames: [
+      P(FSTAND, { arm1: { to: [51, 38] }, arm2: { to: [49, 38] }, leg1: { to: [63, 90] }, leg2: { to: [37, 90] } }),
+      P(FSTAND, { hip: [50, 68], arm1: { to: [51, 54] }, arm2: { to: [49, 54] }, leg1: { to: [63, 90] }, leg2: { to: [37, 90] } }) ] },
+    lateral_lunge: { frames: [
+      P(FSTAND, { arm1: { to: [51, 40] }, arm2: { to: [49, 40] }, leg1: { to: [62, 90] }, leg2: { to: [38, 90] } }),
+      P(FSTAND, { hip: [56, 67], t: 8, arm1: { to: [57, 54] }, arm2: { to: [55, 54] }, leg1: { to: [66, 90] }, leg2: { to: [30, 90] } }) ] },
+    calf_raise: { frames: [
+      STAND,
+      P(STAND, { hip: [50, 48.5], leg1: { to: [52, 86.5], foot: 140 }, leg2: { to: [48, 86.5], foot: 140 } }) ] },
+    bw_glute_bridge: { frames: [
+      P(LIE, { hip: [50, 86], t: -90, arm1: { u: 90, f: 90 }, arm2: { u: 92, f: 92 }, leg1: { to: [66, 90], bend: -1 }, leg2: { to: [64, 90], bend: -1 } }),
+      P(LIE, { hip: [50, 70], t: -122, arm1: { u: 105, f: 92 }, arm2: { u: 107, f: 92 }, leg1: { to: [66, 90], bend: -1 }, leg2: { to: [64, 90], bend: -1 } }) ] },
+    russian_twist: { frames: [
+      { view: 'side', hip: [44, 87], t: -28, arm1: { to: [56, 66] }, arm2: { to: [55, 67] },
+        leg1: { to: [70, 86], bend: -1, foot: 100 }, leg2: { to: [68, 86], bend: -1, foot: 100 } },
+      { view: 'side', hip: [44, 87], t: -28, arm1: { to: [46, 89] }, arm2: { to: [47, 88] },
+        leg1: { to: [70, 86], bend: -1, foot: 100 }, leg2: { to: [68, 86], bend: -1, foot: 100 } } ] },
+    bicycle_crunch: { frames: [
+      P(LIE, { hip: [56, 86], t: -72, arm1: { u: -40, f: 120 }, arm2: { u: -44, f: 116 },
+               leg1: { u: 25, f: 110 }, leg2: { u: 78, f: 84 } }),
+      P(LIE, { hip: [56, 86], t: -72, arm1: { u: -40, f: 120 }, arm2: { u: -44, f: 116 },
+               leg1: { u: 78, f: 84 }, leg2: { u: 25, f: 110 } }) ] },
+    superman: { frames: [
+      { view: 'side', hip: [42, 88], t: 90, headTilt: 0, arm1: { u: 90, f: 90 }, arm2: { u: 92, f: 92 },
+        leg1: { u: -90, f: -90, foot: 180 }, leg2: { u: -88, f: -88, foot: 180 } },
+      { view: 'side', hip: [42, 88], t: 74, headTilt: 0, arm1: { u: 68, f: 68 }, arm2: { u: 70, f: 70 },
+        leg1: { u: -76, f: -76, foot: 180 }, leg2: { u: -78, f: -78, foot: 180 } } ] },
   };
 
   // Static frame used when motion is reduced, and for thumbnails in tests.
@@ -289,6 +378,8 @@
     // Props
     if (art.prop !== 'nofloor') parts.push(`<line class="fl" x1="2" y1="${FLOOR + 1.5}" x2="98" y2="${FLOOR + 1.5}" />`);
     if (art.prop === 'pole') { const pl = art.pole || [90, 30]; parts.push(`<line class="pole" x1="${pl[0]}" y1="-6" x2="${pl[0]}" y2="${FLOOR + 1}" />`); }
+    if (art.prop === 'wall') parts.push(`<line class="pole" x1="${art.wall}" y1="-6" x2="${art.wall}" y2="${FLOOR + 1}" />`);
+    if (art.prop === 'box') { const b = art.box; parts.push(`<polyline class="pole" fill="none" points="${b[0]},${FLOOR + 1} ${b[0]},${b[1]} ${b[2]},${b[1]} ${b[2]},${FLOOR + 1}" />`); }
     // Far limbs first
     const limbs = (side, op) => {
       const s = side === 1 ? [J.S1, J.E1, J.W1, J.H1, J.K1, J.A1, J.F1] : [J.S2, J.E2, J.W2, J.H2, J.K2, J.A2, J.F2];

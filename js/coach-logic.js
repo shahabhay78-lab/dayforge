@@ -33,6 +33,7 @@
 
   // ---- Indexes ----
   function awaySet(away) {
+    if (away instanceof Set) return away;
     return new Set((away || []).map(a => (typeof a === 'string' ? a : a.date)));
   }
   function countByDate(workouts) {
@@ -124,29 +125,32 @@
     if (a.band !== b.band) return a.band > b.band;
     return a.reps > b.reps;
   }
-  function personalBests(workouts) {
+  // unitOf(id) (optional) gives the move's current unit; logs in another unit
+  // (an older version timed push-ups in seconds) are left out.
+  function unitMatches(ex, unitOf) { return !unitOf || (ex.unit || 'reps') === unitOf(ex.id); }
+  function personalBests(workouts, unitOf) {
     const bests = {};
     sortedWorkouts(workouts).forEach(w => (w.exercises || []).forEach(ex => (ex.sets || []).forEach(s => {
-      if (!(s.reps > 0)) return;
+      if (!(s.reps > 0) || !unitMatches(ex, unitOf)) return;
       const cand = { band: Number(s.band) || 0, reps: Number(s.reps), date: w.date, name: ex.name, unit: ex.unit || 'reps' };
       if (better(cand, bests[ex.id])) bests[ex.id] = cand;
     })));
     return bests;
   }
   // Exercises in `workout` that beat the bests from `previous` workouts.
-  function newBests(workout, previous) {
-    const before = personalBests(previous);
-    const after  = personalBests([workout]);
+  function newBests(workout, previous, unitOf) {
+    const before = personalBests(previous, unitOf);
+    const after  = personalBests([workout], unitOf);
     return Object.entries(after)
       .filter(([id, b]) => before[id] && better(b, before[id]))
       .map(([id, b]) => ({ id, name: b.name, band: b.band, reps: b.reps, unit: b.unit, prev: before[id] }));
   }
 
   // ---- Last time / progression ----
-  function lastSetsFor(exerciseId, workouts, beforeDate) {
+  function lastSetsFor(exerciseId, workouts, beforeDate, unitOf) {
     const sorted = sortedWorkouts(workouts).filter(w => !beforeDate || w.date <= beforeDate);
     for (let i = sorted.length - 1; i >= 0; i--) {
-      const ex = (sorted[i].exercises || []).find(e => e.id === exerciseId);
+      const ex = (sorted[i].exercises || []).find(e => e.id === exerciseId && unitMatches(e, unitOf));
       if (ex && ex.sets && ex.sets.some(s => s.reps > 0)) return { date: sorted[i].date, sets: ex.sets.filter(s => s.reps > 0) };
     }
     return null;
@@ -166,34 +170,165 @@
   }
 
   // ---- Plan: which routine is next ----
+  // The rotation is a list of slots. A slot is either one routine ('upper')
+  // or a family ('full', 'circuit') whose variants A, B and C take turns:
+  // a family slot picks the variant done longest ago, so moves keep changing.
   // Up to 4 days a week every session is a band workout. From 5 days on,
   // the extra days become no-band fat-burn circuits (unless turned off).
+  const FAMILIES = { full: ['full_a', 'full_b', 'full_c'], circuit: ['circuit_a', 'circuit_b', 'circuit_c'] };
+  function familyOf(id) {
+    if (!id) return null;
+    if (id.indexOf('full_') === 0) return 'full';
+    if (id.indexOf('circuit_') === 0) return 'circuit';
+    return id;
+  }
   function rotationFor(profile) {
     const days = (profile.trainingDays || []).length || 3;
     const circuits = profile.circuits !== false;
-    if (days >= 7 && circuits) return ['upper', 'circuit_a', 'lower', 'circuit_b', 'full_a', 'circuit_a', 'full_b'];
-    if (days === 6 && circuits) return ['upper', 'lower', 'circuit_a', 'full_a', 'full_b', 'circuit_b'];
-    if (days === 5 && circuits) return ['upper', 'lower', 'circuit_a', 'full_a', 'full_b'];
-    return days >= 4 ? ['upper', 'lower', 'full_a', 'full_b'] : ['full_a', 'full_b'];
+    if (days >= 7 && circuits) return ['upper', 'circuit', 'lower', 'circuit', 'full', 'circuit', 'full'];
+    if (days === 6 && circuits) return ['upper', 'lower', 'circuit', 'full', 'full', 'circuit'];
+    if (days === 5 && circuits) return ['upper', 'lower', 'circuit', 'full', 'full'];
+    return days >= 4 ? ['upper', 'lower', 'full', 'full'] : ['full'];
   }
   // Number of circuit sessions in a normal week of this plan.
   function circuitsPerWeek(profile) {
-    return rotationFor(profile).filter(id => id.indexOf('circuit') === 0).length;
+    return rotationFor(profile).filter(x => x === 'circuit').length;
+  }
+  // The variant of a family done longest ago (never done counts as oldest).
+  function leastRecent(family, sorted) {
+    const members = FAMILIES[family];
+    if (!members) return family;
+    const lastIdx = {};
+    sorted.forEach((w, i) => { if (members.includes(w.routineId)) lastIdx[w.routineId] = i; });
+    let best = members[0], bestIdx = Infinity;
+    members.forEach(id => {
+      const i = id in lastIdx ? lastIdx[id] : -1;
+      if (bestIdx === Infinity || i < bestIdx) { best = id; bestIdx = i; }
+    });
+    return best;
+  }
+  // Index of the next slot in the rotation, from the plan workouts done so far.
+  function nextSlotIndex(rot, sorted) {
+    const fams = sorted.map(w => familyOf(w.routineId)).filter(f => rot.includes(f));
+    if (!fams.length) return 0;
+    const n = rot.length;
+    // A slot can appear more than once in the list: look further back in
+    // history until only one place in the list fits what was done.
+    let cands = rot.map((f, i) => i).filter(i => rot[i] === fams[fams.length - 1]);
+    for (let k = 1; cands.length > 1 && k < fams.length && k < n; k++) {
+      const want = fams[fams.length - 1 - k];
+      const next = cands.filter(i => rot[(i - k + n * k) % n] === want);
+      if (!next.length) break;
+      cands = next;
+    }
+    const idx = cands.length ? cands[0] : 0;
+    return (idx + 1) % rot.length;
   }
   function nextRoutineId(profile, workouts) {
     const rot = rotationFor(profile);
-    const sorted = sortedWorkouts(workouts).filter(w => rot.includes(w.routineId));
-    if (!sorted.length) return rot[0];
-    const last = sorted[sorted.length - 1].routineId;
-    const prev = sorted.length > 1 ? sorted[sorted.length - 2].routineId : null;
-    // A routine can appear twice in the list (7-day plan): use the one before it to tell them apart.
-    let idx = rot.indexOf(last);
-    if (prev) {
-      const n = rot.length;
-      const match = rot.findIndex((id, i) => id === last && rot[(i - 1 + n) % n] === prev);
-      if (match >= 0) idx = match;
+    const sorted = sortedWorkouts(workouts);
+    return leastRecent(rot[nextSlotIndex(rot, sorted)], sorted);
+  }
+
+  // ---- Tomorrow's plan, predicted from today ----
+  // Looks at what today's workout worked, picks tomorrow's routine from the
+  // rotation, and swaps it for another in the plan if it would hit the same
+  // muscles again. `data` is WorkoutData (exercise groups and names).
+  const MUSCLE_NAMES = { legs: 'legs', push: 'chest', pull: 'back', core: 'core' };
+  function joinNames(list) {
+    if (list.length <= 1) return list.join('');
+    return list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+  }
+  function routineMuscles(routineId, data) {
+    const r = data.getRoutine(routineId);
+    const counts = {};
+    (r ? r.exercises : []).forEach(id => { const m = data.muscleOf(id); counts[m] = (counts[m] || 0) + 1; });
+    return counts;
+  }
+  function workoutMuscles(list, data) {
+    const counts = {};
+    list.forEach(w => (w.exercises || []).forEach(e => {
+      if (!(e.sets || []).some(s => Number(s.reps) > 0)) return;
+      const m = data.muscleOf(e.id);
+      counts[m] = (counts[m] || 0) + 1;
+    }));
+    return counts;
+  }
+  // Share of a routine's moves that hit muscles already worked hard today.
+  function overlap(routineId, loaded, data) {
+    const r = data.getRoutine(routineId);
+    if (!r || !r.exercises.length) return 0;
+    return r.exercises.filter(id => loaded.includes(data.muscleOf(id))).length / r.exercises.length;
+  }
+
+  function planTomorrow(today, profile, workouts, away, data) {
+    const tmr = addDays(today, 1);
+    const set = awaySet(away);
+    if (set.has(tmr)) return { date: tmr, kind: 'away' };
+    const st = dayStatus(tmr, profile, workouts, set);
+    const days = profile.trainingDays || [];
+    let nextDate = null;
+    if (st === 'rest') {
+      for (let d = addDays(tmr, 1), i = 0; i < 14; d = addDays(d, 1), i++) {
+        if (!set.has(d) && days.includes(dayOfWeek(d))) { nextDate = d; break; }
+      }
     }
-    return rot[(idx + 1) % rot.length];
+
+    const sorted = sortedWorkouts(workouts).filter(w => w.date <= today);
+    const rot = rotationFor(profile);
+    let routineId = nextRoutineId(profile, sorted);
+    const todays = sorted.filter(w => w.date === today);
+    const done = todays.filter(w => (w.exercises || []).length);
+    const worked = data ? workoutMuscles(done, data) : {};
+    // A muscle group counts as worked hard with 2+ moves on it today.
+    const loaded = Object.keys(worked).filter(m => ['legs', 'push', 'pull'].includes(m) && worked[m] >= 2);
+    let swapped = false;
+
+    if (data && loaded.length && overlap(routineId, loaded, data) > 0.4) {
+      const options = [];
+      rot.forEach(slot => {
+        const id = leastRecent(slot, sorted);
+        if (id !== routineId && !options.includes(id)) options.push(id);
+      });
+      const best = options.map(id => ({ id, o: overlap(id, loaded, data) })).sort((a, b) => a.o - b.o)[0];
+      if (best && best.o < overlap(routineId, loaded, data) - 0.15) { routineId = best.id; swapped = true; }
+    }
+
+    let reason = '';
+    if (data) {
+      const r = data.getRoutine(routineId) || {};
+      const isCirc = familyOf(routineId) === 'circuit';
+      const lastToday = done[done.length - 1];
+      const todayLabel = lastToday && lastToday.routineId ? `Today's ${lastToday.name}` : 'Today\'s workout';
+      const todayCirc = lastToday && familyOf(lastToday.routineId) === 'circuit';
+      const workedNames = loaded.map(m => MUSCLE_NAMES[m]);
+      const fresh = Object.keys(routineMuscles(routineId, data))
+        .filter(m => MUSCLE_NAMES[m] && m !== 'core' && !loaded.includes(m)).map(m => MUSCLE_NAMES[m]);
+      if (lastToday) {
+        if (swapped) reason = `${todayLabel} worked your ${joinNames(workedNames)}, so tomorrow switches to ${r.name} while they recover.`;
+        else if (isCirc && !todayCirc) reason = `You trained with bands today, so tomorrow is a no-band circuit to keep the fat burn going.`;
+        else if (!isCirc && todayCirc) reason = `Today was a fat-burn circuit, so tomorrow is back to bands for strength.`;
+        else if (workedNames.length && fresh.length) reason = `Today worked your ${joinNames(workedNames)}. Tomorrow works your ${joinNames(fresh)}, which are rested.`;
+        else reason = `Next in your plan after ${todayLabel.charAt(0).toLowerCase() + todayLabel.slice(1)}.`;
+      } else {
+        const todaySt = dayStatus(today, profile, workouts, set);
+        if (todaySt === 'planned' || todaySt === 'catchup') reason = `${r.name} isn't logged yet today, so it moves to tomorrow. Do it tonight and tomorrow moves on to the next one.`;
+        else reason = `Next in your plan, with fresh muscles after a rest.`;
+      }
+    }
+
+    const kind = st === 'planned' ? 'train' : st === 'catchup' ? 'catchup' : 'rest';
+    return { date: tmr, kind, routineId, reason, swapped, loaded, nextDate };
+  }
+
+  // Evening plan notification: due once at the plan time when tomorrow is a training day.
+  function planDue(today, nowMin, profile, workouts, away, windowMin, data) {
+    if (!profile || profile.planOn === false) return null;
+    const [h, m] = (profile.planTime || '19:00').split(':').map(Number);
+    const delta = h * 60 + m - nowMin;
+    if (delta < 0 || delta >= (windowMin || 5)) return null;
+    const plan = planTomorrow(today, profile, workouts, away, data);
+    return plan.kind === 'train' || plan.kind === 'catchup' ? plan : null;
   }
 
   // ---- What kind of day is today? ----
@@ -250,7 +385,7 @@
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
     personalBests, newBests, lastSetsFor, progressionTip,
-    rotationFor, circuitsPerWeek, nextRoutineId, dayStatus, reminderDue, milestoneReached, totals,
+    rotationFor, circuitsPerWeek, nextRoutineId, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = CoachLogic;
