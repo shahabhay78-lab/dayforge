@@ -352,6 +352,8 @@ function renderHome() {
   chip.title = `${plural(streak, 'week')} in a row hitting your goal`;
 
   renderPlan(t, p, ws, aw);
+  renderSteps();
+  renderDuo();
 
   // Resume an unfinished session
   const draft = Storage.getDraft();
@@ -980,6 +982,7 @@ function saveSession({ feel, minutes, notes }) {
     exercises: cleanedExercises(s),
   };
   Storage.saveWorkout(workout);
+  Duo.clear();
   Storage.clearDraft();
   App.session = null;
   clearInterval(App.sessionTick);
@@ -1237,7 +1240,12 @@ function renderSettings() {
       <p class="muted small" style="margin:2px 0 12px">${p.trainingDays.length >= 5
         ? (p.circuits !== false ? `With ${p.trainingDays.length} days, ${L.circuitsPerWeek(p) === 1 ? '1 day a week is a no-band circuit' : L.circuitsPerWeek(p) + ' days a week are no-band circuits'} (push-ups, jumping jacks, planks) and the rest are band workouts.` : 'Off: every day is a band workout.')
         : 'Kicks in when you train 5 or more days a week. Up to 4 days, every session is a band workout.'}</p>
+      <div class="field" style="margin-top:4px"><label>Daily steps goal</label><input class="input" id="set-steps" type="number" inputmode="numeric" min="1000" max="50000" step="500" value="${esc(p.stepGoal || 10000)}" /></div>
       <button class="btn soft full" id="set-away">✈️ Away days</button>
+    </div>
+    <div class="settings-section" id="set-duo">
+      <h3>👫 Workout partner</h3>
+      <div id="set-duo-body"></div>
     </div>
     <div class="settings-section">
       <h3>Reminders</h3>
@@ -1310,6 +1318,11 @@ function renderSettings() {
     });
   };
   $('#set-away').onclick = () => openAwaySheet();
+  $('#set-steps').onchange = e => {
+    const n = Math.round(Number(e.target.value));
+    if (!Number.isFinite(n) || n < 1000 || n > 50000) { toast('Pick a goal between 1,000 and 50,000.'); e.target.value = p.stepGoal || 10000; return; }
+    save({ stepGoal: n }, 'Steps goal saved.');
+  };
   $('#set-circuits').onchange = e => { save({ circuits: e.target.checked }, e.target.checked ? 'Circuits on for extra days.' : 'Circuits off.'); renderSettings(); };
   $('#set-theme').onclick = () => {
     const theme = Storage.getState().theme === 'light' ? 'dark' : 'light';
@@ -1330,6 +1343,249 @@ function renderSettings() {
     upload.disabled = true;
     fs.pushAllLocalData().then(() => toast('Uploaded.')).catch(() => toast('Upload failed. Check your connection.')).finally(() => { upload.disabled = false; });
   };
+  renderDuoSettings();
+}
+
+/* ================================================
+   Daily steps: one total per day against a daily goal (10,000 by default)
+================================================ */
+function fmtNum(n) { return Number(n || 0).toLocaleString('en-IN'); }
+function stepGoal() { return Number(profile().stepGoal) || 10000; }
+
+function renderSteps() {
+  const box = $('#home-steps');
+  if (!box) return;
+  if (!profile().setupDone) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const t = today(), g = stepGoal();
+  const s = L.stepsWeek(L.weekStart(t), t, Storage.getSteps(), g);
+  const pct = Math.min(100, s.today / g * 100);
+  const note = s.today >= g ? `Goal done today 🎉 ${s.today >= g * 1.5 ? 'Way past it!' : ''}`
+             : s.today ? `${fmtNum(g - s.today)} to go.`
+             : 'Log your steps from your phone\'s health app.';
+  box.innerHTML = `
+    <div class="week-head"><span class="muted">👣 Steps today</span><strong>${fmtNum(s.today)} / ${fmtNum(g)}</strong></div>
+    <div class="progress steps"><div style="width:${pct}%"></div></div>
+    <div class="steps-foot"><span class="muted small">${note.trim()} ${s.daysHit ? `· ${plural(s.daysHit, 'goal day')} this week` : ''}</span>
+      <button class="btn soft" id="steps-log">${s.today ? 'Update' : 'Log steps'}</button></div>`;
+  $('#steps-log').onclick = () => openStepsSheet();
+}
+
+function openStepsSheet() {
+  const t = today(), y = Storage.addDaysStr ? Storage.addDaysStr(t, -1) : L.addDays(t, -1);
+  const items = Storage.getSteps();
+  const val = d => (items.find(x => x.date === d) || {}).steps || '';
+  let day = t;
+  openSheet('👣 Log steps', `
+    <div class="chips" style="margin-bottom:10px">
+      <button class="chip on" data-steps-day="${t}">Today</button>
+      <button class="chip" data-steps-day="${y}">Yesterday</button>
+    </div>
+    <div class="field"><label>Total steps for the day</label>
+      <input class="input" id="steps-input" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="e.g. 8500" value="${val(t)}" /></div>
+    <p class="muted small" style="margin:-4px 0 12px">Copy the day's total from your phone's health app. Logging again replaces it.</p>
+    <button class="btn primary full" id="steps-save">Save</button>`, root => {
+    $$('[data-steps-day]', root).forEach(b => b.onclick = () => {
+      day = b.dataset.stepsDay;
+      $$('[data-steps-day]', root).forEach(x => x.classList.toggle('on', x === b));
+      $('#steps-input', root).value = val(day);
+    });
+    $('#steps-save', root).onclick = () => {
+      const n = Math.round(Number($('#steps-input', root).value));
+      if (!Number.isFinite(n) || n < 0 || n > 100000) { toast('Enter a number between 0 and 100,000.'); return; }
+      const g = stepGoal();
+      const before = val(day) || 0;
+      Storage.logSteps(day, n);
+      Duo.clear();
+      closeSheet();
+      if (App.screen === 'home') renderHome();
+      if (day === t && n >= g && before < g) toast(`Steps goal done today! ${fmtNum(n)} steps 🎉`);
+      else toast(n ? `${fmtNum(n)} steps saved.` : 'Steps cleared.');
+    };
+  });
+}
+
+/* ================================================
+   Two-player mode: you vs your partner
+   Each person uses their own phone and Google sign-in. The server
+   (api/partner.js) pairs two accounts by a one-time code and returns
+   only a summary of the partner: name, this week's count against
+   their own goal, streak and last workout.
+================================================ */
+const Duo = {
+  cache: null, at: 0, busy: null,
+  async call(action, extra) {
+    const fs = window.FirebaseSync;
+    if (!fs || !App.auth.signedIn) throw new Error('Sign in first (Settings > Cloud sync).');
+    const token = await fs.getIdToken();
+    const r = await fetch('/api/partner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(Object.assign({ action }, extra || {})),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Something went wrong. Try again in a minute.');
+    if ('paired' in data) { Duo.cache = data; Duo.at = Date.now(); }
+    return data;
+  },
+  status(force) {
+    if (!force && Duo.cache && Date.now() - Duo.at < 60000) return Promise.resolve(Duo.cache);
+    if (!Duo.busy) Duo.busy = Duo.call('status').finally(() => { Duo.busy = null; });
+    return Duo.busy;
+  },
+  clear() { Duo.cache = null; Duo.at = 0; },
+};
+
+function duoName(b) { return b && b.partner && b.partner.name && b.partner.name !== 'Partner' ? b.partner.name : 'your partner'; }
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+// One friendly line about who's ahead. Scored by share of each person's own goal.
+function duoLeaderLine(b) {
+  const n = duoName(b), N = cap(n);
+  if (b.me.away && b.partner.away) return 'You\'re both away this week. Streaks are safe.';
+  if (b.me.away) return `You're away this week, so your streak is safe. Cheer ${n} on.`;
+  if (b.partner.away) return `${N} is away this week. Keep your own streak going.`;
+  if (b.bothHit) return 'You both hit your goal this week. Team win! 🎉';
+  if (b.leader === 'tie') return b.me.done === 0 ? 'Fresh week. The first workout takes the lead.' : 'Neck and neck. The next workout takes the lead.';
+  if (b.leader === 'me') return b.me.hit ? `Goal done! Send ${n} a cheer to finish theirs.` : `You're ahead this week. Send ${n} a cheer.`;
+  const need = Math.max(1, Math.ceil((b.partner.pct || 0) * b.me.target - 1e-9) - b.me.done);
+  return `${N} is ahead. ${need === 1 ? 'One workout evens it up.' : need + ' workouts catch you up.'}`;
+}
+
+// Steps side by side: today, and goal days this week. Each against their own goal.
+function duoStepsHtml(b) {
+  const s = b.steps;
+  if (!s || (!s.me.total && !s.partner.total)) return '<p class="muted small duo-steps">👣 Log steps on Home to compare them here.</p>';
+  const N = cap(duoName(b));
+  const cell = (label, x) => `<div><span class="muted small">${esc(label)}</span><strong>${fmtNum(x.today)}</strong><span class="muted small">${x.daysHit}/${new Date().getDay() === 0 ? 7 : new Date().getDay()} goal days</span></div>`;
+  return `<div class="duo-steps-grid"><span class="duo-steps-title">👣 Steps today</span>${cell('You', s.me)}${cell(N, s.partner)}</div>`;
+}
+
+function duoPartnerLine(b) {
+  const N = cap(duoName(b)), p = b.partner;
+  if (p.doneToday) return `✅ ${N} worked out today${p.last ? ': ' + esc(p.last.name) : ''}.`;
+  if (p.awayToday) return `✈️ ${N} is away today.`;
+  if (p.last) return `Last workout: ${esc(p.last.name)}, ${relDay(p.last.date).toLowerCase()}.`;
+  return `${N} hasn't logged a workout yet.`;
+}
+
+function duoRow(label, s) {
+  const pct = s.pct == null ? 0 : Math.round(s.pct * 100);
+  const score = s.away ? 'Away' : `${s.done} / ${s.target}`;
+  return `<div class="duo-row">
+      <div class="duo-who"><strong>${esc(label)}</strong><span class="muted small">🔥 ${s.streak || 0}</span></div>
+      <div class="progress duo-bar"><div style="width:${s.away ? 0 : pct}%"></div></div>
+      <span class="duo-score">${score}${s.hit ? ' 🎯' : ''}</span>
+    </div>`;
+}
+
+function renderDuo() {
+  const box = $('#home-duo');
+  if (!box) return;
+  const st = Storage.getState();
+  const hint = (text) => st.duoHint === false ? '' : `
+    <div class="card duo-hint">
+      <div class="duo-hint-body"><strong>👫 Train with a partner</strong><span class="muted small">${text}</span></div>
+      <button class="btn soft" id="duo-setup">Set up</button>
+      <button class="icon-x" id="duo-hide" aria-label="Hide">✕</button>
+    </div>`;
+  const wire = () => {
+    const s = $('#duo-setup'); if (s) s.onclick = () => { show('settings'); const sec = $('#set-duo'); if (sec && sec.scrollIntoView) sec.scrollIntoView(); };
+    const h = $('#duo-hide'); if (h) h.onclick = () => { Storage.setState({ duoHint: false }); box.innerHTML = ''; toast('Hidden. You can pair any time in Settings.'); };
+  };
+  if (!profile().setupDone) { box.innerHTML = ''; return; }
+  if (!App.auth.signedIn) { box.innerHTML = hint('Sign in, then pair up for a friendly weekly score.'); wire(); return; }
+  if (Duo.cache) paint(Duo.cache);
+  Duo.status().then(paint).catch(() => { if (!Duo.cache) box.innerHTML = ''; });
+
+  function paint(b) {
+    if (App.screen !== 'home') return;
+    if (!b.paired) { box.innerHTML = hint('Pair up for a friendly weekly score and cheers.'); wire(); return; }
+    const n = duoName(b), N = cap(n), t = b.tally || {};
+    const cheersIn = b.partner.cheers ? `<p class="duo-cheered">📣 ${N} cheered you on today${b.partner.cheers > 1 ? ' (' + b.partner.cheers + '×)' : ''}!</p>` : '';
+    const tally = t.weeks ? `<span class="muted small">Weeks won: you ${t.me || 0} · ${esc(N)} ${t.partner || 0}${t.both ? ' · both ' + t.both : ''}</span>` : '<span class="muted small">Scored by each of your own goals.</span>';
+    box.innerHTML = `
+      <div class="card duo">
+        <div class="duo-head"><h3>👫 You vs ${esc(N)}</h3><span class="muted small">This week</span></div>
+        ${cheersIn}
+        ${duoRow('You', b.me)}
+        ${duoRow(N, b.partner)}
+        <p class="duo-line">${duoLeaderLine(b)}</p>
+        ${duoStepsHtml(b)}
+        <p class="muted small">${duoPartnerLine(b)}</p>
+        <div class="duo-foot">${tally}<button class="btn soft" id="duo-cheer" ${b.me.cheersLeft === 0 ? 'disabled' : ''}>📣 Cheer</button></div>
+      </div>`;
+    $('#duo-cheer').onclick = () => {
+      const btn = $('#duo-cheer');
+      btn.disabled = true;
+      Duo.call('cheer').then(r => {
+        if (Duo.cache && Duo.cache.me) Duo.cache.me.cheersLeft = r.left;
+        toast(r.sent ? `Cheer sent to ${N} 📣` : `Cheer saved. ${N} will see it on their Home.`);
+        btn.disabled = r.left === 0;
+      }).catch(e => { toast(e.message); btn.disabled = false; });
+    };
+  }
+}
+
+// Settings: create a code, enter a code, or unpair.
+function renderDuoSettings() {
+  const body = $('#set-duo-body');
+  if (!body) return;
+  const privacy = '<p class="muted small" style="margin-top:10px">Only weekly counts, streaks, daily step totals and the name of your last workout are shared. Sets, weights and notes stay private. Away days protect each of your streaks.</p>';
+  if (!App.auth.signedIn) {
+    body.innerHTML = '<p class="muted small">Sign in with Google under Cloud sync first. Each of you needs your own phone and your own Google sign-in.</p>' + privacy;
+    return;
+  }
+  body.innerHTML = '<p class="muted small">Loading…</p>';
+  Duo.status(true).then(paint).catch(e => {
+    body.innerHTML = `<p class="muted small">${esc(e.message)}</p><button class="btn soft full" id="duo-retry">Try again</button>`;
+    $('#duo-retry').onclick = renderDuoSettings;
+  });
+
+  function paint(b) {
+    if (!$('#set-duo-body')) return;
+    if (b.paired) {
+      const N = cap(duoName(b));
+      body.innerHTML = `<p>✅ Paired with <strong>${esc(N)}</strong>. Your scores show on Home.</p>${privacy}
+        <button class="btn ghost full" style="margin-top:8px" id="duo-leave">Unpair</button>`;
+      $('#duo-leave').onclick = () => {
+        if (!confirm(`Unpair from ${N}? Your own workouts stay as they are.`)) return;
+        Duo.call('leave').then(() => { toast('Unpaired.'); renderDuoSettings(); }).catch(e => toast(e.message));
+      };
+      return;
+    }
+    const code = b.code;
+    body.innerHTML = `
+      <p class="muted small">Compete in a friendly way with your partner. Each of you keeps your own log, goal and streak. The weekly score compares how much of your own goal each of you has done, so different goals are fair.</p>
+      ${code ? `<div class="duo-code" id="duo-code">${esc(code)}</div><p class="muted small" style="text-align:center">Your code, valid for 7 days</p>
+        <button class="btn primary full" id="duo-share">Share code</button>
+        <button class="btn ghost full" style="margin-top:8px" id="duo-new">Make a new code</button>`
+      : '<button class="btn primary full" id="duo-new">Create invite code</button>'}
+      <div class="field" style="margin-top:14px"><label>Got a code from your partner?</label>
+        <div class="duo-join"><input class="input" id="duo-input" maxlength="8" placeholder="ABC123" autocapitalize="characters" autocomplete="off" /><button class="btn soft" id="duo-join">Join</button></div></div>
+      ${privacy}`;
+    $('#duo-new').onclick = () => {
+      $('#duo-new').disabled = true;
+      Duo.call('invite').then(paint).catch(e => { toast(e.message); $('#duo-new').disabled = false; });
+    };
+    const share = $('#duo-share');
+    if (share) share.onclick = () => {
+      const url = location.origin;
+      const text = `Join me on DayForge for a friendly weekly workout challenge 💪\n1. Open ${url} on your phone and set it up.\n2. In Settings, sign in with Google.\n3. Settings > Workout partner > enter my code: ${code}`;
+      if (navigator.share) navigator.share({ title: 'DayForge', text }).catch(() => {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Invite copied. Paste it to your partner.')).catch(() => toast('Your code is ' + code));
+      else toast('Your code is ' + code);
+    };
+    $('#duo-join').onclick = () => {
+      const val = $('#duo-input').value.trim();
+      if (!val) { toast('Type the code first.'); return; }
+      $('#duo-join').disabled = true;
+      Duo.call('join', { code: val }).then(b2 => {
+        celebrate({ icon: '👫', title: 'You\'re paired!', msg: `You and ${cap(duoName(b2))} can now see each other's weekly score and send cheers.` });
+        renderDuoSettings();
+      }).catch(e => { toast(e.message); $('#duo-join').disabled = false; });
+    };
+  }
 }
 
 /* ================================================
@@ -1343,7 +1599,9 @@ function initFirebase(attempt = 0) {
   window.FirebaseSync.init((signedIn, user) => {
     App.auth = { signedIn, email: user ? user.email : '' };
     if (signedIn && window.FirebaseSync.pushAllLocalData) window.FirebaseSync.pushAllLocalData().catch(() => {});
+    Duo.clear();
     if (App.screen === 'settings') renderSettings();
+    if (App.screen === 'home') renderDuo();
   });
 }
 

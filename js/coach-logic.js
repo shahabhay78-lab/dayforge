@@ -380,12 +380,63 @@
     return { workouts: (workouts || []).length, reps, sets, minutes, seconds };
   }
 
+
+  // ---- Two-player: friendly weekly race ----
+  // Each person is { goal, workouts, away }. Scores are the share of each
+  // person's own (away-adjusted) weekly goal, so different goals compete fairly.
+  // Steps for one week: today's count, days at goal, daily average over days logged.
+  function stepsWeek(weekStartStr, todayStr, items, goal) {
+    const g = goal || 10000;
+    const byDate = {};
+    (items || []).forEach(x => { if (x && x.date) byDate[x.date] = Number(x.steps) || 0; });
+    const dates = weekDates(weekStartStr).filter(d => d <= todayStr);
+    const logged = dates.filter(d => byDate[d] > 0);
+    const total = logged.reduce((n, d) => n + byDate[d], 0);
+    return {
+      goal: g,
+      today: byDate[todayStr] || 0,
+      daysHit: logged.filter(d => byDate[d] >= g).length,
+      avg: logged.length ? Math.round(total / logged.length) : 0,
+      total,
+    };
+  }
+
+  function duoWeek(weekStartStr, person) {
+    const s = weekSummary(weekStartStr, person.goal || 3, person.workouts || [], person.away || []);
+    const pct = s.target > 0 ? Math.min(1, s.daysWorked / s.target) : null;
+    return { done: s.daysWorked, target: s.target, pct, hit: s.hit, away: s.target === 0 };
+  }
+  function duoCompare(today, me, partner, weeksBack, sinceDate) {
+    const thisWeek = weekStart(today);
+    const a = duoWeek(thisWeek, me), b = duoWeek(thisWeek, partner);
+    const pa = a.pct == null ? -1 : a.pct, pb = b.pct == null ? -1 : b.pct;
+    const leader = pa > pb ? 'me' : pb > pa ? 'partner' : 'tie';
+    const tally = { me: 0, partner: 0, both: 0, weeks: 0 };
+    for (let i = 1; i <= (weeksBack || 8); i++) {
+      const wk = addDays(thisWeek, -7 * i);
+      if (sinceDate && wk < weekStart(sinceDate)) break;   // before you paired up
+      const x = duoWeek(wk, me), y = duoWeek(wk, partner);
+      if (x.pct == null && y.pct == null) continue;
+      if (!x.done && !y.done && i > 1) continue;   // before either started
+      tally.weeks++;
+      if (x.hit && y.hit) tally.both++;
+      const px = x.pct == null ? -1 : x.pct, py = y.pct == null ? -1 : y.pct;
+      if (px > py) tally.me++; else if (py > px) tally.partner++;
+    }
+    return {
+      me: { ...a, streak: weekStreak(today, me.goal || 3, me.workouts || [], me.away || []) },
+      partner: { ...b, streak: weekStreak(today, partner.goal || 3, partner.workouts || [], partner.away || []) },
+      leader, bothHit: a.hit && b.hit, tally,
+    };
+  }
+
   const CoachLogic = {
     addDays, dayOfWeek, weekStart, daysBetween, weekDates, monthKey,
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
     personalBests, newBests, lastSetsFor, progressionTip,
     rotationFor, circuitsPerWeek, nextRoutineId, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
+    duoWeek, duoCompare, stepsWeek,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = CoachLogic;

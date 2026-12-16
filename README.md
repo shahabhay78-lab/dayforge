@@ -10,6 +10,8 @@ DayForge is Abhay's home workout coach for resistance loop bands. It is a no-bui
 - **Log:** every workout is saved, including past ones you add later.
 - **Stay regular:** weekly goal, streaks, milestones, personal bests and a daily reminder.
 - **Away days:** travel, sick or rest days lower that week's goal, and a fully away week never breaks the streak.
+- **Steps:** log each day's step total against a daily goal (10,000 by default, set in Settings).
+- **Two players:** pair with a partner using a one-time code (Settings > Workout partner). Each person uses their own phone and Google sign-in and keeps their own log, goal, streak and away days. Home shows "You vs partner": this week's workouts as a share of each person's own goal (so different goals are fair), streaks, weeks won since pairing, steps today, and up to 3 cheers a day sent as notifications. Only these summaries are shared, never sets, weights or notes. Served by `api/partner.js`.
 
 Data syncs through Firebase when you sign in with Google. Daily reminders and the evening plan notification come from `api/send-due-notifications.js`, polled by the "DayForge notification poll" GitHub Actions workflow.
 
