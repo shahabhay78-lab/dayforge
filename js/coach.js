@@ -660,7 +660,7 @@ function renderSession() {
         </div>
         <button class="ex-menu" data-remove-ex="${ei}" aria-label="Remove exercise">✕</button>
       </div>
-      <div class="set-head"><span>${s.circuit ? 'Round' : 'Set'}</span><span>${timed ? 'Seconds' : 'Reps'}</span><span>${nb ? '' : 'Band'}</span><span></span></div>
+      <div class="set-head"><span>Set</span><span>${timed ? 'Seconds' : 'Reps'}</span><span>${nb ? '' : 'Band'}</span><span></span></div>
       ${ex.sets.map((set, si) => `
         <div class="set-row ${set.done ? 'done' : ''}">
           <span class="set-num">${si + 1}</span>
