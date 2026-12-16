@@ -74,3 +74,20 @@ assert.equal(L.weightSummary([], 70, '2026-12-16').weighInDue, true);
 assert.equal(L.weightSummary([{ date: '2026-12-01', kg: 69.5 }, { date: '2026-11-01', kg: 75 }], 70, '2026-12-02').reached, true);
 
 console.log('gym, variation and weigh-in tests passed');
+
+// Push test: what the plan notice does tonight.
+{
+  const Module = require('module');
+  const orig = Module._load;
+  Module._load = function (req, ...a) { if (req === 'firebase-admin') return { apps: [] }; return orig.call(this, req, ...a); };
+  const { planStatus } = require('../api/push-test.js');
+  Module._load = orig;
+  const j = JSON.stringify;
+  const now = new Date('2026-12-16T14:30:00Z'); // Wed 8 PM IST
+  const six = { df_app_state: j({ timezone: 'Asia/Kolkata' }), df_coach: j({ setupDone: true, trainingDays: [1, 2, 3, 4, 5, 6], planTime: '19:30' }) };
+  const a = planStatus(six, now, ['tomorrow-plan']);
+  assert.equal(a.today, '2026-12-16'); assert.equal(a.tomorrow, 'train'); assert.equal(a.sentToday, true); assert.equal(a.planTime, '19:30');
+  const b = planStatus({ df_app_state: j({ timezone: 'Asia/Kolkata' }), df_coach: j({ setupDone: true, trainingDays: [1, 3] }) }, now, []);
+  assert.equal(b.tomorrow, 'catchup'); assert.equal(b.sentToday, false); // behind on the week, so Thursday is a catch-up day
+  console.log('push test status passed');
+}

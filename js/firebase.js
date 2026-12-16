@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { initializeFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
-import { getMessaging, getToken, isSupported as isMessagingSupported } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-messaging.js";
+import { getMessaging, getToken, deleteToken, isSupported as isMessagingSupported } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-messaging.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAfufQjtSc7jTFm2teWJpsNRyrXZhsZYVQ",
@@ -36,6 +36,7 @@ const swRegistration = ('serviceWorker' in navigator)
 
 let currentUser         = null;
 let unsubscribeSnapshot = null;
+let pushRefreshTried = false;
 let isSyncingToLocal    = false;
 
 // Detect mobile browser
@@ -88,7 +89,9 @@ export const FirebaseSync = {
   // job only knows about users who have a Firestore doc, so a local-only
   // (not signed in) user still gets the existing in-page notifications but
   // not push ones. Call after Notification permission has been granted.
-  async registerPushToken() {
+  // fresh: drop the cached token first and get a new one. Used when the
+  // server found the old one no longer works (pushStale) or a test failed.
+  async registerPushToken(fresh) {
     if (!currentUser) return null;
     if (VAPID_PUBLIC_KEY.startsWith('REPLACE_WITH')) {
       console.warn('DayForge: VAPID key not configured yet, skipping push registration');
@@ -100,8 +103,10 @@ export const FirebaseSync = {
       const registration = await swRegistration;
       if (!registration) return null;
       const messaging = getMessaging(app);
+      const stale = fresh || (window.Storage && window.Storage.getState().pushStale);
+      if (stale) { try { await deleteToken(messaging); } catch (e) { /* nothing cached */ } }
       const token = await getToken(messaging, { vapidKey: VAPID_PUBLIC_KEY, serviceWorkerRegistration: registration });
-      if (token && window.Storage) window.Storage.setState({ fcmToken: token });
+      if (token && window.Storage) window.Storage.setState({ fcmToken: token, pushStale: false });
       return token;
     } catch (e) {
       console.warn('DayForge: push token registration failed', e);
@@ -213,6 +218,15 @@ export const FirebaseSync = {
         }
       }
       isSyncingToLocal = false;
+
+      // The server found this phone's push token no longer works: get a new one.
+      try {
+        const st = JSON.parse(data.df_app_state || '{}');
+        if (st.pushStale && !pushRefreshTried && ('Notification' in window) && Notification.permission === 'granted') {
+          pushRefreshTried = true;
+          FirebaseSync.registerPushToken(true);
+        }
+      } catch (e) {}
 
       if (changed) {
         console.log('DayForge: pulled updates from cloud');
