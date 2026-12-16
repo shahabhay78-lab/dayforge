@@ -46,13 +46,40 @@ function workouts() { return Storage.getAllWorkouts(); }
 function away()     { return Storage.getAway(); }
 function repRange() { return (D.GOALS[profile().goal] || D.GOALS.tone).reps; }
 function restSecs() { return (D.GOALS[profile().goal] || D.GOALS.tone).rest; }
-function setsFor(routine) { return (routine && routine.sets) || (D.LEVELS[profile().level] || D.LEVELS.returning).sets; }
+function setsFor(routine) {
+  if (isCircuit(routine)) return circuitCfg().rounds;
+  return (routine && routine.sets) || (D.LEVELS[profile().level] || D.LEVELS.returning).sets;
+}
 function defaultBand() {
   const owned = (profile().bands || [3]).slice().sort((a, b) => a - b);
   if (!owned.length) return 3;
   return owned[Math.floor((owned.length - 1) / 2)];
 }
 function bandLabel(level) { const b = D.getBand(level); return b.name; }
+function isTimed(ex) { return !!ex && (ex.unit === 'sec' || D.isTimed(ex.id || ex)); }
+function circuitCfg() { return D.circuitFor(profile().level); }
+function isCircuit(routine) { return !!routine && routine.type === 'circuit'; }
+// Animated picture of how to do an exercise. Tap it to see it big.
+function artThumb(id, band, cls) {
+  if (!window.ExerciseArt || !ExerciseArt.has(id)) return '';
+  const color = band ? D.getBand(band).color : '';
+  return `<button type="button" class="art-thumb ${cls || ''}" data-art-open="${id}" aria-label="See how to do it">` +
+         `<span class="art-box" data-art="${id}"${color ? ` data-art-band="${color}"` : ''}></span></button>`;
+}
+function mountArt(root) {
+  if (!window.ExerciseArt) return;
+  ExerciseArt.mount(root || document);
+  $$('[data-art-open]', root || document).forEach(b => b.onclick = (e) => { e.stopPropagation(); openArtSheet(b.dataset.artOpen); });
+}
+function openArtSheet(id) {
+  const ex = D.getExercise(id);
+  if (!ex) return;
+  const html = `<div class="art-big"><span class="art-box" data-art="${id}"></span></div>
+    <p style="margin:12px 0 4px">${esc(ex.cue)}</p>
+    ${ex.anchor === 'pole' ? '<p class="muted small">Needs an anchor point: a sturdy pole, bed leg or door anchor.</p>' : ''}
+    ${isTimed(ex) ? '<p class="muted small">No band needed. Timed move.</p>' : ''}`;
+  openSheet(ex.name, html, body => { if (window.ExerciseArt) ExerciseArt.mount(body); });
+}
 function bandDot(level)   { return `<span class="band-dot" style="background:${D.getBand(level).color}"></span>`; }
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -219,7 +246,11 @@ const SETUP_STEPS = [
       <div class="chips days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${d.trainingDays.includes(i) ? 'on' : ''}" data-day="${i}">${DAY_LETTERS[i]}</button>`).join('')}</div>
       <p class="muted small" style="margin-top:12px" id="su-days-note"></p>`,
     mount: d => {
-      const note = () => { $('#su-days-note').textContent = d.trainingDays.length ? `Goal: ${plural(d.trainingDays.length, 'workout')} a week.` : 'Pick at least one day.'; };
+      const note = () => {
+        const n = d.trainingDays.length, c = L.circuitsPerWeek({ trainingDays: d.trainingDays });
+        $('#su-days-note').textContent = !n ? 'Pick at least one day.'
+          : `Goal: ${plural(n, 'workout')} a week.` + (c ? (c === 1 ? ' One of them is a no-band fat-burn circuit (push-ups, jumping jacks, planks).' : ` ${c} of them are no-band fat-burn circuits (push-ups, jumping jacks, planks).`) : '');
+      };
       note();
       $$('[data-day]').forEach(b => b.onclick = () => {
         const i = Number(b.dataset.day);
@@ -354,8 +385,11 @@ function renderHome() {
     html = `<div class="card hero">
       <div class="today-label">${status === 'catchup' ? 'Catch-up workout' : "Today's workout"}</div>
       <div class="today-title">${routine.icon} ${esc(routine.name)}</div>
-      <div class="muted small">${routine.exercises.length} exercises · ${sets} sets · about ${routine.minutes} min</div>
+      <div class="muted small">${isCircuit(routine)
+        ? `${routine.exercises.length} moves · ${sets} rounds · ${circuitCfg().work}s on, ${circuitCfg().rest}s off · no band`
+        : `${routine.exercises.length} exercises · ${sets} sets · about ${routine.minutes} min`}</div>
       <p class="today-msg">${esc(D.message(style(), msgKind, vars))}</p>
+      <div class="move-strip">${routine.exercises.map(id => `<div class="move">${artThumb(id, null, 'sm')}<small>${esc((D.getExercise(id) || {}).name || id)}</small></div>`).join('')}</div>
       <button class="btn primary big full" id="today-start">Start workout</button>
       ${gap !== null && gap >= 3 ? '<button class="btn ghost full" id="today-quick" style="color:#fff;border-color:rgba(255,255,255,.4)">Just do the Quick 10</button>' : ''}
     </div>`;
@@ -368,6 +402,7 @@ function renderHome() {
     </div>`;
   }
   $('#home-today').innerHTML = html;
+  mountArt($('#home-today'));
   const bind = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
   bind('today-start',  () => startSession(nextId));
   bind('today-quick',  () => startSession('quick'));
@@ -416,7 +451,8 @@ function renderHome() {
 function workoutLine(w) {
   const tot = L.totals([w]);
   const feel = D.FEELS[w.feel] ? ' · ' + D.FEELS[w.feel].icon : '';
-  return `${w.minutes || '?'} min · ${plural(tot.sets, 'set')} · ${tot.reps} reps${feel}`;
+  const work = tot.reps ? ` · ${tot.reps} reps` : tot.seconds ? ` · ${Math.round(tot.seconds / 60)} min of work` : '';
+  return `${w.minutes || '?'} min · ${plural(tot.sets, 'set')}${work}${feel}`;
 }
 
 /* ================================================
@@ -429,13 +465,15 @@ function openRoutinePicker(past) {
     ${D.ROUTINES.map(r => `
       <button class="pick-item" data-routine="${r.id}">
         <div class="mini-icon">${r.icon}</div>
-        <div class="mini-body"><strong>${esc(r.name)}${r.id === next ? ' · up next' : ''}</strong><small>${esc(r.desc)} ${r.exercises.length} moves, ~${r.minutes} min.</small></div>
+        <div class="mini-body"><strong>${esc(r.name)}${r.id === next ? ' · up next' : ''}</strong><small>${esc(r.desc)} ${r.exercises.length} moves, ~${r.minutes} min.</small>
+          <div class="pick-arts">${r.exercises.map(id => `<span class="art-box xs" data-art="${id}"></span>`).join('')}</div></div>
       </button>`).join('')}
     <button class="pick-item" data-routine="">
       <div class="mini-icon">🛠️</div>
       <div class="mini-body"><strong>Build my own</strong><small>Start empty and add the exercises you want.</small></div>
     </button>`;
   openSheet(past ? 'Log a past workout' : 'Choose a workout', html, body => {
+    if (window.ExerciseArt) ExerciseArt.mount(body);
     $$('[data-routine]', body).forEach(b => b.onclick = () => {
       closeSheet();
       startSession(b.dataset.routine || null, past ? Storage.offsetDateStr(-1) : null);
@@ -449,12 +487,18 @@ function openRoutinePicker(past) {
 function newSet(exId, index) {
   const last = L.lastSetsFor(exId, workouts());
   const ref  = last ? (last.sets[index] || last.sets[last.sets.length - 1]) : null;
+  if (D.isTimed(exId)) {
+    const work = App.session && App.session.circuit ? App.session.circuit.work : circuitCfg().work;
+    return { reps: '', hint: work, band: 0, done: false };
+  }
   return { reps: '', hint: ref ? ref.reps : repRange()[0], band: ref ? Number(ref.band) || defaultBand() : defaultBand(), done: false };
 }
 
 function newExercise(exId, setCount) {
   const ex = D.getExercise(exId);
-  return { id: exId, name: ex ? ex.name : exId, sets: Array.from({ length: setCount }, (_, i) => newSet(exId, i)) };
+  const out = { id: exId, name: ex ? ex.name : exId, sets: Array.from({ length: setCount }, (_, i) => newSet(exId, i)) };
+  if (ex && ex.unit === 'sec') out.unit = 'sec';
+  return out;
 }
 
 function startSession(routineId, pastDate) {
@@ -468,8 +512,10 @@ function startSession(routineId, pastDate) {
     date: pastDate || today(),
     past: !!pastDate,
     startedAt: new Date().toISOString(),
-    exercises: routine ? routine.exercises.map(id => newExercise(id, sets)) : [],
+    circuit: isCircuit(routine) ? Object.assign({}, circuitCfg()) : null,
+    exercises: [],
   };
+  if (routine) App.session.exercises = routine.exercises.map(id => newExercise(id, sets));
   saveDraft();
   openSessionScreen();
   if (!routine) openExercisePicker();
@@ -503,6 +549,7 @@ function initSession() {
   $('#session-back').onclick = () => {
     clearInterval(App.sessionTick);
     stopRest();
+    if (App.circuit) stopCircuit(false);
     toast('Saved. Resume it from Home.');
     show('home');
   };
@@ -537,7 +584,9 @@ function renderSession() {
   const ws = workouts();
   const [lo, hi] = repRange();
   $('#session-tip').classList.toggle('hidden', !!s.tipSeen);
-  $('#session-tip').innerHTML = `Aim for <b>${lo}–${hi} reps</b>. Tap ✓ when a set is done; an empty box takes the grey number (your last time). Rest ${restSecs()}s between sets. <button class="link-btn" id="tip-ok">Got it</button>`;
+  $('#session-tip').innerHTML = s.circuit
+    ? `<b>${s.circuit.work}s work, ${s.circuit.rest}s rest</b>, ${plural(s.circuit.rounds, 'round')}. Tap <b>Start circuit timer</b> and follow along; each move gets ticked as you finish it. Tap a picture to see a move big. <button class="link-btn" id="tip-ok">Got it</button>`
+    : `Aim for <b>${lo}–${hi} reps</b>. Tap ✓ when a set is done; an empty box takes the grey number (your last time). Rest ${restSecs()}s between sets. Tap a picture to see a move big. <button class="link-btn" id="tip-ok">Got it</button>`;
   const tipOk = $('#tip-ok');
   if (tipOk) tipOk.onclick = () => { s.tipSeen = true; saveDraft(); $('#session-tip').classList.add('hidden'); };
 
@@ -545,13 +594,21 @@ function renderSession() {
   const bandOptions = sel => D.BANDS.map(b =>
     `<option value="${b.level}" ${Number(sel) === b.level ? 'selected' : ''}>${owned.includes(b.level) ? '' : '· '}${b.name}</option>`).join('');
 
-  $('#session-exercises').innerHTML = s.exercises.length ? s.exercises.map((ex, ei) => {
+  const circuitBtn = s.circuit && s.exercises.length ? `<div class="circuit-start card">
+      <div><strong>⚡ Fat-burn circuit</strong><div class="muted small">${plural(s.exercises.length, 'move')} × ${plural(s.circuit.rounds, 'round')} · about ${Math.round(circuitTotalSecs(s) / 60)} min</div></div>
+      <button class="btn primary" id="circuit-go">▶ Start circuit timer</button></div>` : '';
+  $('#session-exercises').innerHTML = circuitBtn + (s.exercises.length ? s.exercises.map((ex, ei) => {
     const info = D.getExercise(ex.id) || {};
+    const timed = isTimed(ex);
     const last = L.lastSetsFor(ex.id, ws);
-    const tip  = L.progressionTip(ex.id, ws, repRange(), Math.max(...owned, 1));
-    const lastTxt = last ? `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}`).join(', ') + ' reps on ' + bandLabel(Math.max(...last.sets.map(x => Number(x.band) || 0))) : 'First time doing this one.';
+    const tip  = timed ? null : L.progressionTip(ex.id, ws, repRange(), Math.max(...owned, 1));
+    const lastTxt = !last ? 'First time doing this one.'
+      : timed ? `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}s`).join(', ')
+      : `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}`).join(', ') + ' reps on ' + bandLabel(Math.max(...last.sets.map(x => Number(x.band) || 0)));
+    const curBand = timed ? null : ((ex.sets.find(x => !x.done) || ex.sets[ex.sets.length - 1] || {}).band || defaultBand());
     return `<div class="ex-card" data-ex="${ei}">
       <div class="ex-head">
+        ${artThumb(ex.id, curBand)}
         <div class="grow">
           <h3>${esc(ex.name)}</h3>
           ${info.cue ? `<div class="ex-cue">${esc(info.cue)}${info.anchor === 'pole' ? ' Needs an anchor point.' : ''}</div>` : ''}
@@ -560,16 +617,16 @@ function renderSession() {
         </div>
         <button class="ex-menu" data-remove-ex="${ei}" aria-label="Remove exercise">✕</button>
       </div>
-      <div class="set-head"><span>Set</span><span>Reps</span><span>Band</span><span></span></div>
+      <div class="set-head"><span>${s.circuit && timed ? 'Round' : 'Set'}</span><span>${timed ? 'Seconds' : 'Reps'}</span><span>${timed ? '' : 'Band'}</span><span></span></div>
       ${ex.sets.map((set, si) => `
         <div class="set-row ${set.done ? 'done' : ''}">
           <span class="set-num">${si + 1}</span>
           <div class="reps-box">
-            <button data-step="-1" data-e="${ei}" data-s="${si}" aria-label="Fewer reps">−</button>
-            <input type="number" inputmode="numeric" min="0" max="200" placeholder="${esc(set.hint)}" value="${esc(set.reps)}" data-reps data-e="${ei}" data-s="${si}" />
-            <button data-step="1" data-e="${ei}" data-s="${si}" aria-label="More reps">+</button>
+            <button data-step="${timed ? -5 : -1}" data-e="${ei}" data-s="${si}" aria-label="${timed ? 'Fewer seconds' : 'Fewer reps'}">−</button>
+            <input type="number" inputmode="numeric" min="0" max="${timed ? 600 : 200}" placeholder="${esc(set.hint)}" value="${esc(set.reps)}" data-reps data-e="${ei}" data-s="${si}" />
+            <button data-step="${timed ? 5 : 1}" data-e="${ei}" data-s="${si}" aria-label="${timed ? 'More seconds' : 'More reps'}">+</button>
           </div>
-          <select class="band-select" data-band data-e="${ei}" data-s="${si}">${bandOptions(set.band)}</select>
+          ${timed ? '<span class="no-band">No band</span>' : `<select class="band-select" data-band data-e="${ei}" data-s="${si}">${bandOptions(set.band)}</select>`}
           <button class="check ${set.done ? 'on' : ''}" data-check data-e="${ei}" data-s="${si}" aria-label="Set done">✓</button>
         </div>`).join('')}
       <div class="set-actions">
@@ -577,12 +634,15 @@ function renderSession() {
         ${ex.sets.length > 1 ? `<button class="link-btn danger" data-del-set="${ei}">− Remove set</button>` : ''}
       </div>
     </div>`;
-  }).join('') : '<div class="empty"><span class="big">🧩</span>No exercises yet. Add one below.</div>';
+  }).join('') : '<div class="empty"><span class="big">🧩</span>No exercises yet. Add one below.</div>');
 
   const root = $('#session-exercises');
+  mountArt(root);
+  const go = $('#circuit-go');
+  if (go) go.onclick = () => startCircuit();
   const setOf = el => s.exercises[Number(el.dataset.e)].sets[Number(el.dataset.s)];
   $$('[data-reps]', root).forEach(inp => inp.oninput = () => {
-    const v = inp.value === '' ? '' : Math.max(0, Math.min(200, parseInt(inp.value, 10) || 0));
+    const v = inp.value === '' ? '' : Math.max(0, Math.min(Number(inp.max) || 200, parseInt(inp.value, 10) || 0));
     setOf(inp).reps = v;
     saveDraft();
   });
@@ -608,7 +668,7 @@ function renderSession() {
     if (set.done && (set.reps === '' || set.reps === 0)) set.reps = Number(set.hint) || 0;
     saveDraft();
     renderSession();
-    if (set.done) startRest();
+    if (set.done) startRest(isTimed(s.exercises[Number(btn.dataset.e)]) && s.circuit ? s.circuit.rest : null);
   });
   $$('[data-add-set]', root).forEach(btn => btn.onclick = () => {
     const ex = s.exercises[Number(btn.dataset.addSet)];
@@ -639,11 +699,14 @@ function openExercisePicker() {
     <div class="group-label">${info.icon} ${info.name}</div>
     ${D.EXERCISES.filter(e => e.group === g).map(e => `
       <button class="pick-item" data-pick-ex="${e.id}" ${inSession.has(e.id) ? 'disabled style="opacity:.45"' : ''}>
+        <span class="art-box pick-art" data-art="${e.id}"></span>
         <div class="mini-body"><strong>${esc(e.name)}${inSession.has(e.id) ? ' · added' : ''}</strong><small>${esc(e.cue)}</small></div>
       </button>`).join('')}`).join('');
   openSheet('Add exercise', html, body => {
+    if (window.ExerciseArt) ExerciseArt.mount(body);
     $$('[data-pick-ex]', body).forEach(b => b.onclick = () => {
-      App.session.exercises.push(newExercise(b.dataset.pickEx, setsFor(null)));
+      const s = App.session;
+      App.session.exercises.push(newExercise(b.dataset.pickEx, s.circuit ? s.circuit.rounds : setsFor(null)));
       saveDraft();
       closeSheet();
       renderSession();
@@ -654,9 +717,9 @@ function openExercisePicker() {
 }
 
 /* ---- Rest timer ---- */
-function startRest() {
+function startRest(secs) {
   stopRest();
-  const total = restSecs();
+  const total = secs || restSecs();
   App.rest = { left: total, total, timer: null };
   const el = $('#rest-timer');
   el.classList.remove('hidden');
@@ -682,10 +745,155 @@ function stopRest() {
   $('#rest-timer').classList.add('hidden');
 }
 
+/* ---- Circuit timer: work / rest intervals with pictures ---- */
+function circuitSteps(s) {
+  const c = s.circuit, n = s.exercises.length, steps = [];
+  if (!n) return steps;
+  steps.push({ kind: 'ready', secs: 10, ex: 0, round: 0 });
+  for (let r = 0; r < c.rounds; r++) {
+    for (let i = 0; i < n; i++) {
+      steps.push({ kind: 'work', secs: c.work, ex: i, round: r });
+      const lastInRound = i === n - 1, lastRound = r === c.rounds - 1;
+      if (!lastInRound) steps.push({ kind: 'rest', secs: c.rest, ex: i + 1, round: r });
+      else if (!lastRound) steps.push({ kind: 'roundRest', secs: c.roundRest, ex: 0, round: r + 1 });
+    }
+  }
+  return steps;
+}
+function circuitTotalSecs(s) { return circuitSteps(s).reduce((t, st) => t + st.secs, 0); }
+
+function startCircuit() {
+  const s = App.session;
+  if (!s || !s.circuit || !s.exercises.length) return;
+  stopRest();
+  const steps = circuitSteps(s);
+  // Pick up where you left off: skip rounds already ticked for every move.
+  let start = 0;
+  const doneRounds = Math.min(...s.exercises.map(ex => ex.sets.filter(x => x.done).length));
+  if (doneRounds > 0 && doneRounds < s.circuit.rounds) start = steps.findIndex(st => st.kind === 'roundRest' && st.round === doneRounds);
+  if (start < 0) start = 0;
+  const C = App.circuit = { steps, i: start, endAt: 0, left: 0, paused: false, timer: null, wake: null, halfCued: false };
+
+  let ov = $('#circuit-ov');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'circuit-ov';
+    ov.className = 'circuit-ov';
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = `
+    <div class="co-top"><span id="co-round"></span><button class="icon-btn" id="co-stop" aria-label="Stop circuit">✕</button></div>
+    <div class="co-phase" id="co-phase"></div>
+    <div class="co-art"><span class="art-box" id="co-art"></span></div>
+    <div class="co-name" id="co-name"></div>
+    <div class="co-cue muted" id="co-cue"></div>
+    <div class="co-time" id="co-time"></div>
+    <div class="co-bar"><div id="co-fill"></div></div>
+    <div class="co-next muted" id="co-next"></div>
+    <div class="co-btns"><button class="btn soft" id="co-pause">Pause</button><button class="btn ghost" id="co-skip">Skip ›</button></div>`;
+  ov.classList.remove('hidden');
+  $('#co-stop').onclick = () => stopCircuit(false);
+  $('#co-skip').onclick = () => nextCircuitStep(false);
+  $('#co-pause').onclick = () => {
+    C.paused = !C.paused;
+    if (C.paused) C.left = Math.max(0, C.endAt - Date.now());
+    else C.endAt = Date.now() + C.left;
+    $('#co-pause').textContent = C.paused ? 'Resume' : 'Pause';
+    ov.classList.toggle('paused', C.paused);
+  };
+  if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(w => { C.wake = w; }).catch(() => {});
+  beginCircuitStep();
+  C.timer = setInterval(tickCircuit, 200);
+}
+
+function circuitCue() {
+  if (Storage.getState().soundOn) Notifications.playChime();
+  if (navigator.vibrate) navigator.vibrate(150);
+}
+
+function beginCircuitStep() {
+  const C = App.circuit, s = App.session;
+  const st = C.steps[C.i];
+  const ex = s.exercises[st.ex];
+  const total = s.circuit.rounds;
+  C.endAt = Date.now() + st.secs * 1000;
+  C.halfCued = false;
+  const ov = $('#circuit-ov');
+  ov.dataset.kind = st.kind;
+  $('#co-round').textContent = `Round ${st.round + 1} of ${total}`;
+  $('#co-phase').textContent = st.kind === 'work' ? 'Go!' : st.kind === 'ready' ? 'Get ready' : st.kind === 'roundRest' ? 'Round done. Breathe.' : 'Rest. Up next:';
+  $('#co-name').textContent = ex.name;
+  const info = D.getExercise(ex.id) || {};
+  $('#co-cue').textContent = info.cue || '';
+  const art = $('#co-art');
+  art.innerHTML = '';
+  art.dataset.art = ex.id;
+  if (window.ExerciseArt) ExerciseArt.mount(ov);
+  // What comes after this step. During a rest the picture already shows the next move.
+  const works = C.steps.slice(C.i + 1).filter(x => x.kind === 'work');
+  const nxt = st.kind === 'work' ? works[0] : works[1];
+  $('#co-next').textContent = st.kind === 'work'
+    ? (nxt ? `Next: ${s.exercises[nxt.ex].name}` : 'Last one. Give it everything!')
+    : (nxt ? `Then: ${s.exercises[nxt.ex].name}` : '');
+  tickCircuit();
+}
+
+function tickCircuit() {
+  const C = App.circuit;
+  if (!C || C.paused) return;
+  const st = C.steps[C.i];
+  const ms = Math.max(0, C.endAt - Date.now());
+  const secs = Math.ceil(ms / 1000);
+  $('#co-time').textContent = secs;
+  $('#co-fill').style.width = ((1 - ms / (st.secs * 1000)) * 100) + '%';
+  const ex = App.session.exercises[st.ex];
+  if (st.kind === 'work' && ex.id === 'side_plank' && !C.halfCued && ms <= st.secs * 500) {
+    C.halfCued = true;
+    $('#co-phase').textContent = 'Switch sides!';
+    circuitCue();
+  }
+  if (ms <= 0) nextCircuitStep(true);
+}
+
+function nextCircuitStep(finished) {
+  const C = App.circuit, s = App.session;
+  if (!C) return;
+  const st = C.steps[C.i];
+  if (st.kind === 'work' && finished) {
+    const ex = s.exercises[st.ex];
+    while (ex.sets.length <= st.round) ex.sets.push(newSet(ex.id, ex.sets.length));
+    const set = ex.sets[st.round];
+    set.done = true;
+    if (set.reps === '' || !(Number(set.reps) > 0)) set.reps = st.secs;
+    saveDraft();
+  }
+  C.i++;
+  if (C.i >= C.steps.length) { stopCircuit(true); return; }
+  circuitCue();
+  beginCircuitStep();
+}
+
+function stopCircuit(completed) {
+  const C = App.circuit;
+  if (C) {
+    clearInterval(C.timer);
+    if (C.wake) C.wake.release().catch(() => {});
+  }
+  App.circuit = null;
+  const ov = $('#circuit-ov');
+  if (ov) { ov.classList.add('hidden'); ov.innerHTML = ''; }
+  if (App.session) { renderSession(); if (completed) { toast('Circuit done! 🔥'); openFinishSheet(); } }
+}
+
 /* ---- Finish ---- */
 function cleanedExercises(s) {
   return s.exercises
-    .map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets.filter(x => Number(x.reps) > 0).map(x => ({ reps: Number(x.reps), band: Number(x.band) })) }))
+    .map(ex => {
+      const timed = isTimed(ex);
+      const out = { id: ex.id, name: ex.name, sets: ex.sets.filter(x => Number(x.reps) > 0).map(x => timed ? { reps: Number(x.reps) } : { reps: Number(x.reps), band: Number(x.band) }) };
+      if (timed) out.unit = 'sec';
+      return out;
+    })
     .filter(ex => ex.sets.length);
 }
 
@@ -744,7 +952,9 @@ function saveSession({ feel, minutes, notes }) {
   else if (!weekBefore.hit && weekAfter.hit) { icon = '🎯'; title = 'Weekly goal hit!'; msg = streak > 1 ? `That's ${streak} weeks in a row. 🔥` : msg; }
   else if (pbs.length) { icon = '🏆'; title = pbs.length === 1 ? 'New personal best!' : `${pbs.length} new personal bests!`; }
 
-  const extra = pbs.map(pb => `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps} reps on ${bandLabel(pb.band)} (was ${pb.prev.reps} on ${bandLabel(pb.prev.band)})</div>`).join('');
+  const extra = pbs.map(pb => pb.unit === 'sec'
+    ? `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps}s (was ${pb.prev.reps}s)</div>`
+    : `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps} reps on ${bandLabel(pb.band)} (was ${pb.prev.reps} on ${bandLabel(pb.prev.band)})</div>`).join('');
   show('home');
   celebrate({ icon, title, msg, extraHtml: extra });
   scheduleReminder();
@@ -802,7 +1012,7 @@ function openWorkoutDetail(w) {
     <p class="muted" style="margin-bottom:8px">${prettyDate(w.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${workoutLine(w)}</p>
     ${w.notes ? `<p style="margin-bottom:10px">📝 ${esc(w.notes)}</p>` : ''}
     ${w.exercises.map(ex => `<div class="detail-ex"><strong>${esc(ex.name)}</strong>
-      <div class="detail-sets">${ex.sets.map(x => `${bandDot(x.band)}${x.reps}`).join(' &nbsp; ')}</div></div>`).join('')}
+      <div class="detail-sets">${ex.sets.map(x => isTimed(ex) ? `${x.reps}s` : `${bandDot(x.band)}${x.reps}`).join(' &nbsp; ')}</div></div>`).join('')}
     <button class="btn danger full" style="margin-top:16px" id="detail-delete">Delete this workout</button>`;
   openSheet(w.name, html, () => {
     $('#detail-delete').onclick = () => {
@@ -853,7 +1063,7 @@ function renderProgress() {
   const pbs = L.personalBests(ws);
   const rows = Object.values(pbs).sort((a, b) => a.name.localeCompare(b.name));
   $('#progress-pbs').innerHTML = rows.length
-    ? rows.map(pb => `<div class="pb-row"><span>${esc(pb.name)}</span><span>${bandDot(pb.band)}${bandLabel(pb.band)} × ${pb.reps}</span></div>`).join('')
+    ? rows.map(pb => `<div class="pb-row"><span>${esc(pb.name)}</span><span>${pb.unit === 'sec' ? `${pb.reps}s` : `${bandDot(pb.band)}${bandLabel(pb.band)} × ${pb.reps}`}</span></div>`).join('')
     : '<p class="muted small">Your best band and reps for each exercise will appear here.</p>';
 
   // Body weight
@@ -947,7 +1157,7 @@ function reminderText() {
   const routine = D.getRoutine(L.nextRoutineId(profile(), workouts()));
   return {
     title: due.status === 'catchup' ? '💪 Catch-up workout?' : `💪 Time for ${routine.name}`,
-    body: `${due.done} of ${due.target} this week. Bands out, about ${routine.minutes} minutes.`,
+    body: `${due.done} of ${due.target} this week. ${isCircuit(routine) ? 'No band today, about' : 'Bands out, about'} ${routine.minutes} minutes.`,
   };
 }
 function scheduleReminder() {
@@ -975,6 +1185,10 @@ function renderSettings() {
       <h3>Your week</h3>
       <div class="field"><label>Training days (weekly goal: ${p.trainingDays.length})</label>
         <div class="chips days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${p.trainingDays.includes(i) ? 'on' : ''}" data-set-day="${i}">${DAY_LETTERS[i]}</button>`).join('')}</div></div>
+      <div class="toggle-row"><span>Fat-burn circuits on extra days</span><label class="switch"><input type="checkbox" id="set-circuits" ${p.circuits !== false ? 'checked' : ''}><span></span></label></div>
+      <p class="muted small" style="margin:2px 0 12px">${p.trainingDays.length >= 5
+        ? (p.circuits !== false ? `With ${p.trainingDays.length} days, ${L.circuitsPerWeek(p) === 1 ? '1 day a week is a no-band circuit' : L.circuitsPerWeek(p) + ' days a week are no-band circuits'} (push-ups, jumping jacks, planks) and the rest are band workouts.` : 'Off: every day is a band workout.')
+        : 'Kicks in when you train 5 or more days a week. Up to 4 days, every session is a band workout.'}</p>
       <button class="btn soft full" id="set-away">✈️ Away days</button>
     </div>
     <div class="settings-section">
@@ -1043,6 +1257,7 @@ function renderSettings() {
     });
   };
   $('#set-away').onclick = () => openAwaySheet();
+  $('#set-circuits').onchange = e => { save({ circuits: e.target.checked }, e.target.checked ? 'Circuits on for extra days.' : 'Circuits off.'); renderSettings(); };
   $('#set-theme').onclick = () => {
     const theme = Storage.getState().theme === 'light' ? 'dark' : 'light';
     Storage.setState({ theme });

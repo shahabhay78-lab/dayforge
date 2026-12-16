@@ -128,7 +128,7 @@
     const bests = {};
     sortedWorkouts(workouts).forEach(w => (w.exercises || []).forEach(ex => (ex.sets || []).forEach(s => {
       if (!(s.reps > 0)) return;
-      const cand = { band: Number(s.band) || 0, reps: Number(s.reps), date: w.date, name: ex.name };
+      const cand = { band: Number(s.band) || 0, reps: Number(s.reps), date: w.date, name: ex.name, unit: ex.unit || 'reps' };
       if (better(cand, bests[ex.id])) bests[ex.id] = cand;
     })));
     return bests;
@@ -139,7 +139,7 @@
     const after  = personalBests([workout]);
     return Object.entries(after)
       .filter(([id, b]) => before[id] && better(b, before[id]))
-      .map(([id, b]) => ({ id, name: b.name, band: b.band, reps: b.reps, prev: before[id] }));
+      .map(([id, b]) => ({ id, name: b.name, band: b.band, reps: b.reps, unit: b.unit, prev: before[id] }));
   }
 
   // ---- Last time / progression ----
@@ -166,16 +166,34 @@
   }
 
   // ---- Plan: which routine is next ----
+  // Up to 4 days a week every session is a band workout. From 5 days on,
+  // the extra days become no-band fat-burn circuits (unless turned off).
   function rotationFor(profile) {
     const days = (profile.trainingDays || []).length || 3;
+    const circuits = profile.circuits !== false;
+    if (days >= 7 && circuits) return ['upper', 'circuit_a', 'lower', 'circuit_b', 'full_a', 'circuit_a', 'full_b'];
+    if (days === 6 && circuits) return ['upper', 'lower', 'circuit_a', 'full_a', 'full_b', 'circuit_b'];
+    if (days === 5 && circuits) return ['upper', 'lower', 'circuit_a', 'full_a', 'full_b'];
     return days >= 4 ? ['upper', 'lower', 'full_a', 'full_b'] : ['full_a', 'full_b'];
+  }
+  // Number of circuit sessions in a normal week of this plan.
+  function circuitsPerWeek(profile) {
+    return rotationFor(profile).filter(id => id.indexOf('circuit') === 0).length;
   }
   function nextRoutineId(profile, workouts) {
     const rot = rotationFor(profile);
     const sorted = sortedWorkouts(workouts).filter(w => rot.includes(w.routineId));
     if (!sorted.length) return rot[0];
     const last = sorted[sorted.length - 1].routineId;
-    return rot[(rot.indexOf(last) + 1) % rot.length];
+    const prev = sorted.length > 1 ? sorted[sorted.length - 2].routineId : null;
+    // A routine can appear twice in the list (7-day plan): use the one before it to tell them apart.
+    let idx = rot.indexOf(last);
+    if (prev) {
+      const n = rot.length;
+      const match = rot.findIndex((id, i) => id === last && rot[(i - 1 + n) % n] === prev);
+      if (match >= 0) idx = match;
+    }
+    return rot[(idx + 1) % rot.length];
   }
 
   // ---- What kind of day is today? ----
@@ -215,12 +233,16 @@
   }
 
   function totals(workouts) {
-    let reps = 0, minutes = 0, sets = 0;
+    let reps = 0, minutes = 0, sets = 0, seconds = 0;
     (workouts || []).forEach(w => {
       minutes += Number(w.minutes) || 0;
-      (w.exercises || []).forEach(e => (e.sets || []).forEach(s => { if (s.reps > 0) { reps += Number(s.reps); sets++; } }));
+      (w.exercises || []).forEach(e => (e.sets || []).forEach(s => {
+        if (!(s.reps > 0)) return;
+        sets++;
+        if (e.unit === 'sec') seconds += Number(s.reps); else reps += Number(s.reps);
+      }));
     });
-    return { workouts: (workouts || []).length, reps, sets, minutes };
+    return { workouts: (workouts || []).length, reps, sets, minutes, seconds };
   }
 
   const CoachLogic = {
@@ -228,7 +250,7 @@
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
     personalBests, newBests, lastSetsFor, progressionTip,
-    rotationFor, nextRoutineId, dayStatus, reminderDue, milestoneReached, totals,
+    rotationFor, circuitsPerWeek, nextRoutineId, dayStatus, reminderDue, milestoneReached, totals,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = CoachLogic;
