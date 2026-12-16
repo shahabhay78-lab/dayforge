@@ -1,0 +1,374 @@
+/* ============================================
+   exercise-art.js — Animated stick-figure pictures for every exercise.
+
+   Each exercise has two or more key poses. The figure moves between them
+   in a loop so you can see the whole movement, with the loop band drawn
+   in colour. Poses use a simple 2D body: a hip point, a torso angle and
+   arms/legs given either as angles or as a target point for the hand or
+   ankle (solved with two-joint inverse kinematics).
+
+   Angles: 0 = straight up, 90 = forward (screen right), 180 = down,
+   -90 = back (screen left). 'side' view faces right; in 'front' view
+   limb 1 is on the screen's right and limb 2 on the left.
+
+   Works in the browser (window.ExerciseArt) and in Node (module.exports)
+   so tests can check every pose.
+   ============================================ */
+
+(function (root) {
+
+  const LEN = { torso: 26, neck: 3, head: 6.5, ua: 14, fa: 13, th: 19, sh: 19, ft: 6 };
+  const FLOOR = 92;
+  const SHOULDER_W = 7, HIP_W = 4;   // half widths in front view
+  const VIEWBOX = '0 -10 100 106';
+  const BAND = '#ef4444';
+
+  const rad = d => d * Math.PI / 180;
+  const dir = a => [Math.sin(rad(a)), -Math.cos(rad(a))];
+  const add = (p, v, k) => [p[0] + v[0] * k, p[1] + v[1] * k];
+  const r1 = n => Math.round(n * 10) / 10;
+
+  // Two-joint IK: from `start` reach `target` with segment lengths l1, l2.
+  // bend = +1 or -1 picks which side the middle joint goes.
+  function ik(start, target, l1, l2, bend) {
+    const dx = target[0] - start[0], dy = target[1] - start[1];
+    let d = Math.hypot(dx, dy);
+    const max = l1 + l2 - 0.01, min = Math.abs(l1 - l2) + 0.01;
+    d = Math.max(min, Math.min(max, d || min));
+    const base = Math.atan2(dy, dx);
+    const a = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
+    const ang = base + (bend < 0 ? -1 : 1) * a;
+    const mid = [start[0] + l1 * Math.cos(ang), start[1] + l1 * Math.sin(ang)];
+    const ex = target[0] - mid[0], ey = target[1] - mid[1];
+    const el = Math.hypot(ex, ey) || 1;
+    const end = [mid[0] + ex / el * l2, mid[1] + ey / el * l2];
+    return [mid, end];
+  }
+
+  // Solve one limb: {to:[x,y], bend} or {u, f} (absolute) or {ru, rf} (relative to torso).
+  function limb(start, spec, l1, l2, torso, defBend) {
+    spec = spec || {};
+    if (spec.to) return ik(start, spec.to, l1, l2, spec.bend != null ? spec.bend : defBend);
+    const u = spec.ru != null ? torso + spec.ru : (spec.u != null ? spec.u : 180);
+    const f = spec.rf != null ? torso + spec.rf : (spec.f != null ? spec.f : u);
+    const mid = add(start, dir(u), l1);
+    return [mid, add(mid, dir(f), l2)];
+  }
+
+  // Pose spec -> joint positions.
+  function joints(p) {
+    const front = p.view === 'front';
+    const H = p.hip || [50, 52];
+    const t = p.t || 0;
+    const S = add(H, dir(t), LEN.torso);
+    const headDir = t + (p.headTilt || 0);
+    const N = add(S, dir(headDir), LEN.neck);
+    const C = add(N, dir(headDir), LEN.head);
+    const perp = dir(t + 90);
+    const S1 = front ? add(S, perp, SHOULDER_W) : S, S2 = front ? add(S, perp, -SHOULDER_W) : S;
+    const H1 = front ? add(H, perp, HIP_W) : H,      H2 = front ? add(H, perp, -HIP_W) : H;
+    // Default bends: knees forward / out, elbows back / out.
+    const [E1, W1] = limb(S1, p.arm1, LEN.ua, LEN.fa, t, front ? -1 : 1);
+    const [E2, W2] = limb(S2, p.arm2, LEN.ua, LEN.fa, t, front ? 1 : 1);
+    const [K1, A1] = limb(H1, p.leg1, LEN.th, LEN.sh, t, front ? -1 : -1);
+    const [K2, A2] = limb(H2, p.leg2, LEN.th, LEN.sh, t, front ? 1 : -1);
+    const footDir = (spec, side) => spec && spec.foot != null ? spec.foot : (front ? (side === 1 ? 120 : -120) : 90);
+    const F1 = add(A1, dir(footDir(p.leg1, 1)), front ? 3 : LEN.ft);
+    const F2 = add(A2, dir(footDir(p.leg2, 2)), front ? 3 : LEN.ft);
+    return { H, S, N, C, S1, S2, H1, H2, E1, W1, E2, W2, K1, A1, K2, A2, F1, F2, front };
+  }
+
+  // Named points a band can attach to.
+  function point(J, name, p) {
+    if (Array.isArray(name)) return name;
+    const map = { w1: J.W1, w2: J.W2, e1: J.E1, e2: J.E2, k1: J.K1, k2: J.K2, a1: J.A1, a2: J.A2,
+                  f1: J.F1, f2: J.F2, s: J.S, s1: J.S1, s2: J.S2, h: J.H, n: J.N, c: J.C };
+    if (name === 'pole') return p.pole || [90, 30];
+    return map[name] || J.H;
+  }
+
+  // ---- Pose helpers ----
+  const STAND = { view: 'side', hip: [50, 52], t: 0, arm1: { u: 178, f: 178 }, arm2: { u: 182, f: 182 },
+                  leg1: { to: [52, 90] }, leg2: { to: [48, 90] } };
+  const FSTAND = { view: 'front', hip: [50, 52], t: 0, arm1: { u: 172, f: 176 }, arm2: { u: -172, f: -176 },
+                   leg1: { to: [54, 90] }, leg2: { to: [46, 90] } };
+  const P = (base, o) => Object.assign({}, base, o);
+
+  // Push-up / plank geometry: toes at x≈8, hands under shoulders at x≈66.
+  const PLANK_UP = { view: 'side', hip: [41.2, 74], t: 64.4, arm1: { to: [66, 90], bend: 1 }, arm2: { to: [64, 90], bend: 1 },
+                     leg1: { ru: 180, rf: 180, foot: 160 }, leg2: { ru: 180, rf: 180, foot: 160 } };
+  const PLANK_DOWN = P(PLANK_UP, { hip: [44.5, 85], t: 83, arm1: { to: [66, 90], bend: 1 }, arm2: { to: [64, 90], bend: 1 } });
+  // Lying on the back, head to the left.
+  const LIE = { view: 'side', hip: [56, 86], t: -90 };
+  // All fours: hands at x≈65, knees at x≈40.
+  const FOURS = { view: 'side', hip: [40, 73], t: 72, arm1: { u: 180, f: 180 }, arm2: { u: 180, f: 180 },
+                  leg1: { to: [21, 91], bend: -1 }, leg2: { to: [21, 91], bend: -1 } };
+
+  const SQUAT_DOWN_HIP = [41, 72];
+
+  const ART = {
+    // ---------- Legs & glutes ----------
+    squat: { band: [['a1', 'w1']], frames: [
+      P(STAND, { arm1: { ru: 160, rf: 15 }, arm2: { ru: 165, rf: 20 } }),
+      P(STAND, { hip: SQUAT_DOWN_HIP, t: 35, arm1: { ru: 160, rf: 15 }, arm2: { ru: 165, rf: 20 } }) ] },
+    rdl: { band: [['a1', 'w1']], frames: [
+      STAND,
+      P(STAND, { hip: [42, 54], t: 78, leg1: { to: [52, 90] }, leg2: { to: [48, 90] } }) ] },
+    glute_bridge: { band: [{ ring: 'k1' }], frames: [
+      P(LIE, { hip: [50, 86], t: -90, arm1: { u: 90, f: 90 }, arm2: { u: 92, f: 92 }, leg1: { to: [66, 90], bend: -1 }, leg2: { to: [64, 90], bend: -1 } }),
+      P(LIE, { hip: [50, 70], t: -122, arm1: { u: 105, f: 92 }, arm2: { u: 107, f: 92 }, leg1: { to: [66, 90], bend: -1 }, leg2: { to: [64, 90], bend: -1 } }) ] },
+    reverse_lunge: { band: [['a1', 'w1']], frames: [
+      P(STAND, { arm1: { ru: 160, rf: 15 }, arm2: { ru: 165, rf: 20 }, leg1: { to: [56, 90] }, leg2: { to: [50, 90] } }),
+      P(STAND, { hip: [46, 70], arm1: { ru: 160, rf: 15 }, arm2: { ru: 165, rf: 20 }, leg1: { to: [58, 90] }, leg2: { to: [26, 89], bend: -1, foot: 160 } }) ] },
+    lateral_walk: { band: [['k1', 'k2']], frames: [
+      P(FSTAND, { hip: [50, 60], arm1: { u: 150, f: 210 }, arm2: { u: -150, f: -210 }, leg1: { to: [55, 90] }, leg2: { to: [45, 90] } }),
+      P(FSTAND, { hip: [50, 61], arm1: { u: 150, f: 210 }, arm2: { u: -150, f: -210 }, leg1: { to: [64, 90] }, leg2: { to: [37, 90] } }) ] },
+    kickback: { band: [['a1', 'a2']], frames: [
+      FOURS,
+      P(FOURS, { leg1: { u: -72, f: -68, foot: 170 } }) ] },
+    clamshell: { band: [['k1', 'k2']], prop: 'nofloor', frames: [
+      { view: 'side', hip: [50, 76], t: -90, arm1: { u: 110, f: 80 }, arm2: { u: -60, f: -150 },
+        leg1: { u: 116, f: 246, foot: 200 }, leg2: { u: 122, f: 250, foot: 200 } },
+      { view: 'side', hip: [50, 76], t: -90, arm1: { u: 110, f: 80 }, arm2: { u: -60, f: -150 },
+        leg1: { u: 78, f: 220, foot: 200 }, leg2: { u: 122, f: 250, foot: 200 } } ] },
+    good_morning: { band: [['a1', 'w1']], frames: [
+      P(STAND, { arm1: { ru: 200, rf: 20 }, arm2: { ru: 205, rf: 25 } }),
+      P(STAND, { hip: [43, 53], t: 80, arm1: { ru: 200, rf: 20 }, arm2: { ru: 205, rf: 25 } }) ] },
+
+    // ---------- Chest, shoulders & triceps ----------
+    band_pushup: { band: [['w1', 's']], frames: [PLANK_UP, PLANK_DOWN] },
+    chest_press: { band: [['w1', 's'], ['w2', 's']], frames: [
+      P(STAND, { arm1: { to: [58, 36], bend: 1 }, arm2: { to: [56, 37], bend: 1 } }),
+      P(STAND, { arm1: { to: [77, 31] }, arm2: { to: [75, 32] } }) ] },
+    overhead_press: { band: [['a1', 'w1']], frames: [
+      P(STAND, { arm1: { to: [57, 21], bend: 1 }, arm2: { to: [55, 22], bend: 1 } }),
+      P(STAND, { arm1: { to: [53, -1], bend: -1 }, arm2: { to: [51, -1], bend: -1 } }) ] },
+    lateral_raise: { band: [['a1', 'w1'], ['a2', 'w2']], frames: [
+      FSTAND,
+      P(FSTAND, { arm1: { u: 92, f: 98 }, arm2: { u: -92, f: -98 } }) ] },
+    triceps_ext: { band: [['w1', 'w2']], frames: [
+      P(STAND, { arm1: { to: [58, 33], bend: 1 }, arm2: { to: [57, 30], bend: 1 } }),
+      P(STAND, { arm1: { to: [54, 52], bend: 1 }, arm2: { to: [57, 30], bend: 1 } }) ] },
+
+    // ---------- Back & biceps ----------
+    bent_row: { band: [['a1', 'w1']], frames: [
+      P(STAND, { hip: [45, 55], t: 62, arm1: { u: 180, f: 180 }, arm2: { u: 182, f: 182 } }),
+      P(STAND, { hip: [45, 55], t: 62, arm1: { to: [60, 55], bend: 1 }, arm2: { to: [58, 56], bend: 1 } }) ] },
+    seated_row: { band: [['f1', 'w1']], frames: [
+      { view: 'side', hip: [32, 87], t: 8, arm1: { to: [66, 74] }, arm2: { to: [64, 75] },
+        leg1: { u: 90, f: 90, foot: 0 }, leg2: { u: 92, f: 92, foot: 0 } },
+      { view: 'side', hip: [32, 87], t: -8, arm1: { to: [37, 72], bend: 1 }, arm2: { to: [35, 73], bend: 1 },
+        leg1: { u: 90, f: 90, foot: 0 }, leg2: { u: 92, f: 92, foot: 0 } } ] },
+    pull_apart: { band: [['w1', 'w2']], frames: [
+      P(FSTAND, { arm1: { u: 120, f: 70 }, arm2: { u: -120, f: -70 } }),
+      P(FSTAND, { arm1: { u: 92, f: 90 }, arm2: { u: -92, f: -90 } }) ] },
+    face_pull: { band: [['pole', 'w1']], pole: [90, 14], prop: 'pole', frames: [
+      P(STAND, { arm1: { to: [76, 15] }, arm2: { to: [74, 16] } }),
+      P(STAND, { arm1: { to: [57, 12], bend: -1 }, arm2: { to: [55, 13], bend: -1 } }) ] },
+    lat_pulldown: { band: [['w1', 'w2']], frames: [
+      P(FSTAND, { arm1: { u: 25, f: 15 }, arm2: { u: -25, f: -15 } }),
+      P(FSTAND, { arm1: { u: 125, f: 15 }, arm2: { u: -125, f: -15 } }) ] },
+    biceps_curl: { band: [['a1', 'w1']], frames: [
+      STAND,
+      P(STAND, { arm1: { u: 178, f: 25 }, arm2: { u: 182, f: 30 } }) ] },
+
+    // ---------- Core ----------
+    pallof_press: { band: [['pole', 'w1']], pole: [12, 34], prop: 'pole', frames: [
+      P(STAND, { arm1: { to: [57, 36], bend: 1 }, arm2: { to: [55, 37], bend: 1 } }),
+      P(STAND, { arm1: { to: [76, 34] }, arm2: { to: [74, 35] } }) ] },
+    dead_bug: { band: [['a1', 'a2']], frames: [
+      P(LIE, { arm1: { u: 0, f: 0 }, arm2: { u: 4, f: 4 }, leg1: { u: 0, f: 90 }, leg2: { u: 4, f: 94 } }),
+      P(LIE, { arm1: { u: 0, f: 0 }, arm2: { u: -80, f: -82 }, leg1: { u: 80, f: 84 }, leg2: { u: 4, f: 94 } }) ] },
+    mountain_climber: { band: [['a1', 'a2']], frames: [
+      PLANK_UP,
+      P(PLANK_UP, { leg1: { to: [44, 86], bend: -1, foot: 160 } }),
+      PLANK_UP,
+      P(PLANK_UP, { leg2: { to: [42, 86], bend: -1, foot: 160 } }) ] },
+    bicycle: { band: [['a1', 'a2']], frames: [
+      P(LIE, { hip: [56, 86], t: -78, arm1: { to: [22, 74], bend: -1 }, arm2: { to: [21, 75], bend: -1 },
+               leg1: { u: 25, f: 110 }, leg2: { u: 78, f: 84 } }),
+      P(LIE, { hip: [56, 86], t: -78, arm1: { to: [22, 74], bend: -1 }, arm2: { to: [21, 75], bend: -1 },
+               leg1: { u: 78, f: 84 }, leg2: { u: 25, f: 110 } }) ] },
+
+    // ---------- Bodyweight / fat-loss circuit ----------
+    jumping_jack: { speed: 700, frames: [
+      P(FSTAND, { leg1: { to: [53, 90] }, leg2: { to: [47, 90] } }),
+      P(FSTAND, { hip: [50, 50], arm1: { u: 30, f: 15 }, arm2: { u: -30, f: -15 }, leg1: { to: [64, 88] }, leg2: { to: [36, 88] } }) ] },
+    high_knees: { speed: 500, frames: [
+      P(STAND, { hip: [50, 51], arm1: { u: 215, f: 160 }, arm2: { u: 150, f: 30 }, leg1: { u: 95, f: 180, foot: 100 }, leg2: { to: [48, 89] } }),
+      P(STAND, { hip: [50, 51], arm1: { u: 150, f: 30 }, arm2: { u: 215, f: 160 }, leg1: { to: [52, 89] }, leg2: { u: 95, f: 180, foot: 100 } }) ] },
+    pushup: { frames: [PLANK_UP, PLANK_DOWN] },
+    bw_squat: { frames: [
+      STAND,
+      P(STAND, { hip: SQUAT_DOWN_HIP, t: 32, arm1: { u: 90, f: 90 }, arm2: { u: 92, f: 92 } }) ] },
+    jump_squat: { frames: [
+      P(STAND, { hip: SQUAT_DOWN_HIP, t: 35, arm1: { u: 200, f: 200 }, arm2: { u: 205, f: 205 } }),
+      P(STAND, { hip: [50, 42], arm1: { u: 10, f: 5 }, arm2: { u: 15, f: 10 }, leg1: { to: [52, 80], foot: 140 }, leg2: { to: [48, 80], foot: 140 } }) ] },
+    mountain_climber_bw: { speed: 550, frames: [
+      PLANK_UP,
+      P(PLANK_UP, { leg1: { to: [44, 86], bend: -1, foot: 160 } }),
+      PLANK_UP,
+      P(PLANK_UP, { leg2: { to: [42, 86], bend: -1, foot: 160 } }) ] },
+    side_plank: { frames: [
+      { view: 'front', hip: [40, 76], t: 76, arm1: { u: 180, f: 90 }, arm2: { u: 150, f: 240 },
+        leg1: { ru: 180, rf: 180, foot: 180 }, leg2: { ru: 180, rf: 180, foot: 180 } },
+      { view: 'front', hip: [40, 76], t: 76, arm1: { u: 180, f: 90 }, arm2: { u: 5, f: 5 },
+        leg1: { ru: 180, rf: 180, foot: 180 }, leg2: { ru: 180, rf: 180, foot: 180 } } ] },
+    plank: { frames: [
+      { view: 'side', hip: [40, 80], t: 79, arm1: { u: 180, f: 90 }, arm2: { u: 182, f: 92 },
+        leg1: { to: [3, 90], foot: 160 }, leg2: { to: [3, 90], foot: 160 } },
+      { view: 'side', hip: [40, 78.5], t: 77, arm1: { u: 180, f: 90 }, arm2: { u: 182, f: 92 },
+        leg1: { to: [3, 90], foot: 160 }, leg2: { to: [3, 90], foot: 160 } } ] },
+    burpee: { frames: [
+      P(STAND, { arm1: { to: [52, 79] }, arm2: { to: [50, 79] } }),
+      P(STAND, { hip: [42, 74], t: 62, arm1: { to: [66, 90] }, arm2: { to: [64, 90] }, leg1: { to: [52, 90] }, leg2: { to: [48, 90] } }),
+      P(PLANK_UP, { arm1: { to: [66, 90] }, arm2: { to: [64, 90] } }),
+      P(STAND, { hip: [42, 74], t: 62, arm1: { to: [66, 90] }, arm2: { to: [64, 90] }, leg1: { to: [52, 90] }, leg2: { to: [48, 90] } }),
+      P(STAND, { hip: [50, 44], arm1: { to: [54, -6] }, arm2: { to: [52, -6] }, leg1: { to: [52, 82], foot: 140 }, leg2: { to: [48, 82], foot: 140 } }) ] },
+    skater: { frames: [
+      P(FSTAND, { hip: [60, 60], t: 8, arm1: { u: 210, f: 190 }, arm2: { u: 260, f: 280 }, leg1: { to: [62, 90] }, leg2: { to: [40, 84], bend: 1 } }),
+      P(FSTAND, { hip: [40, 60], t: -8, arm1: { u: 100, f: 80 }, arm2: { u: 150, f: 170 }, leg1: { to: [60, 84], bend: -1 }, leg2: { to: [38, 90] } }) ] },
+    bw_lunge: { frames: [
+      P(STAND, { leg1: { to: [56, 90] }, leg2: { to: [50, 90] } }),
+      P(STAND, { hip: [46, 70], leg1: { to: [58, 90] }, leg2: { to: [26, 89], bend: -1, foot: 160 } }) ] },
+  };
+
+  // Static frame used when motion is reduced, and for thumbnails in tests.
+  function frameCount(id) { return ART[id] ? ART[id].frames.length : 0; }
+
+  // Interpolate two pose specs (numbers only; structure follows `a`).
+  function lerp(a, b, k) {
+    if (typeof a === 'number' && typeof b === 'number') return a + (b - a) * k;
+    if (Array.isArray(a) && Array.isArray(b)) return a.map((v, i) => lerp(v, b[i], k));
+    if (a && typeof a === 'object' && b && typeof b === 'object') {
+      const out = {};
+      Object.keys(a).forEach(key => { out[key] = key in b ? lerp(a[key], b[key], k) : a[key]; });
+      Object.keys(b).forEach(key => { if (!(key in out)) out[key] = b[key]; });
+      return out;
+    }
+    return k < 0.5 ? a : b;
+  }
+
+  // Normalise a limb spec so two frames with different spec types can blend:
+  // convert {u,f}/{ru,rf} limbs to IK targets when the other frame uses `to`.
+  function alignLimbs(pa, pb) {
+    const A = Object.assign({}, pa), B = Object.assign({}, pb);
+    const J = { a: null, b: null };
+    ['arm1', 'arm2', 'leg1', 'leg2'].forEach(key => {
+      const la = A[key] || {}, lb = B[key] || {};
+      if (!!la.to === !!lb.to) return;
+      const idx = key === 'arm1' ? 'W1' : key === 'arm2' ? 'W2' : key === 'leg1' ? 'A1' : 'A2';
+      if (!la.to) { J.a = J.a || joints(A); A[key] = Object.assign({}, la, { to: J.a[idx], bend: lb.bend }); }
+      else        { J.b = J.b || joints(B); B[key] = Object.assign({}, lb, { to: J.b[idx], bend: la.bend }); }
+    });
+    return [A, B];
+  }
+
+  const ease = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+
+  // Pose at time `ms` for an exercise. Each move takes ~1s, with a short hold.
+  function poseAt(id, ms, speed) {
+    const art = ART[id];
+    if (!art) return null;
+    const n = art.frames.length;
+    const step = (speed || art.speed || 1000);
+    const pos = (ms / step) % n;
+    const i = Math.floor(pos);
+    let k = pos - i;
+    k = k < 0.2 ? 0 : (k - 0.2) / 0.8;     // hold each pose briefly
+    const [a, b] = alignLimbs(art.frames[i], art.frames[(i + 1) % n]);
+    return Object.assign(lerp(a, b, ease(k)), { view: art.frames[i].view });
+  }
+
+  // ---- SVG output ----
+  function lineAttrs(p, q) { return `x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}"`; }
+
+  function figureParts(J, art, pose, bandColor) {
+    const far = J.front ? 1 : 0.38;
+    const parts = [];
+    // Props
+    if (art.prop !== 'nofloor') parts.push(`<line class="fl" x1="2" y1="${FLOOR + 1.5}" x2="98" y2="${FLOOR + 1.5}" />`);
+    if (art.prop === 'pole') { const pl = art.pole || [90, 30]; parts.push(`<line class="pole" x1="${pl[0]}" y1="-6" x2="${pl[0]}" y2="${FLOOR + 1}" />`); }
+    // Far limbs first
+    const limbs = (side, op) => {
+      const s = side === 1 ? [J.S1, J.E1, J.W1, J.H1, J.K1, J.A1, J.F1] : [J.S2, J.E2, J.W2, J.H2, J.K2, J.A2, J.F2];
+      return `<g opacity="${op}"><polyline class="lb" points="${s.slice(0, 3).map(q => r1(q[0]) + ',' + r1(q[1])).join(' ')}" />` +
+             `<polyline class="lb" points="${[s[3], s[4], s[5], s[6]].map(q => r1(q[0]) + ',' + r1(q[1])).join(' ')}" /></g>`;
+    };
+    parts.push(limbs(2, far));
+    // Torso, neck and head
+    const torso = J.front ? [J.S1, J.S2, J.H2, J.H1] : null;
+    if (torso) parts.push(`<polygon class="tor" points="${torso.map(q => r1(q[0]) + ',' + r1(q[1])).join(' ')}" />`);
+    else parts.push(`<line class="lb" ${lineAttrs(J.H, J.S)} />`);
+    parts.push(`<line class="lb" ${lineAttrs(J.S, J.N)} />`);
+    parts.push(`<circle class="hd" cx="${r1(J.C[0])}" cy="${r1(J.C[1])}" r="${LEN.head}" />`);
+    parts.push(limbs(1, 1));
+    // Band on top
+    (art.band || []).forEach(b => {
+      if (b.ring) { const q = point(J, b.ring, art); parts.push(`<circle class="bd" stroke="${bandColor}" cx="${r1(q[0])}" cy="${r1(q[1])}" r="3.4" />`); return; }
+      const pts = b.map(n => point(J, n, art));
+      parts.push(`<polyline class="bd" stroke="${bandColor}" points="${pts.map(q => r1(q[0]) + ',' + r1(q[1])).join(' ')}" />`);
+    });
+    return parts.join('');
+  }
+
+  function svgFor(id, ms, opts) {
+    const art = ART[id];
+    if (!art) return '';
+    opts = opts || {};
+    const pose = poseAt(id, ms || 0, opts.speed);
+    const J = joints(pose);
+    return figureParts(J, art, pose, opts.bandColor || BAND);
+  }
+
+  function svg(id, opts) {
+    opts = opts || {};
+    const frame = opts.frame != null ? opts.frame : 1;
+    const art = ART[id];
+    if (!art) return '';
+    const pose = art.frames[Math.min(frame, art.frames.length - 1)];
+    return `<svg class="ex-art" viewBox="${VIEWBOX}" role="img" aria-label="${opts.label || id}">${figureParts(joints(pose), art, pose, opts.bandColor || BAND)}</svg>`;
+  }
+
+  // ---- Browser animation: one loop drives every [data-art] on screen ----
+  const live = new Set();
+  let raf = null, last = 0;
+  const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function loop(now) {
+    raf = null;
+    if (now - last >= 33) {       // ~30 fps is plenty for a stick figure
+      last = now;
+      live.forEach(el => {
+        if (!el.isConnected) { live.delete(el); return; }
+        const g = el.querySelector('g.fig');
+        if (g) g.innerHTML = svgFor(el.dataset.art, now + (Number(el.dataset.offset) || 0), { bandColor: el.dataset.artBand || BAND });
+      });
+    }
+    if (live.size) raf = requestAnimationFrame(loop);
+  }
+
+  // Render every [data-art] element under `rootEl` and start animating it.
+  function mount(rootEl) {
+    if (typeof document === 'undefined') return;
+    (rootEl || document).querySelectorAll('[data-art]').forEach((el, i) => {
+      const id = el.dataset.art;
+      if (!ART[id]) { el.remove(); return; }
+      if (!el.querySelector('svg')) {
+        el.innerHTML = `<svg class="ex-art" viewBox="${VIEWBOX}" role="img" aria-label="How to do it"><g class="fig"></g></svg>`;
+        el.dataset.offset = String(i * 370);
+      }
+      const g = el.querySelector('g.fig');
+      if (reduced()) { g.innerHTML = svgFor(id, 1000 * 1.25, { bandColor: el.dataset.artBand || BAND }); return; }
+      g.innerHTML = svgFor(id, performance.now() + Number(el.dataset.offset), { bandColor: el.dataset.artBand || BAND });
+      live.add(el);
+    });
+    if (live.size && !raf && typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
+  }
+
+  function has(id) { return !!ART[id]; }
+
+  const ExerciseArt = { ART, joints, poseAt, svg, svgFor, mount, has, frameCount, FLOOR, VIEWBOX };
+  if (typeof module !== 'undefined' && module.exports) module.exports = ExerciseArt;
+  else root.ExerciseArt = ExerciseArt;
+})(typeof window !== 'undefined' ? window : globalThis);

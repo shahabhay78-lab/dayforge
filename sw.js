@@ -15,7 +15,7 @@
       not in page JS, so the page doesn't need to be running.
    ============================================ */
 
-const CACHE_NAME = 'dayforge-coach-v2';
+const CACHE_NAME = 'dayforge-coach-v3';
 
 // Stable, non-versioned paths safe to precache. JS files carry a `?v=N`
 // cache-buster in index.html and get cached opportunistically as they're
