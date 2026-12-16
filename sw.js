@@ -1,9 +1,10 @@
 /* ============================================
    sw.js — Service Worker: installability + offline
-   app shell caching + notification display + real push.
+   app shell caching + notification display + real push
+   (workout reminders).
 
    Two independent notification paths live here:
-   1. In-page `setTimeout` alerts (js/notifications.js) call
+   1. In-page reminder timers (js/notifications.js) call
       registration.showNotification() through this worker —
       needed because Android Chrome throws on `new
       Notification(...)` called directly from a page.
@@ -14,7 +15,7 @@
       not in page JS, so the page doesn't need to be running.
    ============================================ */
 
-const CACHE_NAME = 'dayforge-shell-v1';
+const CACHE_NAME = 'dayforge-coach-v2';
 
 // Stable, non-versioned paths safe to precache. JS files carry a `?v=N`
 // cache-buster in index.html and get cached opportunistically as they're
@@ -24,9 +25,6 @@ const PRECACHE_URLS = [
   './index.html',
   './manifest.json',
   './icon.svg',
-  './styles/main.css',
-  './styles/animations.css',
-  './styles/timetable.css',
 ];
 
 self.addEventListener('install', (event) => {

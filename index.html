@@ -2,814 +2,158 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DayForge by Abhay — Your Daily Powerhouse</title>
-  <meta name="description" content="A smart daily timetable app that motivates you, plans your day, splits big tasks across days, and celebrates your wins." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DayForge by Abhay — Your Home Band Coach</title>
+  <meta name="description" content="Your personal resistance loop band coach. Home workouts, quick logging, streaks that pause when you're away, and reminders that keep you regular." />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.svg" />
   <meta name="theme-color" content="#5B72E8" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles/main.css" />
-  <link rel="stylesheet" href="styles/animations.css" />
-  <link rel="stylesheet" href="styles/timetable.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles/coach.css?v=20" />
 </head>
 <body>
 
-<!-- ============================
-     CONFETTI LAYER
-============================= -->
 <div id="confetti-layer" aria-hidden="true"></div>
 
-<!-- ============================
-     SCREEN: SPLASH
-============================= -->
-<div id="screen-splash" class="screen active">
-  <div class="splash-content">
-    <div class="logo-ring">
-      <div class="logo-inner">
-        <span class="logo-icon">⚡</span>
-      </div>
-    </div>
-    <h1 class="splash-title">DayForge</h1>
-    <p class="splash-byline">by Abhay</p>
-    <p class="splash-tagline">Build your best day, every day.</p>
-    <div class="splash-loader">
-      <div class="loader-bar"></div>
+<!-- SPLASH -->
+<section id="screen-splash" class="screen active">
+  <div class="splash">
+    <div class="logo-ring"><span>💪</span></div>
+    <h1>DayForge</h1>
+    <p class="byline">by Abhay</p>
+    <p class="tagline">Your home band coach.</p>
+  </div>
+</section>
+
+<!-- SETUP (coach onboarding) -->
+<section id="screen-setup" class="screen">
+  <div class="wrap setup">
+    <div class="setup-progress"><div id="setup-bar"></div></div>
+    <div id="setup-step"></div>
+    <div class="setup-nav">
+      <button class="btn ghost" id="setup-back">Back</button>
+      <button class="btn primary" id="setup-next">Next</button>
     </div>
   </div>
-</div>
+</section>
 
-<!-- ============================
-     SCREEN: ONBOARDING (first time)
-============================= -->
-<div id="screen-onboarding" class="screen">
-  <div class="onboarding-wrap">
-    <div class="onboard-step active" id="onboard-step-1">
-      <div class="onboard-icon">👋</div>
-      <h2>Hey there!</h2>
-      <p>What should I call you?</p>
-      <input type="text" id="onboard-name" class="big-input" placeholder="Your name" maxlength="20" />
-      <button class="btn-primary" id="onboard-next-1">Let's go →</button>
-    </div>
-    <div class="onboard-step" id="onboard-step-2">
-      <div class="onboard-icon">⏰</div>
-      <h2>Your default schedule</h2>
-      <div class="form-row">
-        <label>Wake up time</label>
-        <input type="time" id="onboard-wake" class="time-input" value="07:00" />
-      </div>
-      <div class="form-row">
-        <label>Target sleep time</label>
-        <input type="time" id="onboard-sleep" class="time-input" value="23:00" />
-      </div>
-      <p class="hint-text">💡 You're a morning person — try gradually moving sleep to 10:30 PM for peak energy!</p>
-      
-      <h3 style="margin-top: 16px; font-size: 18px;">Weight Goal (Optional)</h3>
-      <div class="form-row">
-        <label>Current Weight (kg)</label>
-        <input type="number" id="onboard-weight-current" class="form-input" style="width:80px" placeholder="e.g. 80" />
-      </div>
-      <div class="form-row">
-        <label>Target Weight (kg)</label>
-        <input type="number" id="onboard-weight-target" class="form-input" style="width:80px" placeholder="e.g. 70" />
-      </div>
-
-      <h3 style="margin-top: 16px; font-size: 18px;">Motivation Style</h3>
-      <div class="priority-picker" id="onboard-motivation-picker">
-        <button type="button" class="priority-btn selected" data-style="supportive" style="flex:1">🌱 Supportive</button>
-        <button type="button" class="priority-btn" data-style="toughLove" style="flex:1">🔥 Tough Love</button>
-      </div>
-      <p class="hint-text" id="onboard-motivation-hint">Encouraging nudges, no guilt-tripping. You can change this anytime in Settings.</p>
-
-      <button class="btn-primary" id="onboard-next-2">Next →</button>
-    </div>
-    <div class="onboard-step" id="onboard-step-3">
-      <div class="onboard-icon">🎯</div>
-      <h2>Weekly Rewards</h2>
-      <p>Choose your treats for hitting weekly goals!</p>
-      <div class="reward-picker" id="onboard-reward-picker">
-        <div class="reward-option selected" data-reward="pizza">🍕 Pizza Night</div>
-        <div class="reward-option selected" data-reward="movie">🎬 Movie Night</div>
-        <div class="reward-option selected" data-reward="shopping">🛍️ Shopping Trip</div>
-        <div class="reward-option" data-reward="game">🎮 Gaming Night</div>
-        <div class="reward-option" data-reward="dessert">🍰 Dessert Treat</div>
-        <div class="reward-option" data-reward="outing">🌳 Nature Outing</div>
-      </div>
-      
-      <div class="custom-reward-wrap">
-        <input type="text" id="onboard-custom-reward" class="form-input" placeholder="Or type your own reward..." />
-        <button class="btn-add" id="onboard-add-reward" style="margin-top:8px">Add Reward</button>
-      </div>
-
-      <button class="btn-primary" id="onboard-finish">Start my journey 🚀</button>
-    </div>
-  </div>
-</div>
-
-<!-- ============================
-     SCREEN: MORNING CHECK-IN
-============================= -->
-<div id="screen-morning" class="screen">
-  <div class="morning-wrap">
-    <!-- Greeting -->
-    <div class="morning-header">
-      <div class="greeting-badge" id="morning-streak-badge">🔥 Streak: <span id="streak-count">0</span> days</div>
-      <h1 id="morning-greeting">Good morning!</h1>
-      <p id="morning-date" class="morning-date-text">Sunday, 10 August 2026</p>
-    </div>
-
-    <!-- Step 1: Energy -->
-    <div class="checkin-step active" id="step-energy">
-      <h3>How's your energy today?</h3>
-      <div class="energy-picker">
-        <button class="energy-btn" data-energy="low" id="energy-low">
-          <span class="energy-emoji">😴</span>
-          <span>Low</span>
-          <small>Need easy wins</small>
-        </button>
-        <button class="energy-btn" data-energy="medium" id="energy-medium">
-          <span class="energy-emoji">😊</span>
-          <span>Medium</span>
-          <small>Solid day ahead</small>
-        </button>
-        <button class="energy-btn selected" data-energy="high" id="energy-high">
-          <span class="energy-emoji">🔥</span>
-          <span>High</span>
-          <small>Let's crush it!</small>
-        </button>
-      </div>
-      <div class="step-nav">
-        <button class="btn-primary" id="energy-next">Next →</button>
-      </div>
-    </div>
-
-    <!-- Step 2: Exercise -->
-    <div class="checkin-step" id="step-exercise">
-      <div class="exercise-hero">
-        <div class="exercise-streak-ring">
-          <span class="exercise-streak-num" id="exercise-streak-num">0</span>
-          <span class="exercise-streak-label">day streak</span>
-        </div>
-      </div>
-      <h3>Will you exercise today?</h3>
-      <p id="exercise-motivational-msg" class="exercise-msg">You haven't exercised in 2+ years. Today is Day 1. The hardest step is the first one. 💪</p>
-      <div class="exercise-choice">
-        <button class="exercise-btn yes selected" id="exercise-yes">
-          <span>💪</span> YES — Let's go!
-        </button>
-        <button class="exercise-btn no" id="exercise-no">
-          <span>😔</span> Skip today
-        </button>
-      </div>
-      <div id="exercise-skip-reason" class="skip-reason hidden">
-        <p>Why are you skipping? (be honest)</p>
-        <div class="skip-options">
-          <button class="skip-opt" data-reason="sick">🤒 Not feeling well</button>
-          <button class="skip-opt" data-reason="injury">🩹 Injury/pain</button>
-          <button class="skip-opt" data-reason="lazy">😅 Honestly just lazy</button>
-          <button class="skip-opt" data-reason="time">⏰ No time today</button>
-        </div>
-      </div>
-      <div class="step-nav">
-        <button class="btn-ghost" id="exercise-back">← Back</button>
-        <button class="btn-primary" id="exercise-next">Next →</button>
-      </div>
-    </div>
-
-    <!-- Step 3: Weight Tracking -->
-    <div class="checkin-step" id="step-weight">
-      <h3>Today's Weight Log (Optional)</h3>
-      <p class="hint-text" style="text-align:center;">Tracking daily helps you stay mindful of your goal.</p>
-      <div class="form-row" style="justify-content:center; gap: 12px; margin: 16px 0;">
-        <input type="number" id="today-weight" class="big-input" style="width:120px; font-size:32px" placeholder="---" />
-        <span style="font-size:24px; font-weight:600; color:var(--text-secondary)">kg</span>
-      </div>
-      <div class="step-nav">
-        <button class="btn-ghost" id="weight-back">← Back</button>
-        <button class="btn-primary" id="weight-next">Next →</button>
-      </div>
-    </div>
-
-    <!-- Step 4: Sleep & Wake -->
-    <div class="checkin-step" id="step-sleep">
-      <h3>Tomorrow's schedule</h3>
-      <div class="form-row">
-        <label>Tonight's sleep target</label>
-        <input type="time" id="today-sleep-time" class="time-input" value="23:00" />
-        <span class="sleep-nudge" id="sleep-nudge-msg">💡 Goal: sleep by 10:30 PM for peak energy</span>
-      </div>
-      <div class="form-row">
-        <label>Tomorrow's wake time</label>
-        <input type="time" id="tomorrow-wake-time" class="time-input" value="07:00" />
-      </div>
-      <div class="step-nav">
-        <button class="btn-ghost" id="sleep-back">← Back</button>
-        <button class="btn-primary" id="sleep-next">Add Today's Tasks →</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ============================
-     DRAWER MENU
-============================= -->
-<div id="drawer-menu" class="drawer-overlay hidden">
-  <div class="drawer-panel">
-    <div class="drawer-header">
-      <div class="logo-ring" style="width:40px;height:40px;animation:none;">
-        <div class="logo-inner" style="width:32px;height:32px;"><span class="logo-icon" style="font-size:16px;">⚡</span></div>
-      </div>
+<!-- HOME -->
+<section id="screen-home" class="screen with-nav">
+  <div class="wrap">
+    <header class="topbar">
       <div>
-        <h3 style="font-family:var(--font-heading);font-weight:700">DayForge</h3>
-        <p style="font-size:10px;color:var(--text-muted);margin-top:1px;">by Abhay</p>
+        <p class="eyebrow" id="home-date"></p>
+        <h1 id="home-greeting">Hi</h1>
       </div>
-      <button class="btn-icon" id="drawer-close" style="margin-left:auto;border:none;background:transparent">✕</button>
+      <div class="streak-chip" id="home-streak" title="Weeks in a row you hit your goal">🔥 0</div>
+    </header>
+    <div id="home-resume"></div>
+    <div id="home-today"></div>
+    <div class="card" id="home-week"></div>
+    <div class="row-actions">
+      <button class="btn soft" id="home-choose">🗂️ Choose a workout</button>
+      <button class="btn soft" id="home-log-past">📝 Log a past workout</button>
     </div>
-    <div class="drawer-nav">
-      <button class="drawer-nav-item" id="drawer-nav-today"><span>📋</span> Today</button>
-      <button class="drawer-nav-item" id="drawer-nav-week"><span>📅</span> Week View</button>
-      <button class="drawer-nav-item" id="drawer-nav-rewards"><span>🏆</span> Rewards & Goals</button>
-      <button class="drawer-nav-item" id="drawer-nav-settings"><span>⚙️</span> Settings</button>
-    </div>
-    
-    <div style="border-top: 1px solid var(--bg-glass-border); padding: 24px var(--space-lg) 16px;">
-      <h4 style="color:var(--text-secondary); margin-bottom:12px; font-size:11px; text-transform:uppercase; letter-spacing:1px; font-weight:700;">Cloud Sync</h4>
-      <div id="auth-status" style="margin-bottom:16px; font-size:14px; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
-        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--text-muted);"></span> Not logged in
+    <button class="btn soft full" id="home-away">✈️ I'm away / taking a break</button>
+    <div id="home-last"></div>
+  </div>
+</section>
+
+<!-- SESSION -->
+<section id="screen-session" class="screen">
+  <div class="session-top">
+    <button class="icon-btn" id="session-back" aria-label="Back">←</button>
+    <div class="session-title">
+      <h2 id="session-name">Workout</h2>
+      <div class="session-meta">
+        <span id="session-timer">0:00</span>
+        <span>·</span>
+        <input type="date" id="session-date" class="date-chip" aria-label="Workout date" />
       </div>
-      <button class="btn-primary" id="btn-login" style="width:100%; margin-bottom:8px;">Sign in with Google</button>
-      <button class="btn-ghost hidden" id="btn-logout" style="width:100%; color:var(--color-business); border-color:var(--color-business);">Sign Out</button>
     </div>
-    <div class="drawer-footer">
-      <button class="btn-ghost" id="drawer-theme-toggle" style="width:100%; margin-bottom:12px; display:flex; justify-content:center; align-items:center; gap:8px;">
-        <span id="drawer-theme-icon">🌙</span> <span id="drawer-theme-text">Dark Mode</span>
-      </button>
-      <p style="font-size:12px;color:var(--text-secondary)" id="drawer-footer-msg">Stay consistent. 💪</p>
+    <button class="btn primary small" id="session-finish">Finish</button>
+  </div>
+  <div class="wrap session-body">
+    <div id="session-tip" class="tip hidden"></div>
+    <div id="session-exercises"></div>
+    <button class="btn soft full" id="session-add-ex">+ Add exercise</button>
+    <button class="btn danger-ghost full" id="session-discard">Discard workout</button>
+  </div>
+  <div id="rest-timer" class="rest-timer hidden">
+    <div class="rest-fill" id="rest-fill"></div>
+    <span id="rest-text">Rest 60s</span>
+    <button id="rest-skip">Skip</button>
+  </div>
+</section>
+
+<!-- HISTORY -->
+<section id="screen-history" class="screen with-nav">
+  <div class="wrap">
+    <header class="topbar"><h1>History</h1></header>
+    <div id="history-list"></div>
+  </div>
+</section>
+
+<!-- PROGRESS -->
+<section id="screen-progress" class="screen with-nav">
+  <div class="wrap">
+    <header class="topbar"><h1>Progress</h1></header>
+    <div class="stat-grid" id="progress-stats"></div>
+    <div class="card"><h3>Last 12 weeks</h3><div id="progress-weeks" class="week-bars"></div><p class="muted small" id="progress-weeks-note"></p></div>
+    <div class="card"><h3>Milestones</h3><div id="progress-milestones" class="badges"></div></div>
+    <div class="card"><h3>Personal bests</h3><div id="progress-pbs"></div></div>
+    <div class="card"><h3>Body weight</h3><div id="progress-weight"></div></div>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section id="screen-settings" class="screen with-nav">
+  <div class="wrap">
+    <header class="topbar"><h1>Coach settings</h1></header>
+    <div id="settings-form"></div>
+  </div>
+</section>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav hidden" id="bottom-nav">
+  <button data-nav="home"><span>🏠</span>Home</button>
+  <button data-nav="history"><span>📜</span>History</button>
+  <button data-nav="progress"><span>📈</span>Progress</button>
+  <button data-nav="settings"><span>⚙️</span>Settings</button>
+</nav>
+
+<!-- SHEET (shared bottom sheet for pickers and forms) -->
+<div id="sheet" class="sheet-overlay hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h3 id="sheet-title"></h3>
+      <button class="icon-btn" id="sheet-close" aria-label="Close">✕</button>
     </div>
+    <div class="sheet-body" id="sheet-body"></div>
   </div>
 </div>
 
-<!-- ============================
-     SCREEN: TASK INPUT
-============================= -->
-<div id="screen-tasks" class="screen">
-  <div class="tasks-wrap">
-    <div class="tasks-header">
-      <button class="btn-icon" id="tasks-back">←</button>
-      <div>
-        <h2>Today's Tasks</h2>
-        <p class="sub-text" id="tasks-date-label">Sunday, 10 Aug</p>
-      </div>
-      <button class="btn-primary small" id="tasks-generate">Generate Day ⚡</button>
-    </div>
-
-    <!-- Daily Progress Bar in Task Pool -->
-    <div style="padding: 10px 20px 20px 20px;">
-      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-secondary); margin-bottom:6px;">
-        <span>Daily Tasks Progress</span>
-        <span id="tasks-daily-progress-text">0/0 done</span>
-      </div>
-      <div class="day-progress-bar-wrap" style="margin:0;">
-        <div class="day-progress-bar" id="tasks-daily-progress-bar" style="width:0%"></div>
-      </div>
-    </div>
-
-    <!-- Pending from yesterday -->
-    <div id="pending-section" class="pending-section hidden">
-      <div class="section-label">
-        <span class="badge-yellow">📌 Pending from yesterday</span>
-      </div>
-      <div id="pending-tasks-list" class="task-list"></div>
-    </div>
-
-    <!-- Today's tasks list -->
-    <div class="section-label">
-      <span>Today's new tasks</span>
-      <button class="btn-add" id="add-task-btn">+ Add Task</button>
-    </div>
-    <div id="today-tasks-list" class="task-list" id="task-list">
-      <div class="empty-tasks" id="empty-tasks-hint">
-        <span>📋</span>
-        <p>No tasks yet. Add your first task above!</p>
-      </div>
-    </div>
+<!-- CELEBRATION -->
+<div id="celebrate" class="sheet-overlay center hidden">
+  <div class="celebrate-card">
+    <div class="celebrate-icon" id="celebrate-icon">🎉</div>
+    <h2 id="celebrate-title"></h2>
+    <p id="celebrate-msg"></p>
+    <div id="celebrate-extra"></div>
+    <button class="btn primary full" id="celebrate-close">Nice 🙌</button>
   </div>
 </div>
 
-<!-- ============================
-     MODAL: EXTEND DEADLINE
-============================= -->
-<div id="modal-extend-deadline" class="modal-overlay hidden">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h3 id="extend-modal-title">Deadline Too Tight!</h3>
-    </div>
-    <div class="modal-body" id="extend-modal-body">
-      <!-- text injected via JS -->
-    </div>
-    <div class="modal-actions">
-      <button class="btn-ghost" id="extend-cancel">Cancel Edit</button>
-      <button class="btn-primary" id="extend-confirm">Update Deadline</button>
-    </div>
-  </div>
-</div>
+<div id="toast" class="toast hidden"></div>
 
-<!-- ============================
-     MODAL: CARRY TASK
-============================= -->
-<div id="modal-carry" class="modal-overlay hidden">
-  <div class="modal-card" style="max-width: 350px;">
-    <div class="modal-header">
-      <h3>Carry Task 📌</h3>
-      <button class="btn-icon" id="carry-cancel">✕</button>
-    </div>
-    <div class="modal-body">
-      <p style="margin-bottom:12px; color:var(--text-secondary)">Move this unfinished task to another day:</p>
-      <input type="date" id="carry-date-input" class="form-input" />
-    </div>
-    <div class="modal-actions" style="margin-top:20px;">
-      <button class="btn-primary" id="carry-confirm" style="width:100%">Move Task</button>
-    </div>
-  </div>
-</div>
-
-<!-- ============================
-     MODAL: SPLIT TASK
-============================= -->
-<div id="modal-task" class="modal-overlay hidden">
-  <div class="modal-card" id="task-modal-card">
-    <div class="modal-header">
-      <h3 id="task-modal-title">Add Task</h3>
-      <button class="btn-icon" id="task-modal-close">✕</button>
-    </div>
-    <div class="modal-body">
-      <div class="form-group">
-        <label>Task name *</label>
-        <input type="text" id="task-name" class="form-input" placeholder="e.g. Build homepage design" />
-      </div>
-      <div class="form-row-2">
-        <div class="form-group">
-          <label>Hours</label>
-          <input type="number" id="task-hours" class="form-input" min="0" max="12" value="1" placeholder="0" />
-        </div>
-        <div class="form-group">
-          <label>Minutes</label>
-          <select id="task-minutes" class="form-input">
-            <option value="0">0 min</option>
-            <option value="15">15 min</option>
-            <option value="30">30 min</option>
-            <option value="45">45 min</option>
-          </select>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Priority</label>
-        <div class="priority-picker">
-          <button class="priority-btn high selected" data-priority="high">🔴 High</button>
-          <button class="priority-btn medium" data-priority="medium">🟡 Medium</button>
-          <button class="priority-btn low" data-priority="low">🟢 Low</button>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Category</label>
-        <div class="category-picker">
-          <button class="category-btn selected" data-cat="business">💼 Business</button>
-          <button class="category-btn" data-cat="learning">📚 Learning</button>
-          <button class="category-btn" data-cat="personal">🧘 Personal</button>
-          <button class="category-btn" data-cat="creative">🎨 Creative</button>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Deadline <span class="optional-label">(optional — triggers smart split)</span></label>
-        <input type="date" id="task-deadline" class="form-input" />
-      </div>
-      <div class="form-group" style="margin-top: 12px; background: var(--bg-secondary); padding: 12px; border-radius: var(--radius-sm);">
-        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-          <input type="checkbox" id="task-is-fixed" />
-          <span>📌 This is a fixed appointment</span>
-        </label>
-        <div id="task-fixed-time-wrap" class="hidden" style="margin-top: 12px;">
-          <label>Start Time</label>
-          <input type="time" id="task-fixed-time" class="time-input" />
-        </div>
-      </div>
-      <div id="task-size-warning" class="task-warning hidden">
-        ⚠️ This task is large. Adding a deadline will let me split it across days!
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn-ghost" id="task-modal-cancel">Cancel</button>
-      <button class="btn-primary" id="task-modal-save">Save Task</button>
-    </div>
-  </div>
-</div>
-
-<!-- ============================
-     MODAL: TASK SPLIT DIALOG
-============================= -->
-<div id="modal-split" class="modal-overlay hidden">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h3>📅 Smart Task Split</h3>
-    </div>
-    <div class="modal-body" id="split-modal-body">
-      <!-- dynamically filled -->
-    </div>
-    <div class="modal-footer">
-      <button class="btn-ghost" id="split-keep-one">Keep as one day</button>
-      <button class="btn-primary" id="split-confirm">Split across days ✓</button>
-    </div>
-  </div>
-</div>
-
-<!-- ============================
-     SCREEN: SCHEDULE PREVIEW
-============================= -->
-<div id="screen-preview" class="screen">
-  <div class="preview-wrap">
-    <div class="preview-header">
-      <button class="btn-icon" id="preview-back">←</button>
-      <div>
-        <h2>Your Day Preview</h2>
-        <p class="sub-text" id="preview-date-label">Let's see how your day looks</p>
-      </div>
-    </div>
-    <div id="preview-stats" class="preview-stats">
-      <!-- filled by JS -->
-    </div>
-    <div id="preview-timeline" class="preview-timeline">
-      <!-- filled by JS -->
-    </div>
-    <div class="preview-footer">
-      <div id="preview-overflow-warning" class="overflow-warning hidden">
-        ⚠️ <span id="overflow-text"></span>
-      </div>
-      <button class="btn-primary large" id="preview-confirm">Start My Day 🚀</button>
-    </div>
-  </div>
-</div>
-
-<!-- ============================
-     SCREEN: DAILY TIMETABLE (main)
-============================= -->
-<div id="screen-day" class="screen">
-  <div class="day-layout">
-    <!-- Top Bar -->
-    <div class="day-topbar">
-      <div class="day-topbar-left">
-        <button class="btn-icon" id="day-menu-btn">☰</button>
-        <div>
-          <div class="day-title" id="day-view-title">Today</div>
-          <div class="day-subtitle" id="day-view-date">Sunday, 10 Aug</div>
-        </div>
-      </div>
-      <div class="day-topbar-right">
-        <div class="progress-pill" id="day-progress-pill">
-          <span id="day-progress-done">0</span>/<span id="day-progress-total">0</span> tasks
-        </div>
-        <button class="btn-icon" id="goto-week-btn" title="Week View">📅</button>
-        <button class="btn-icon" id="day-settings-btn" title="Settings">⚙️</button>
-      </div>
-    </div>
-
-    <!-- Progress bar -->
-    <div class="day-progress-bar-wrap">
-      <div class="day-progress-bar" id="day-progress-bar" style="width:0%"></div>
-    </div>
-
-    <!-- Motivational strip -->
-    <div class="motivation-strip" id="motivation-strip">
-      <span id="quote-text">Loading...</span>
-    </div>
-
-    <!-- Timeline -->
-    <div class="timeline-scroll" id="timeline-scroll">
-      <div class="timeline-inner" id="timeline-inner">
-        <!-- Blocks generated by JS -->
-        <div class="current-time-line" id="current-time-line">
-          <div class="current-time-dot"></div>
-          <div class="current-time-label" id="current-time-label">Now</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Floating Add Button -->
-    <button class="btn-primary" id="day-add-task-btn" style="position: absolute; bottom: 80px; right: 20px; width: 56px; height: 56px; border-radius: 50%; font-size: 24px; display: flex; justify-content: center; align-items: center; box-shadow: var(--shadow-glow-brand); z-index: 100;">+</button>
-
-
-
-    <!-- Bottom Nav -->
-    <div class="bottom-nav">
-      <button class="nav-btn active" id="nav-today">
-        <span>📋</span><span>Today</span>
-      </button>
-      <button class="nav-btn" id="nav-week">
-        <span>📅</span><span>Week</span>
-      </button>
-      <button class="nav-btn" id="nav-rewards">
-        <span>🏆</span><span>Rewards</span>
-      </button>
-      <button class="nav-btn" id="nav-settings">
-        <span>⚙️</span><span>Settings</span>
-      </button>
-    </div>
-  </div>
-</div>
-
-<!-- ============================
-     MODAL: BLOCK ACTION
-============================= -->
-<div id="modal-block" class="modal-overlay hidden">
-  <div class="modal-card">
-    <div class="modal-header">
-      <div>
-        <h3 id="block-modal-title">Task Name</h3>
-        <p id="block-modal-time" class="sub-text">9:00 AM – 10:30 AM</p>
-        <p id="block-modal-duration" class="sub-text" style="margin-top:2px;font-size:11px;"></p>
-      </div>
-      <button class="btn-icon" id="block-modal-close">✕</button>
-    </div>
-    <!-- Progress Logger (shown for task blocks only) -->
-    <div id="block-progress-section" class="block-progress-section hidden">
-      <label style="font-size:13px;color:var(--text-secondary);display:block;margin-bottom:6px;">⏱ Hours done so far:</label>
-      <div style="display:flex;align-items:center;gap:10px;">
-        <input type="number" id="block-hours-done" class="form-input" min="0" max="24" step="0.25" placeholder="e.g. 1.5" style="width:100px;" />
-        <span id="block-hours-label" style="font-size:13px;color:var(--text-secondary);"></span>
-      </div>
-      <div class="day-progress-bar-wrap" style="margin-top:8px;">
-        <div class="day-progress-bar" id="block-progress-bar" style="width:0%;background:var(--grad-brand);"></div>
-      </div>
-    </div>
-    <div class="block-actions">
-      <button class="block-action-btn done" id="block-done">✅ Done</button>
-      <button class="block-action-btn snooze" id="block-snooze">⏰ +15 min</button>
-      <button class="block-action-btn skip" id="block-skip">⏭️ Skip</button>
-      <button class="block-action-btn hidden" id="block-undo-done" style="background:var(--bg-tertiary); color:var(--text-primary); border:1px solid var(--bg-glass-border); width: 100%;">↩️ Undo Done</button>
-    </div>
-    <div class="block-notes-wrap">
-      <label>Notes (optional)</label>
-      <textarea id="block-notes" class="form-input" placeholder="How's it going?" rows="2"></textarea>
-    </div>
-    <div style="padding: 0 var(--space-lg) var(--space-lg); display:flex; gap: var(--space-sm); flex-wrap: wrap;">
-      <button class="btn-ghost" id="block-log-progress" style="flex:1; min-width:120px;">💾 Log Progress</button>
-      <button class="btn-ghost" id="block-carry-rem" style="flex:1; min-width:120px; color:var(--brand); border-color:var(--brand); display:none;">➡️ Carry Remaining</button>
-      <button class="btn-ghost" id="block-delete" style="color:var(--color-business);border-color:var(--color-business); width: 100%;">🗑️ Delete</button>
-    </div>
-  </div>
-</div>
-
-
-<!-- ============================
-     SCREEN: WEEK VIEW
-============================= -->
-<div id="screen-week" class="screen">
-  <div class="week-layout">
-    <div class="week-topbar">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <button class="btn-icon" id="week-prev">←</button>
-        <h2 id="week-title">This Week</h2>
-        <button class="btn-icon" id="week-next">→</button>
-      </div>
-      <button class="btn-icon" id="week-settings-btn" title="Settings">⚙️</button>
-    </div>
-
-    <div style="padding: 0 16px 12px 16px;">
-      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-secondary); margin-bottom:4px;">
-        <span>Weekly Progress</span>
-        <span id="week-progress-text">0/0</span>
-      </div>
-      <div class="day-progress-bar-wrap" style="margin:0;">
-        <div class="day-progress-bar" id="week-progress-bar" style="width:0%; background: var(--grad-brand)"></div>
-      </div>
-    </div>
-
-    <div class="week-grid" id="week-grid">
-      <!-- Generated by JS: 7 day columns -->
-    </div>
-    <div class="week-legend">
-      <span class="legend-item business">💼 Business</span>
-      <span class="legend-item exercise">💪 Exercise</span>
-      <span class="legend-item meal">🍽️ Meals</span>
-      <span class="legend-item break">☕ Break</span>
-    </div>
-    <div class="bottom-nav">
-      <button class="nav-btn" id="week-nav-today"><span>📋</span><span>Today</span></button>
-      <button class="nav-btn active" id="week-nav-week"><span>📅</span><span>Week</span></button>
-      <button class="nav-btn" id="week-nav-rewards"><span>🏆</span><span>Rewards</span></button>
-      <button class="nav-btn" id="week-nav-settings"><span>⚙️</span><span>Settings</span></button>
-    </div>
-  </div>
-</div>
-
-
-<!-- ============================
-     SCREEN: REWARDS
-============================= -->
-<div id="screen-rewards" class="screen">
-  <div class="rewards-wrap">
-      <div class="rewards-header">
-      <button class="btn-icon" id="rewards-back">←</button>
-      <h2>Your Progress 🏆</h2>
-    </div>
-    
-    <!-- Fitness Goal Card -->
-    <div class="weekly-goal-card" id="fitness-goal-card" style="display:none;">
-      <h3>Fitness Journey</h3>
-      <div class="goal-item">
-        <div class="goal-info">
-          <div class="goal-label">Weight Goal</div>
-          <div class="goal-progress-text" id="fitness-weight-text">80kg → 70kg</div>
-        </div>
-        <div class="goal-bar-wrap" style="width:120px">
-          <div class="goal-bar" id="fitness-weight-bar" style="width:0%; background:var(--grad-nature)"></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="weekly-goal-card" id="weekly-goal-card">
-      <h3>This Week's Goals</h3>
-      <div id="weekly-goals-list"></div>
-    </div>
-    <div class="rewards-unlocked-section">
-      <h3>Unlocked This Week 🎉</h3>
-      <div id="rewards-unlocked-list" class="rewards-grid">
-        <!-- filled by JS -->
-      </div>
-    </div>
-    <div class="rewards-history-section">
-      <h3>Past Rewards</h3>
-      <div id="rewards-history-list">
-        <!-- filled by JS -->
-      </div>
-    </div>
-    <div class="bottom-nav">
-      <button class="nav-btn" id="rew-nav-today"><span>📋</span><span>Today</span></button>
-      <button class="nav-btn" id="rew-nav-week"><span>📅</span><span>Week</span></button>
-      <button class="nav-btn active" id="rew-nav-rewards"><span>🏆</span><span>Rewards</span></button>
-      <button class="nav-btn" id="rew-nav-settings"><span>⚙️</span><span>Settings</span></button>
-    </div>
-  </div>
-</div>
-
-<!-- ============================
-     SCREEN: END OF DAY
-============================= -->
-<div id="screen-eod" class="screen">
-  <div class="eod-wrap">
-    <div class="eod-hero" id="eod-hero">
-      <div class="eod-score-ring">
-        <svg viewBox="0 0 120 120" class="score-svg">
-          <circle cx="60" cy="60" r="54" class="score-bg-circle"/>
-          <circle cx="60" cy="60" r="54" class="score-fg-circle" id="eod-score-circle"/>
-        </svg>
-        <div class="eod-score-text">
-          <span id="eod-score-num">0</span>
-          <span class="eod-score-label">/ 100</span>
-        </div>
-      </div>
-      <h2 id="eod-title">Day Complete!</h2>
-      <p id="eod-subtitle"></p>
-    </div>
-    <div class="eod-stats" id="eod-stats">
-      <!-- filled by JS -->
-    </div>
-    <div id="eod-reward-reveal" class="eod-reward-reveal hidden">
-      <!-- filled by JS if reward earned -->
-    </div>
-    <div class="eod-carry-section hidden" id="eod-carry-section">
-      <h3>📌 Carry to tomorrow?</h3>
-      <div id="eod-carry-list"></div>
-    </div>
-    <div class="eod-footer">
-      <button class="btn-primary large" id="eod-plan-tomorrow">Plan Tomorrow 🌅</button>
-    </div>
-  </div>
-</div>
-
-<!-- ============================
-     SCREEN: SETTINGS
-============================= -->
-<div id="screen-settings" class="screen">
-  <div class="settings-wrap">
-    <div class="settings-header">
-      <button class="btn-icon" id="settings-back">←</button>
-      <h2>Settings ⚙️</h2>
-    </div>
-      <div class="settings-section">
-      <h3>Profile & Goals</h3>
-      <div class="form-group">
-        <label>Your name</label>
-        <input type="text" id="settings-name" class="form-input" placeholder="Your name" />
-      </div>
-      <div class="form-group" style="margin-top:12px">
-        <label>Motivation Style</label>
-        <div class="priority-picker" id="settings-motivation-picker">
-          <button type="button" class="priority-btn" data-style="supportive" style="flex:1">🌱 Supportive</button>
-          <button type="button" class="priority-btn" data-style="toughLove" style="flex:1">🔥 Tough Love</button>
-        </div>
-        <p class="hint-text" id="settings-motivation-hint" style="margin-top:6px"></p>
-      </div>
-      <div class="form-row-2" style="margin-top:12px">
-        <div class="form-group">
-          <label>App Theme</label>
-          <button class="btn-ghost" id="settings-theme-toggle" style="width:100%">Dark Mode</button>
-        </div>
-      </div>
-      
-      <div class="form-row-2" style="margin-top:12px">
-        <div class="form-group">
-          <label>Current Weight (kg)</label>
-          <input type="number" id="settings-weight-current" class="form-input" />
-        </div>
-        <div class="form-group">
-          <label>Target Weight (kg)</label>
-          <input type="number" id="settings-weight-target" class="form-input" />
-        </div>
-      </div>
-    </div>
-    <div class="settings-section">
-      <h3>Default Schedule</h3>
-      <div class="form-row">
-        <label>Wake time</label>
-        <input type="time" id="settings-wake" class="time-input" value="07:00" />
-      </div>
-      <div class="form-row">
-        <label>Sleep target</label>
-        <input type="time" id="settings-sleep" class="time-input" value="23:00" />
-      </div>
-    </div>
-    <div class="settings-section">
-      <h3>Notifications</h3>
-      <div class="toggle-row">
-        <span>Browser notifications</span>
-        <label class="toggle-switch">
-          <input type="checkbox" id="settings-notif" checked />
-          <span class="toggle-slider"></span>
-        </label>
-      </div>
-      <div class="toggle-row">
-        <span>Sound chime on block start</span>
-        <label class="toggle-switch">
-          <input type="checkbox" id="settings-sound" />
-          <span class="toggle-slider"></span>
-        </label>
-      </div>
-    </div>
-      <div class="settings-section">
-      <h3>Weekly Rewards</h3>
-      <div class="reward-picker" id="settings-reward-picker">
-        <!-- filled by JS -->
-      </div>
-      <div class="custom-reward-wrap" style="margin-top:16px;">
-        <input type="text" id="settings-custom-reward" class="form-input" placeholder="Add custom reward..." />
-        <button class="btn-add" id="settings-add-reward" style="margin-top:8px">Add</button>
-      </div>
-    </div>
-    <div class="settings-section">
-      <h3>Cloud Sync</h3>
-      <p class="settings-hint" style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:8px">If your tasks are missing on other devices, you can force upload your current data to the cloud.</p>
-      <button id="settings-force-sync" class="btn-primary" style="width:100%">Force Upload to Cloud</button>
-    </div>
-
-    <div class="settings-section">
-      <h3>Data</h3>
-      <button class="btn-danger" id="settings-reset">🗑️ Reset All Data</button>
-    </div>
-    <div class="settings-footer">
-      <button class="btn-primary" id="settings-save">Save Settings</button>
-    </div>
-    <div class="bottom-nav">
-      <button class="nav-btn" id="set-nav-today"><span>📋</span><span>Today</span></button>
-      <button class="nav-btn" id="set-nav-week"><span>📅</span><span>Week</span></button>
-      <button class="nav-btn" id="set-nav-rewards"><span>🏆</span><span>Rewards</span></button>
-      <button class="nav-btn active" id="set-nav-settings"><span>⚙️</span><span>Settings</span></button>
-    </div>
-  </div>
-</div>
-
-<!-- ============================
-     CELEBRATION MODAL
-============================= -->
-<div id="modal-celebration" class="modal-overlay hidden celebration-modal">
-  <div class="modal-card celebration-card">
-    <div class="celebration-icon" id="celebration-icon">🎉</div>
-    <h2 id="celebration-title">Amazing!</h2>
-    <p id="celebration-msg"></p>
-    <button class="btn-primary" id="celebration-close">Awesome! 🙌</button>
-  </div>
-</div>
-
-<!-- JS Modules -->
-<script type="module" src="js/firebase.js?v=14"></script>
-<script src="js/storage.js?v=14"></script>
-<script src="js/scheduler.js?v=14"></script>
-<script src="js/splitter.js?v=14"></script>
-<script src="js/motivator.js?v=14"></script>
-<script src="js/notifications.js?v=14"></script>
-<script src="js/ui.js?v=14"></script>
-<script src="js/app.js?v=14"></script>
+<script type="module" src="js/firebase.js?v=20"></script>
+<script src="js/storage.js?v=20"></script>
+<script src="js/workout-data.js?v=20"></script>
+<script src="js/coach-logic.js?v=20"></script>
+<script src="js/notifications.js?v=20"></script>
+<script src="js/coach.js?v=20"></script>
 </body>
 </html>

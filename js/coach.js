@@ -1,0 +1,1090 @@
+/* ============================================
+   coach.js — DayForge home band coach: screens, setup,
+   workout session logging, history, progress, away days,
+   reminders and settings.
+   Depends on: Storage, WorkoutData, CoachLogic, Notifications,
+   and (optionally, loaded as a module) FirebaseSync.
+   ============================================ */
+
+const D = WorkoutData;
+const L = CoachLogic;
+
+const App = {
+  screen: 'splash',
+  session: null,        // the workout being logged (mirrors the saved draft)
+  sessionTick: null,
+  rest: { timer: null, left: 0, total: 0 },
+  auth: { signedIn: false, email: '' },
+  setup: { step: 0, data: null },
+};
+
+/* ================================================
+   Small helpers
+================================================ */
+const $  = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+function esc(str) {
+  return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function today() { return Storage.todayStr(); }
+function prettyDate(dateStr, opts) {
+  return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-IN', opts || { weekday: 'short', day: 'numeric', month: 'short' });
+}
+function relDay(dateStr) {
+  const diff = L.daysBetween(dateStr, today());
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  if (diff < 7)  return diff + ' days ago';
+  return prettyDate(dateStr);
+}
+function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+function style()   { return Storage.getState().motivationStyle || 'supportive'; }
+function profile() { return Storage.getCoach(); }
+function goalCount() { return (profile().trainingDays || []).length || 3; }
+function workouts() { return Storage.getAllWorkouts(); }
+function away()     { return Storage.getAway(); }
+function repRange() { return (D.GOALS[profile().goal] || D.GOALS.tone).reps; }
+function restSecs() { return (D.GOALS[profile().goal] || D.GOALS.tone).rest; }
+function setsFor(routine) { return (routine && routine.sets) || (D.LEVELS[profile().level] || D.LEVELS.returning).sets; }
+function defaultBand() {
+  const owned = (profile().bands || [3]).slice().sort((a, b) => a - b);
+  if (!owned.length) return 3;
+  return owned[Math.floor((owned.length - 1) / 2)];
+}
+function bandLabel(level) { const b = D.getBand(level); return b.name; }
+function bandDot(level)   { return `<span class="band-dot" style="background:${D.getBand(level).color}"></span>`; }
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.add('hidden'), 2400);
+}
+
+function confetti(count = 90) {
+  const layer = $('#confetti-layer');
+  layer.innerHTML = '';
+  const colors = ['#FF6B6B', '#00E676', '#FFB347', '#4FC3F7', '#CE93D8', '#667EEA', '#FFD54F'];
+  for (let i = 0; i < count; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = (1.8 + Math.random() * 1.8) + 's';
+    c.style.animationDelay = (Math.random() * 0.4) + 's';
+    layer.appendChild(c);
+  }
+  setTimeout(() => { layer.innerHTML = ''; }, 4200);
+}
+
+function celebrate({ icon, title, msg, extraHtml, onClose }) {
+  $('#celebrate-icon').textContent = icon;
+  $('#celebrate-title').textContent = title;
+  $('#celebrate-msg').textContent = msg;
+  $('#celebrate-extra').innerHTML = extraHtml || '';
+  $('#celebrate').classList.remove('hidden');
+  confetti();
+  $('#celebrate-close').onclick = () => {
+    $('#celebrate').classList.add('hidden');
+    if (onClose) onClose();
+  };
+}
+
+/* ---- Bottom sheet ---- */
+function openSheet(title, html, onMount) {
+  $('#sheet-title').textContent = title;
+  $('#sheet-body').innerHTML = html;
+  $('#sheet').classList.remove('hidden');
+  if (onMount) onMount($('#sheet-body'));
+}
+function closeSheet() { $('#sheet').classList.add('hidden'); $('#sheet-body').innerHTML = ''; }
+
+/* ================================================
+   Navigation
+================================================ */
+function show(id) {
+  const next = $('#screen-' + id);
+  if (!next) return;
+  $$('.screen.active').forEach(s => { if (s !== next) s.classList.remove('active'); });
+  next.classList.add('active');
+  next.scrollTop = 0;
+  App.screen = id;
+  const navScreens = ['home', 'history', 'progress', 'settings'];
+  $('#bottom-nav').classList.toggle('hidden', !navScreens.includes(id));
+  $$('#bottom-nav button').forEach(b => b.classList.toggle('active', b.dataset.nav === id));
+  if (id === 'home')     renderHome();
+  if (id === 'history')  renderHistory();
+  if (id === 'progress') renderProgress();
+  if (id === 'settings') renderSettings();
+}
+
+/* ================================================
+   Init
+================================================ */
+async function init() {
+  const state = Storage.getState();
+  applyTheme(state.theme || 'dark');
+
+  // The push backend needs the device's time zone to know when "7:30" is.
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (tz && state.timezone !== tz) Storage.setState({ timezone: tz });
+
+  $$('#bottom-nav button').forEach(b => b.onclick = () => show(b.dataset.nav));
+  $('#sheet-close').onclick = closeSheet;
+  $('#sheet').onclick = (e) => { if (e.target.id === 'sheet') closeSheet(); };
+
+  initSession();
+  initFirebase();
+
+  await new Promise(r => setTimeout(r, 1100));
+
+  if (!profile().setupDone) startSetup();
+  else show('home');
+
+  scheduleReminder();
+  // Day changes while the app sits open: refresh once a minute.
+  setInterval(() => {
+    if (App.screen === 'home' && App._day !== today()) renderHome();
+  }, 60000);
+}
+
+function applyTheme(theme) {
+  document.body.classList.toggle('theme-light', theme === 'light');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = theme === 'light' ? '#F6F8FC' : '#0D1117';
+}
+
+/* ================================================
+   Setup (coach onboarding)
+================================================ */
+function startSetup() {
+  const p = profile();
+  const st = Storage.getState();
+  App.setup = {
+    step: 0,
+    data: {
+      name: st.name && st.name !== 'Friend' ? st.name : '',
+      goal: p.goal, level: p.level, trainingDays: p.trainingDays.slice(),
+      reminderOn: p.reminderOn, reminderTime: p.reminderTime,
+      style: st.motivationStyle || 'supportive', bands: p.bands.slice(),
+    },
+  };
+  show('setup');
+  renderSetupStep();
+}
+
+const SETUP_STEPS = [
+  { // 0 name
+    render: d => `
+      <div class="setup-icon">👋</div>
+      <h2>I'm your band coach.</h2>
+      <p class="lead">Home workouts with resistance loop bands, built around your week. What should I call you?</p>
+      <input class="input" id="su-name" maxlength="20" placeholder="Your name" value="${esc(d.name)}" />`,
+    read: d => { d.name = $('#su-name').value.trim(); return !!d.name || 'Add your name to continue.'; },
+  },
+  { // 1 goal
+    render: d => `
+      <div class="setup-icon">🎯</div>
+      <h2>What's the main goal?</h2>
+      <p class="lead">This sets your rep targets and rest times.</p>
+      ${Object.entries(D.GOALS).map(([k, g]) => `
+        <button class="pick-item ${d.goal === k ? 'selected' : ''}" data-goal="${k}">
+          <div class="mini-icon">${g.icon}</div>
+          <div class="mini-body"><strong>${g.name}</strong><small>${g.desc} ${g.reps[0]}–${g.reps[1]} reps.</small></div>
+        </button>`).join('')}`,
+    mount: d => $$('[data-goal]').forEach(b => b.onclick = () => { d.goal = b.dataset.goal; renderSetupStep(); }),
+    read: () => true,
+  },
+  { // 2 level
+    render: d => `
+      <div class="setup-icon">📶</div>
+      <h2>Where are you starting from?</h2>
+      <p class="lead">I'll pick the number of sets to match.</p>
+      ${Object.entries(D.LEVELS).map(([k, l]) => `
+        <button class="pick-item ${d.level === k ? 'selected' : ''}" data-level="${k}">
+          <div class="mini-body"><strong>${l.name}</strong><small>${l.desc} ${l.sets} sets per exercise.</small></div>
+        </button>`).join('')}`,
+    mount: d => $$('[data-level]').forEach(b => b.onclick = () => { d.level = b.dataset.level; renderSetupStep(); }),
+    read: () => true,
+  },
+  { // 3 days
+    render: d => `
+      <div class="setup-icon">📅</div>
+      <h2>Which days will you train?</h2>
+      <p class="lead">Your weekly goal is the number of days you pick. Rest days in between help you recover.</p>
+      <div class="chips days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${d.trainingDays.includes(i) ? 'on' : ''}" data-day="${i}">${DAY_LETTERS[i]}</button>`).join('')}</div>
+      <p class="muted small" style="margin-top:12px" id="su-days-note"></p>`,
+    mount: d => {
+      const note = () => { $('#su-days-note').textContent = d.trainingDays.length ? `Goal: ${plural(d.trainingDays.length, 'workout')} a week.` : 'Pick at least one day.'; };
+      note();
+      $$('[data-day]').forEach(b => b.onclick = () => {
+        const i = Number(b.dataset.day);
+        d.trainingDays = d.trainingDays.includes(i) ? d.trainingDays.filter(x => x !== i) : d.trainingDays.concat(i).sort();
+        b.classList.toggle('on');
+        note();
+      });
+    },
+    read: d => d.trainingDays.length > 0 || 'Pick at least one training day.',
+  },
+  { // 4 reminder + style
+    render: d => `
+      <div class="setup-icon">⏰</div>
+      <h2>When should I nudge you?</h2>
+      <p class="lead">On training days, if you haven't logged a workout yet. Never on days you mark as away.</p>
+      <div class="toggle-row"><span>Workout reminders</span><label class="switch"><input type="checkbox" id="su-rem" ${d.reminderOn ? 'checked' : ''}><span></span></label></div>
+      <div class="field"><input type="time" class="input" id="su-time" value="${esc(d.reminderTime)}" /></div>
+      <div class="field"><label>Coaching style</label>
+        <div class="chips">
+          <button class="chip ${d.style === 'supportive' ? 'on' : ''}" data-style="supportive">🌱 Supportive</button>
+          <button class="chip ${d.style === 'toughLove' ? 'on' : ''}" data-style="toughLove">🔥 Tough love</button>
+        </div>
+      </div>`,
+    mount: d => $$('[data-style]').forEach(b => b.onclick = () => { d.style = b.dataset.style; $$('[data-style]').forEach(x => x.classList.toggle('on', x === b)); }),
+    read: d => { d.reminderOn = $('#su-rem').checked; d.reminderTime = $('#su-time').value || '07:30'; return true; },
+  },
+  { // 5 bands
+    render: d => `
+      <div class="setup-icon">🟢</div>
+      <h2>Which bands do you have?</h2>
+      <p class="lead">Colours vary by brand, so pick by resistance. You can change this later.</p>
+      ${D.BANDS.map(b => `
+        <button class="pick-item ${d.bands.includes(b.level) ? 'selected' : ''}" data-band="${b.level}">
+          <div class="mini-icon"><span class="band-dot" style="width:22px;height:22px;background:${b.color}"></span></div>
+          <div class="mini-body"><strong>${b.name}</strong><small>Level ${b.level}</small></div>
+        </button>`).join('')}`,
+    mount: d => $$('[data-band]').forEach(b => b.onclick = () => {
+      const lv = Number(b.dataset.band);
+      d.bands = d.bands.includes(lv) ? d.bands.filter(x => x !== lv) : d.bands.concat(lv).sort();
+      b.classList.toggle('selected');
+    }),
+    read: d => d.bands.length > 0 || 'Pick at least one band.',
+  },
+];
+
+function renderSetupStep() {
+  const { step, data } = App.setup;
+  const def = SETUP_STEPS[step];
+  $('#setup-bar').style.width = ((step + 1) / SETUP_STEPS.length * 100) + '%';
+  $('#setup-step').innerHTML = def.render(data);
+  if (def.mount) def.mount(data);
+  $('#setup-back').style.visibility = step === 0 ? 'hidden' : 'visible';
+  $('#setup-next').textContent = step === SETUP_STEPS.length - 1 ? 'Start coaching 🚀' : 'Next';
+  $('#setup-back').onclick = () => { App.setup.step--; renderSetupStep(); };
+  $('#setup-next').onclick = () => {
+    const ok = def.read(data);
+    if (ok !== true) { toast(ok); return; }
+    if (step < SETUP_STEPS.length - 1) { App.setup.step++; renderSetupStep(); return; }
+    finishSetup();
+  };
+}
+
+function finishSetup() {
+  const d = App.setup.data;
+  Storage.setState({ name: d.name, motivationStyle: d.style, setupComplete: true });
+  Storage.setCoach({
+    setupDone: true, goal: d.goal, level: d.level, trainingDays: d.trainingDays,
+    reminderOn: d.reminderOn, reminderTime: d.reminderTime, bands: d.bands,
+  });
+  if (d.reminderOn) Notifications.requestPermission().then(() => scheduleReminder());
+  show('home');
+}
+
+/* ================================================
+   Home
+================================================ */
+function renderHome() {
+  App._day = today();
+  const t     = today();
+  const st    = Storage.getState();
+  const p     = profile();
+  const ws    = workouts();
+  const aw    = away();
+  const goal  = goalCount();
+  const status = L.dayStatus(t, p, ws, aw);
+  const wk    = L.weekSummary(L.weekStart(t), goal, ws, aw);
+  const streak = L.weekStreak(t, goal, ws, aw);
+
+  const h = new Date().getHours();
+  const hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  $('#home-greeting').textContent = `${hello}, ${st.name || 'friend'}`;
+  $('#home-date').textContent = prettyDate(t, { weekday: 'long', day: 'numeric', month: 'long' });
+  const chip = $('#home-streak');
+  chip.textContent = `🔥 ${streak} wk`;
+  chip.classList.toggle('on', streak > 0);
+  chip.title = `${plural(streak, 'week')} in a row hitting your goal`;
+
+  // Resume an unfinished session
+  const draft = Storage.getDraft();
+  $('#home-resume').innerHTML = draft ? `
+    <div class="resume"><span>⏸️ ${esc(draft.name)} is still open</span><button class="btn small primary" id="home-resume-btn">Resume</button></div>` : '';
+  if (draft) $('#home-resume-btn').onclick = () => resumeSession();
+
+  // Today card
+  const nextId  = L.nextRoutineId(p, ws);
+  const routine = D.getRoutine(nextId);
+  const gap     = L.homeDaysSinceLast(t, ws, aw);
+  const vars    = { name: st.name || 'friend', routine: routine.name, minutes: routine.minutes, left: Math.max(0, wk.target - wk.daysWorked), days: (gap || 0) + 1 };
+  let html = '';
+
+  if (status === 'away') {
+    const reason = (aw.find(a => a.date === t) || {}).reason || 'travel';
+    html = `<div class="card away">
+      <div class="today-label">${D.AWAY_REASONS[reason].icon} ${D.AWAY_REASONS[reason].name}</div>
+      <div class="today-title">Streak paused</div>
+      <p class="today-msg">${esc(D.message(style(), 'away', vars))}</p>
+      <button class="btn soft full" id="today-back">I'm back, clear today</button>
+      <button class="btn ghost full" id="today-anyway">Train anyway</button>
+    </div>`;
+  } else if (status === 'done') {
+    const todays = ws.filter(w => w.date === t);
+    html = `<div class="card done">
+      <div class="today-label">Today</div>
+      <div class="today-title">Done ✅ ${esc(todays[todays.length - 1].name)}</div>
+      <p class="today-msg">${esc(D.message(style(), wk.hit ? 'goalHit' : 'doneToday', vars))}</p>
+      <button class="btn ghost full" id="today-anyway">Log another</button>
+    </div>`;
+  } else if (status === 'planned' || status === 'catchup') {
+    let msgKind = ws.length === 0 ? 'fresh' : status === 'catchup' ? 'catchup' : 'planned';
+    if (gap !== null && gap >= 3) msgKind = 'gap';
+    const sets = setsFor(routine);
+    html = `<div class="card hero">
+      <div class="today-label">${status === 'catchup' ? 'Catch-up workout' : "Today's workout"}</div>
+      <div class="today-title">${routine.icon} ${esc(routine.name)}</div>
+      <div class="muted small">${routine.exercises.length} exercises · ${sets} sets · about ${routine.minutes} min</div>
+      <p class="today-msg">${esc(D.message(style(), msgKind, vars))}</p>
+      <button class="btn primary big full" id="today-start">Start workout</button>
+      ${gap !== null && gap >= 3 ? '<button class="btn ghost full" id="today-quick" style="color:#fff;border-color:rgba(255,255,255,.4)">Just do the Quick 10</button>' : ''}
+    </div>`;
+  } else { // rest
+    html = `<div class="card rest">
+      <div class="today-label">Rest day</div>
+      <div class="today-title">Recover 😌</div>
+      <p class="today-msg">${esc(D.message(style(), wk.hit ? 'goalHit' : 'rest', vars))}</p>
+      <button class="btn soft full" id="today-anyway">Train anyway</button>
+    </div>`;
+  }
+  $('#home-today').innerHTML = html;
+  const bind = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
+  bind('today-start',  () => startSession(nextId));
+  bind('today-quick',  () => startSession('quick'));
+  bind('today-anyway', () => openRoutinePicker(false));
+  bind('today-back',   () => { Storage.removeAway([t]); toast('Welcome back! Today counts again.'); renderHome(); });
+
+  // Week card
+  const counts = L.countByDate(ws);
+  const awaySet = L.awaySet(aw);
+  const strip = L.weekDates(L.weekStart(t)).map(d => {
+    const dow = L.dayOfWeek(d);
+    let cls = '', mark = '';
+    if (counts[d])            { cls = 'done';    mark = '✓'; }
+    else if (awaySet.has(d))  { cls = 'away';    mark = '✈'; }
+    else if (p.trainingDays.includes(dow)) { cls = d < t ? 'missed' : 'planned'; mark = ''; }
+    return `<div class="wday ${d === t ? 'today' : ''}">${DAY_NAMES[dow]}<div class="wdot ${cls}">${mark || new Date(d + 'T00:00:00').getDate()}</div></div>`;
+  }).join('');
+  const pct = wk.target ? Math.min(100, wk.daysWorked / wk.target * 100) : 100;
+  const note = wk.awayDays === 7 ? 'Whole week away. Your streak is paused.'
+             : wk.awayDays ? `Goal lowered from ${goal} to ${wk.target} for ${plural(wk.awayDays, 'away day')}.`
+             : wk.hit ? 'Goal reached this week 🎯' : `${plural(Math.max(0, wk.target - wk.daysWorked), 'workout')} to go.`;
+  $('#home-week').innerHTML = `
+    <div class="week-head"><span class="muted">This week</span><strong>${wk.daysWorked} / ${wk.target}</strong></div>
+    <div class="week-strip">${strip}</div>
+    <div class="progress"><div style="width:${pct}%"></div></div>
+    <p class="muted small">${note}</p>`;
+
+  $('#home-choose').onclick   = () => openRoutinePicker(false);
+  $('#home-log-past').onclick = () => openRoutinePicker(true);
+  $('#home-away').onclick     = () => openAwaySheet();
+
+  // Last workout
+  const last = ws[ws.length - 1];
+  $('#home-last').innerHTML = last ? `
+    <div class="card">
+      <h3>Last workout</h3>
+      <div class="mini-workout" id="home-last-item">
+        <div class="mini-icon">${(D.getRoutine(last.routineId) || {}).icon || '💪'}</div>
+        <div class="mini-body"><strong>${esc(last.name)}</strong><span class="muted small">${relDay(last.date)} · ${workoutLine(last)}</span></div>
+        <span class="chev">›</span>
+      </div>
+    </div>` : '';
+  if (last) $('#home-last-item').onclick = () => openWorkoutDetail(last);
+}
+
+function workoutLine(w) {
+  const tot = L.totals([w]);
+  const feel = D.FEELS[w.feel] ? ' · ' + D.FEELS[w.feel].icon : '';
+  return `${w.minutes || '?'} min · ${plural(tot.sets, 'set')} · ${tot.reps} reps${feel}`;
+}
+
+/* ================================================
+   Choosing a workout
+================================================ */
+function openRoutinePicker(past) {
+  const next = L.nextRoutineId(profile(), workouts());
+  const html = `
+    ${past ? '<p class="muted small" style="margin-bottom:10px">Pick what you did. You can change the date on the next screen.</p>' : ''}
+    ${D.ROUTINES.map(r => `
+      <button class="pick-item" data-routine="${r.id}">
+        <div class="mini-icon">${r.icon}</div>
+        <div class="mini-body"><strong>${esc(r.name)}${r.id === next ? ' · up next' : ''}</strong><small>${esc(r.desc)} ${r.exercises.length} moves, ~${r.minutes} min.</small></div>
+      </button>`).join('')}
+    <button class="pick-item" data-routine="">
+      <div class="mini-icon">🛠️</div>
+      <div class="mini-body"><strong>Build my own</strong><small>Start empty and add the exercises you want.</small></div>
+    </button>`;
+  openSheet(past ? 'Log a past workout' : 'Choose a workout', html, body => {
+    $$('[data-routine]', body).forEach(b => b.onclick = () => {
+      closeSheet();
+      startSession(b.dataset.routine || null, past ? Storage.offsetDateStr(-1) : null);
+    });
+  });
+}
+
+/* ================================================
+   Workout session (logging)
+================================================ */
+function newSet(exId, index) {
+  const last = L.lastSetsFor(exId, workouts());
+  const ref  = last ? (last.sets[index] || last.sets[last.sets.length - 1]) : null;
+  return { reps: '', hint: ref ? ref.reps : repRange()[0], band: ref ? Number(ref.band) || defaultBand() : defaultBand(), done: false };
+}
+
+function newExercise(exId, setCount) {
+  const ex = D.getExercise(exId);
+  return { id: exId, name: ex ? ex.name : exId, sets: Array.from({ length: setCount }, (_, i) => newSet(exId, i)) };
+}
+
+function startSession(routineId, pastDate) {
+  if (Storage.getDraft() && !confirm('You have an unfinished workout. Start a new one and discard it?')) return;
+  const routine = routineId ? D.getRoutine(routineId) : null;
+  const sets = setsFor(routine);
+  App.session = {
+    id: Storage.uuid(),
+    routineId: routine ? routine.id : null,
+    name: routine ? routine.name : 'My workout',
+    date: pastDate || today(),
+    past: !!pastDate,
+    startedAt: new Date().toISOString(),
+    exercises: routine ? routine.exercises.map(id => newExercise(id, sets)) : [],
+  };
+  saveDraft();
+  openSessionScreen();
+  if (!routine) openExercisePicker();
+}
+
+function resumeSession() {
+  App.session = Storage.getDraft();
+  if (!App.session) return;
+  openSessionScreen();
+}
+
+function saveDraft() { Storage.setDraft(App.session); }
+
+function openSessionScreen() {
+  show('session');
+  renderSession();
+  clearInterval(App.sessionTick);
+  const tick = () => {
+    const s = App.session;
+    if (!s) return;
+    if (s.past) { $('#session-timer').textContent = 'Past workout'; return; }
+    const secs = Math.max(0, Math.floor((Date.now() - new Date(s.startedAt)) / 1000));
+    const m = Math.floor(secs / 60), sec = secs % 60;
+    $('#session-timer').textContent = m >= 600 ? '—' : `${m}:${String(sec).padStart(2, '0')}`;
+  };
+  tick();
+  App.sessionTick = setInterval(tick, 1000);
+}
+
+function initSession() {
+  $('#session-back').onclick = () => {
+    clearInterval(App.sessionTick);
+    stopRest();
+    toast('Saved. Resume it from Home.');
+    show('home');
+  };
+  $('#session-date').onchange = (e) => {
+    const v = e.target.value;
+    if (!v || v > today()) { e.target.value = App.session.date; toast("A workout can't be in the future."); return; }
+    App.session.date = v;
+    App.session.past = v !== today();
+    saveDraft();
+    renderSession();
+  };
+  $('#session-add-ex').onclick = () => openExercisePicker();
+  $('#session-discard').onclick = () => {
+    if (!confirm('Discard this workout? Nothing from it will be saved.')) return;
+    Storage.clearDraft();
+    App.session = null;
+    clearInterval(App.sessionTick);
+    stopRest();
+    show('home');
+  };
+  $('#session-finish').onclick = () => openFinishSheet();
+  $('#rest-skip').onclick = () => stopRest();
+}
+
+function renderSession() {
+  const s = App.session;
+  $('#session-name').textContent = s.name;
+  const dateInput = $('#session-date');
+  dateInput.value = s.date;
+  dateInput.max = today();
+
+  const ws = workouts();
+  const [lo, hi] = repRange();
+  $('#session-tip').classList.toggle('hidden', !!s.tipSeen);
+  $('#session-tip').innerHTML = `Aim for <b>${lo}–${hi} reps</b>. Tap ✓ when a set is done; an empty box takes the grey number (your last time). Rest ${restSecs()}s between sets. <button class="link-btn" id="tip-ok">Got it</button>`;
+  const tipOk = $('#tip-ok');
+  if (tipOk) tipOk.onclick = () => { s.tipSeen = true; saveDraft(); $('#session-tip').classList.add('hidden'); };
+
+  const owned = (profile().bands || []);
+  const bandOptions = sel => D.BANDS.map(b =>
+    `<option value="${b.level}" ${Number(sel) === b.level ? 'selected' : ''}>${owned.includes(b.level) ? '' : '· '}${b.name}</option>`).join('');
+
+  $('#session-exercises').innerHTML = s.exercises.length ? s.exercises.map((ex, ei) => {
+    const info = D.getExercise(ex.id) || {};
+    const last = L.lastSetsFor(ex.id, ws);
+    const tip  = L.progressionTip(ex.id, ws, repRange(), Math.max(...owned, 1));
+    const lastTxt = last ? `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}`).join(', ') + ' reps on ' + bandLabel(Math.max(...last.sets.map(x => Number(x.band) || 0))) : 'First time doing this one.';
+    return `<div class="ex-card" data-ex="${ei}">
+      <div class="ex-head">
+        <div class="grow">
+          <h3>${esc(ex.name)}</h3>
+          ${info.cue ? `<div class="ex-cue">${esc(info.cue)}${info.anchor === 'pole' ? ' Needs an anchor point.' : ''}</div>` : ''}
+          <div class="ex-last">${esc(lastTxt)}</div>
+          ${tip ? `<div class="ex-coach">⬆️ ${esc(tip.text)}</div>` : ''}
+        </div>
+        <button class="ex-menu" data-remove-ex="${ei}" aria-label="Remove exercise">✕</button>
+      </div>
+      <div class="set-head"><span>Set</span><span>Reps</span><span>Band</span><span></span></div>
+      ${ex.sets.map((set, si) => `
+        <div class="set-row ${set.done ? 'done' : ''}">
+          <span class="set-num">${si + 1}</span>
+          <div class="reps-box">
+            <button data-step="-1" data-e="${ei}" data-s="${si}" aria-label="Fewer reps">−</button>
+            <input type="number" inputmode="numeric" min="0" max="200" placeholder="${esc(set.hint)}" value="${esc(set.reps)}" data-reps data-e="${ei}" data-s="${si}" />
+            <button data-step="1" data-e="${ei}" data-s="${si}" aria-label="More reps">+</button>
+          </div>
+          <select class="band-select" data-band data-e="${ei}" data-s="${si}">${bandOptions(set.band)}</select>
+          <button class="check ${set.done ? 'on' : ''}" data-check data-e="${ei}" data-s="${si}" aria-label="Set done">✓</button>
+        </div>`).join('')}
+      <div class="set-actions">
+        <button class="link-btn" data-add-set="${ei}">+ Add set</button>
+        ${ex.sets.length > 1 ? `<button class="link-btn danger" data-del-set="${ei}">− Remove set</button>` : ''}
+      </div>
+    </div>`;
+  }).join('') : '<div class="empty"><span class="big">🧩</span>No exercises yet. Add one below.</div>';
+
+  const root = $('#session-exercises');
+  const setOf = el => s.exercises[Number(el.dataset.e)].sets[Number(el.dataset.s)];
+  $$('[data-reps]', root).forEach(inp => inp.oninput = () => {
+    const v = inp.value === '' ? '' : Math.max(0, Math.min(200, parseInt(inp.value, 10) || 0));
+    setOf(inp).reps = v;
+    saveDraft();
+  });
+  $$('[data-step]', root).forEach(btn => btn.onclick = () => {
+    const set = setOf(btn);
+    const base = set.reps === '' ? Number(set.hint) || 0 : Number(set.reps);
+    set.reps = Math.max(0, base + Number(btn.dataset.step));
+    btn.parentElement.querySelector('input').value = set.reps;
+    saveDraft();
+  });
+  $$('[data-band]', root).forEach(sel => sel.onchange = () => {
+    const ex = s.exercises[Number(sel.dataset.e)];
+    const si = Number(sel.dataset.s);
+    ex.sets[si].band = Number(sel.value);
+    // Carry a band change down to the sets not done yet
+    ex.sets.forEach((st, i) => { if (i > si && !st.done) st.band = Number(sel.value); });
+    saveDraft();
+    renderSession();
+  });
+  $$('[data-check]', root).forEach(btn => btn.onclick = () => {
+    const set = setOf(btn);
+    set.done = !set.done;
+    if (set.done && (set.reps === '' || set.reps === 0)) set.reps = Number(set.hint) || 0;
+    saveDraft();
+    renderSession();
+    if (set.done) startRest();
+  });
+  $$('[data-add-set]', root).forEach(btn => btn.onclick = () => {
+    const ex = s.exercises[Number(btn.dataset.addSet)];
+    const prev = ex.sets[ex.sets.length - 1];
+    const ns = newSet(ex.id, ex.sets.length);
+    if (prev) ns.band = prev.band;
+    ex.sets.push(ns);
+    saveDraft();
+    renderSession();
+  });
+  $$('[data-del-set]', root).forEach(btn => btn.onclick = () => {
+    s.exercises[Number(btn.dataset.delSet)].sets.pop();
+    saveDraft();
+    renderSession();
+  });
+  $$('[data-remove-ex]', root).forEach(btn => btn.onclick = () => {
+    const ex = s.exercises[Number(btn.dataset.removeEx)];
+    if (ex.sets.some(x => x.reps !== '') && !confirm(`Remove ${ex.name} from this workout?`)) return;
+    s.exercises.splice(Number(btn.dataset.removeEx), 1);
+    saveDraft();
+    renderSession();
+  });
+}
+
+function openExercisePicker() {
+  const inSession = new Set(App.session.exercises.map(e => e.id));
+  const html = Object.entries(D.GROUPS).map(([g, info]) => `
+    <div class="group-label">${info.icon} ${info.name}</div>
+    ${D.EXERCISES.filter(e => e.group === g).map(e => `
+      <button class="pick-item" data-pick-ex="${e.id}" ${inSession.has(e.id) ? 'disabled style="opacity:.45"' : ''}>
+        <div class="mini-body"><strong>${esc(e.name)}${inSession.has(e.id) ? ' · added' : ''}</strong><small>${esc(e.cue)}</small></div>
+      </button>`).join('')}`).join('');
+  openSheet('Add exercise', html, body => {
+    $$('[data-pick-ex]', body).forEach(b => b.onclick = () => {
+      App.session.exercises.push(newExercise(b.dataset.pickEx, setsFor(null)));
+      saveDraft();
+      closeSheet();
+      renderSession();
+      const cards = $$('.ex-card');
+      if (cards.length) cards[cards.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+}
+
+/* ---- Rest timer ---- */
+function startRest() {
+  stopRest();
+  const total = restSecs();
+  App.rest = { left: total, total, timer: null };
+  const el = $('#rest-timer');
+  el.classList.remove('hidden');
+  const draw = () => {
+    $('#rest-text').textContent = App.rest.left > 0 ? `Rest ${App.rest.left}s` : 'Next set 💪';
+    $('#rest-fill').style.width = ((App.rest.total - App.rest.left) / App.rest.total * 100) + '%';
+  };
+  draw();
+  App.rest.timer = setInterval(() => {
+    App.rest.left--;
+    draw();
+    if (App.rest.left <= 0) {
+      clearInterval(App.rest.timer);
+      if (Storage.getState().soundOn) Notifications.playChime();
+      if (navigator.vibrate) navigator.vibrate(200);
+      setTimeout(stopRest, 2500);
+    }
+  }, 1000);
+}
+function stopRest() {
+  if (App.rest.timer) clearInterval(App.rest.timer);
+  App.rest.timer = null;
+  $('#rest-timer').classList.add('hidden');
+}
+
+/* ---- Finish ---- */
+function cleanedExercises(s) {
+  return s.exercises
+    .map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets.filter(x => Number(x.reps) > 0).map(x => ({ reps: Number(x.reps), band: Number(x.band) })) }))
+    .filter(ex => ex.sets.length);
+}
+
+function openFinishSheet() {
+  const s = App.session;
+  const exs = cleanedExercises(s);
+  if (!exs.length) { toast('Log at least one set first: enter reps or tap ✓.'); return; }
+  const routine = D.getRoutine(s.routineId);
+  const elapsed = Math.round((Date.now() - new Date(s.startedAt)) / 60000);
+  const minutes = s.past || elapsed > 180 || elapsed < 1 ? (routine ? routine.minutes : 20) : elapsed;
+  const unticked = s.exercises.reduce((n, ex) => n + ex.sets.filter(x => !x.done && Number(x.reps) > 0).length, 0);
+  const html = `
+    <p class="muted" style="margin-bottom:14px">${plural(exs.length, 'exercise')}, ${plural(exs.reduce((n, e) => n + e.sets.length, 0), 'set')} on ${prettyDate(s.date)}.${unticked ? ` Includes ${plural(unticked, 'set')} with reps typed but not ticked.` : ''}</p>
+    <div class="field"><label>How did it feel?</label>
+      <div class="chips">${Object.entries(D.FEELS).map(([k, f]) => `<button class="chip ${k === 'good' ? 'on' : ''}" data-feel="${k}">${f.icon} ${f.name}</button>`).join('')}</div>
+    </div>
+    <div class="field"><label>Minutes</label><input type="number" class="input" id="fin-min" min="1" max="300" value="${minutes}" inputmode="numeric" /></div>
+    <div class="field"><label>Notes (optional)</label><textarea class="input" id="fin-notes" placeholder="Anything to remember for next time?"></textarea></div>
+    <button class="btn primary big full" id="fin-save">Save workout ✅</button>`;
+  openSheet('Finish workout', html, body => {
+    let feel = 'good';
+    $$('[data-feel]', body).forEach(b => b.onclick = () => { feel = b.dataset.feel; $$('[data-feel]', body).forEach(x => x.classList.toggle('on', x === b)); });
+    $('#fin-save').onclick = () => saveSession({ feel, minutes: Math.max(1, parseInt($('#fin-min').value, 10) || minutes), notes: $('#fin-notes').value.trim() });
+  });
+}
+
+function saveSession({ feel, minutes, notes }) {
+  const s = App.session;
+  const before = workouts();
+  const goal = goalCount();
+  const aw = away();
+  const weekBefore = L.weekSummary(L.weekStart(s.date), goal, before, aw);
+
+  const workout = {
+    id: s.id, date: s.date, routineId: s.routineId, name: s.name,
+    startedAt: s.startedAt, minutes, feel, notes,
+    exercises: cleanedExercises(s),
+  };
+  Storage.saveWorkout(workout);
+  Storage.clearDraft();
+  App.session = null;
+  clearInterval(App.sessionTick);
+  stopRest();
+  closeSheet();
+
+  const after  = workouts();
+  const count  = after.length;
+  const pbs    = L.newBests(workout, before);
+  const weekAfter = L.weekSummary(L.weekStart(workout.date), goal, after, aw);
+  const milestone = L.milestoneReached(count, D.MILESTONES);
+  const streak = L.weekStreak(today(), goal, after, aw);
+
+  let icon = '💪', title = 'Workout saved';
+  let msg = D.message(style(), 'finished', { count });
+  if (milestone) { icon = '🏅'; title = milestone === 1 ? 'First workout logged!' : `${milestone} workouts!`; }
+  else if (!weekBefore.hit && weekAfter.hit) { icon = '🎯'; title = 'Weekly goal hit!'; msg = streak > 1 ? `That's ${streak} weeks in a row. 🔥` : msg; }
+  else if (pbs.length) { icon = '🏆'; title = pbs.length === 1 ? 'New personal best!' : `${pbs.length} new personal bests!`; }
+
+  const extra = pbs.map(pb => `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps} reps on ${bandLabel(pb.band)} (was ${pb.prev.reps} on ${bandLabel(pb.prev.band)})</div>`).join('');
+  show('home');
+  celebrate({ icon, title, msg, extraHtml: extra });
+  scheduleReminder();
+}
+
+/* ================================================
+   History
+================================================ */
+function awayRanges(items) {
+  const sorted = items.slice().sort((a, b) => a.date.localeCompare(b.date));
+  const ranges = [];
+  sorted.forEach(a => {
+    const r = ranges[ranges.length - 1];
+    if (r && r.reason === a.reason && L.addDays(r.to, 1) === a.date) r.to = a.date;
+    else ranges.push({ from: a.date, to: a.date, reason: a.reason });
+  });
+  return ranges;
+}
+
+function renderHistory() {
+  const ws = workouts().slice().reverse();
+  const ranges = awayRanges(away().filter(a => a.date <= today()));
+  if (!ws.length && !ranges.length) {
+    $('#history-list').innerHTML = '<div class="empty"><span class="big">📜</span>No workouts yet. Your first one will show up here.</div>';
+    return;
+  }
+  const entries = ws.map(w => ({ kind: 'w', date: w.date, w }))
+    .concat(ranges.map(r => ({ kind: 'a', date: r.to, r })))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  let html = '', month = '';
+  entries.forEach(e => {
+    const m = prettyDate(e.date, { month: 'long', year: 'numeric' });
+    if (m !== month) { html += `<div class="month-label">${m}</div>`; month = m; }
+    if (e.kind === 'a') {
+      const info = D.AWAY_REASONS[e.r.reason] || D.AWAY_REASONS.travel;
+      const span = e.r.from === e.r.to ? prettyDate(e.r.from) : `${prettyDate(e.r.from)} – ${prettyDate(e.r.to)}`;
+      html += `<div class="h-item away-item">${info.icon} ${info.name} · ${span} · not counted</div>`;
+    } else {
+      const w = e.w;
+      html += `<div class="h-item mini-workout" data-wid="${esc(w.id)}">
+        <div class="mini-icon">${(D.getRoutine(w.routineId) || {}).icon || '💪'}</div>
+        <div class="mini-body"><strong>${esc(w.name)}</strong><span class="muted small">${prettyDate(w.date)} · ${workoutLine(w)}</span></div>
+        <span class="chev">›</span></div>`;
+    }
+  });
+  $('#history-list').innerHTML = html;
+  $$('[data-wid]').forEach(el => el.onclick = () => {
+    const w = workouts().find(x => x.id === el.dataset.wid);
+    if (w) openWorkoutDetail(w);
+  });
+}
+
+function openWorkoutDetail(w) {
+  const html = `
+    <p class="muted" style="margin-bottom:8px">${prettyDate(w.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${workoutLine(w)}</p>
+    ${w.notes ? `<p style="margin-bottom:10px">📝 ${esc(w.notes)}</p>` : ''}
+    ${w.exercises.map(ex => `<div class="detail-ex"><strong>${esc(ex.name)}</strong>
+      <div class="detail-sets">${ex.sets.map(x => `${bandDot(x.band)}${x.reps}`).join(' &nbsp; ')}</div></div>`).join('')}
+    <button class="btn danger full" style="margin-top:16px" id="detail-delete">Delete this workout</button>`;
+  openSheet(w.name, html, () => {
+    $('#detail-delete').onclick = () => {
+      if (!confirm(`Delete ${w.name} from ${prettyDate(w.date)}? This can't be undone.`)) return;
+      Storage.deleteWorkout(w.id, w.date);
+      closeSheet();
+      toast('Workout deleted.');
+      show(App.screen);
+    };
+  });
+}
+
+/* ================================================
+   Progress
+================================================ */
+function renderProgress() {
+  const t = today();
+  const ws = workouts();
+  const aw = away();
+  const goal = goalCount();
+  const monthWs = ws.filter(w => w.date.slice(0, 7) === t.slice(0, 7));
+  const all = L.totals(ws), mon = L.totals(monthWs);
+  const streak = L.weekStreak(t, goal, ws, aw);
+  const best = L.bestWeekStreak(t, goal, ws, aw);
+  $('#progress-stats').innerHTML = [
+    [all.workouts, 'workouts logged'],
+    [mon.workouts, 'this month'],
+    [`${streak} 🔥`, 'week streak'],
+    [best, 'best streak (weeks)'],
+    [mon.minutes, 'minutes this month'],
+    [all.reps.toLocaleString('en-IN'), 'total reps'],
+  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+
+  // 12-week bars
+  const weeks = [];
+  for (let i = 11; i >= 0; i--) weeks.push(L.weekSummary(L.addDays(L.weekStart(t), -7 * i), goal, ws, aw));
+  const maxV = Math.max(goal, ...weeks.map(w => w.daysWorked), 1);
+  $('#progress-weeks').innerHTML = weeks.map(w => {
+    const cls = w.awayDays === 7 ? 'away' : w.hit ? 'hit' : '';
+    const hgt = w.awayDays === 7 ? 30 : Math.max(4, w.daysWorked / maxV * 100);
+    return `<div class="wbar ${cls}" title="Week of ${prettyDate(w.start)}: ${w.daysWorked}/${w.target}"><div class="bar" style="height:${hgt}%"></div><small>${new Date(w.start + 'T00:00:00').getDate()}</small></div>`;
+  }).join('');
+  $('#progress-weeks-note').textContent = 'Purple: goal hit. Blue: whole week away. Each bar starts on a Monday.';
+
+  $('#progress-milestones').innerHTML = D.MILESTONES.slice(0, 10).map(m =>
+    `<div class="badge ${all.workouts >= m ? 'on' : ''}"><b>${m}</b>${m === 1 ? 'first' : 'workouts'}</div>`).join('');
+
+  const pbs = L.personalBests(ws);
+  const rows = Object.values(pbs).sort((a, b) => a.name.localeCompare(b.name));
+  $('#progress-pbs').innerHTML = rows.length
+    ? rows.map(pb => `<div class="pb-row"><span>${esc(pb.name)}</span><span>${bandDot(pb.band)}${bandLabel(pb.band)} × ${pb.reps}</span></div>`).join('')
+    : '<p class="muted small">Your best band and reps for each exercise will appear here.</p>';
+
+  // Body weight
+  const st = Storage.getState();
+  const wts = Storage.getWeights();
+  const latest = wts[wts.length - 1];
+  const first = wts[0];
+  const change = latest && first && latest !== first ? (latest.kg - first.kg) : null;
+  $('#progress-weight').innerHTML = `
+    <p>${latest ? `<b>${latest.kg} kg</b> on ${prettyDate(latest.date)}` : st.currentWeight ? `<b>${st.currentWeight} kg</b> (from your old profile)` : 'No weigh-ins yet.'}
+    ${st.targetWeight ? ` · target ${st.targetWeight} kg` : ''}</p>
+    ${change !== null ? `<p class="muted small">${change <= 0 ? '▼' : '▲'} ${Math.abs(change).toFixed(1)} kg since ${prettyDate(first.date)}</p>` : ''}
+    <div class="weight-line">
+      <input type="number" step="0.1" inputmode="decimal" class="input" id="wt-kg" placeholder="Today's weight (kg)" />
+      <button class="btn primary" id="wt-save">Save</button>
+    </div>
+    <div class="weight-line">
+      <input type="number" step="0.1" inputmode="decimal" class="input" id="wt-target" placeholder="Target weight (kg)" value="${st.targetWeight || ''}" />
+      <button class="btn soft" id="wt-target-save">Set target</button>
+    </div>`;
+  $('#wt-save').onclick = () => {
+    const kg = parseFloat($('#wt-kg').value);
+    if (!(kg > 20 && kg < 400)) { toast('Enter your weight in kg.'); return; }
+    Storage.logWeight(today(), Math.round(kg * 10) / 10);
+    toast('Weight saved.');
+    renderProgress();
+  };
+  $('#wt-target-save').onclick = () => {
+    const kg = parseFloat($('#wt-target').value);
+    Storage.setState({ targetWeight: kg > 20 && kg < 400 ? Math.round(kg * 10) / 10 : null });
+    toast('Target saved.');
+    renderProgress();
+  };
+}
+
+/* ================================================
+   Away days
+================================================ */
+function openAwaySheet() {
+  const t = today();
+  const upcoming = awayRanges(away().filter(a => a.date >= t));
+  const html = `
+    <p class="muted" style="margin-bottom:14px">Away days don't count against you. Your weekly goal shrinks to fit, your streak pauses, and reminders stay quiet.</p>
+    <div class="field"><label>Reason</label>
+      <div class="chips">${Object.entries(D.AWAY_REASONS).map(([k, r], i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-reason="${k}">${r.icon} ${r.name}</button>`).join('')}</div>
+    </div>
+    <div class="row-actions" style="margin-top:0">
+      <div class="field"><label>From</label><input type="date" class="input" id="away-from" value="${t}" min="${L.addDays(t, -30)}" /></div>
+      <div class="field"><label>To</label><input type="date" class="input" id="away-to" value="${t}" min="${L.addDays(t, -30)}" /></div>
+    </div>
+    <button class="btn primary full" id="away-save">Mark as away</button>
+    ${upcoming.length ? `<div class="group-label">Coming up</div>${upcoming.map(r => {
+      const info = D.AWAY_REASONS[r.reason] || D.AWAY_REASONS.travel;
+      const span = r.from === r.to ? prettyDate(r.from) : `${prettyDate(r.from)} – ${prettyDate(r.to)}`;
+      return `<div class="h-item away-item" style="display:flex;justify-content:space-between;align-items:center">${info.icon} ${span}<button class="link-btn danger" data-unaway="${r.from}|${r.to}">Remove</button></div>`;
+    }).join('')}` : ''}`;
+  openSheet("I'm away", html, body => {
+    let reason = 'travel';
+    $$('[data-reason]', body).forEach(b => b.onclick = () => { reason = b.dataset.reason; $$('[data-reason]', body).forEach(x => x.classList.toggle('on', x === b)); });
+    $('#away-from').onchange = () => { if ($('#away-to').value < $('#away-from').value) $('#away-to').value = $('#away-from').value; };
+    $('#away-save').onclick = () => {
+      const from = $('#away-from').value, to = $('#away-to').value;
+      if (!from || !to || to < from) { toast('Check the dates.'); return; }
+      if (L.daysBetween(from, to) > 90) { toast('Pick 90 days or fewer.'); return; }
+      Storage.addAwayRange(from, to, reason);
+      closeSheet();
+      toast(from === to ? 'Marked as away.' : `Marked ${L.daysBetween(from, to) + 1} days as away.`);
+      show(App.screen);
+      scheduleReminder();
+    };
+    $$('[data-unaway]', body).forEach(b => b.onclick = () => {
+      const [from, to] = b.dataset.unaway.split('|');
+      const dates = [];
+      for (let d = from; d <= to; d = L.addDays(d, 1)) dates.push(d);
+      Storage.removeAway(dates);
+      closeSheet();
+      openAwaySheet();
+      show(App.screen);
+    });
+  });
+}
+
+/* ================================================
+   Reminders (in-app; the push backend covers a closed app)
+================================================ */
+function reminderText() {
+  const t = today();
+  const now = new Date();
+  const due = L.reminderDue(t, now.getHours() * 60 + now.getMinutes(), profile(), workouts(), away(), 2);
+  if (!due) return null;
+  const routine = D.getRoutine(L.nextRoutineId(profile(), workouts()));
+  return {
+    title: due.status === 'catchup' ? '💪 Catch-up workout?' : `💪 Time for ${routine.name}`,
+    body: `${due.done} of ${due.target} this week. Bands out, about ${routine.minutes} minutes.`,
+  };
+}
+function scheduleReminder() {
+  const p = profile();
+  if (!p.setupDone || !p.reminderOn) { Notifications.scheduleReminder(null); return; }
+  Notifications.scheduleReminder(p.reminderTime, () => reminderText());
+}
+
+/* ================================================
+   Settings
+================================================ */
+function renderSettings() {
+  const p = profile();
+  const st = Storage.getState();
+  const perm = Notifications.permission();
+  const permText = perm === 'granted' ? 'Allowed on this device.' : perm === 'denied' ? 'Blocked in your browser settings.' : perm === 'unsupported' ? 'Not supported in this browser.' : 'Not allowed yet.';
+  $('#settings-form').innerHTML = `
+    <div class="settings-section">
+      <h3>You</h3>
+      <div class="field"><label>Name</label><input class="input" id="set-name" maxlength="20" value="${esc(st.name || '')}" /></div>
+      <div class="field"><label>Goal</label><div class="chips">${Object.entries(D.GOALS).map(([k, g]) => `<button class="chip ${p.goal === k ? 'on' : ''}" data-set-goal="${k}">${g.icon} ${g.name}</button>`).join('')}</div></div>
+      <div class="field"><label>Level</label><div class="chips">${Object.entries(D.LEVELS).map(([k, l]) => `<button class="chip ${p.level === k ? 'on' : ''}" data-set-level="${k}">${l.name}</button>`).join('')}</div></div>
+    </div>
+    <div class="settings-section">
+      <h3>Your week</h3>
+      <div class="field"><label>Training days (weekly goal: ${p.trainingDays.length})</label>
+        <div class="chips days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${p.trainingDays.includes(i) ? 'on' : ''}" data-set-day="${i}">${DAY_LETTERS[i]}</button>`).join('')}</div></div>
+      <button class="btn soft full" id="set-away">✈️ Away days</button>
+    </div>
+    <div class="settings-section">
+      <h3>Reminders</h3>
+      <div class="toggle-row"><span>Remind me on training days</span><label class="switch"><input type="checkbox" id="set-rem" ${p.reminderOn ? 'checked' : ''}><span></span></label></div>
+      <div class="field"><label>Time</label><input type="time" class="input" id="set-time" value="${esc(p.reminderTime)}" /></div>
+      <div class="toggle-row"><span>Sound and rest-timer chime</span><label class="switch"><input type="checkbox" id="set-sound" ${st.soundOn ? 'checked' : ''}><span></span></label></div>
+      <p class="muted small" style="margin:6px 0 10px">Notifications: ${permText} Reminders with the app closed need you signed in below.</p>
+      <button class="btn soft full" id="set-notif">${perm === 'granted' ? 'Send a test notification' : 'Allow notifications'}</button>
+    </div>
+    <div class="settings-section">
+      <h3>Coach</h3>
+      <div class="chips">
+        <button class="chip ${st.motivationStyle !== 'toughLove' ? 'on' : ''}" data-set-style="supportive">🌱 Supportive</button>
+        <button class="chip ${st.motivationStyle === 'toughLove' ? 'on' : ''}" data-set-style="toughLove">🔥 Tough love</button>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h3>My bands</h3>
+      <div class="chips">${D.BANDS.map(b => `<button class="chip ${p.bands.includes(b.level) ? 'on' : ''}" data-set-band="${b.level}">${bandDot(b.level)}${b.name}</button>`).join('')}</div>
+    </div>
+    <div class="settings-section">
+      <h3>Look</h3>
+      <button class="btn soft full" id="set-theme">${st.theme === 'light' ? '🌙 Switch to dark mode' : '☀️ Switch to light mode'}</button>
+    </div>
+    <div class="settings-section">
+      <h3>Cloud sync</h3>
+      <p class="muted small" style="margin-bottom:10px">${App.auth.signedIn ? '✅ Signed in as ' + esc(App.auth.email) + '. Workouts sync across your devices.' : 'Sign in to back up workouts, sync devices and get reminders with the app closed.'}</p>
+      ${App.auth.signedIn
+        ? '<button class="btn soft full" id="set-upload">Upload this device\'s data now</button><button class="btn ghost full" style="margin-top:8px" id="set-logout">Sign out</button>'
+        : '<button class="btn primary full" id="set-login">Sign in with Google</button>'}
+    </div>
+    <p class="muted small" style="text-align:center;margin:10px 0 20px">DayForge by Abhay · home band coach</p>`;
+
+  const save = (partial, msg) => { Storage.setCoach(partial); scheduleReminder(); if (msg) toast(msg); };
+  $('#set-name').onchange = e => { Storage.setState({ name: e.target.value.trim() || 'friend' }); toast('Saved.'); };
+  $$('[data-set-goal]').forEach(b => b.onclick = () => { save({ goal: b.dataset.setGoal }, 'Goal updated.'); renderSettings(); });
+  $$('[data-set-level]').forEach(b => b.onclick = () => { save({ level: b.dataset.setLevel }, 'Level updated.'); renderSettings(); });
+  $$('[data-set-day]').forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.setDay);
+    const days = p.trainingDays.includes(i) ? p.trainingDays.filter(x => x !== i) : p.trainingDays.concat(i).sort();
+    if (!days.length) { toast('Keep at least one training day.'); return; }
+    save({ trainingDays: days });
+    renderSettings();
+  });
+  $$('[data-set-style]').forEach(b => b.onclick = () => { Storage.setState({ motivationStyle: b.dataset.setStyle }); toast('Coach style updated.'); renderSettings(); });
+  $$('[data-set-band]').forEach(b => b.onclick = () => {
+    const lv = Number(b.dataset.setBand);
+    const bands = p.bands.includes(lv) ? p.bands.filter(x => x !== lv) : p.bands.concat(lv).sort();
+    if (!bands.length) { toast('Keep at least one band.'); return; }
+    save({ bands });
+    renderSettings();
+  });
+  $('#set-rem').onchange = e => {
+    save({ reminderOn: e.target.checked }, e.target.checked ? 'Reminders on.' : 'Reminders off.');
+    if (e.target.checked) Notifications.requestPermission().then(() => renderSettings());
+  };
+  $('#set-time').onchange = e => save({ reminderTime: e.target.value || '07:30' }, 'Reminder time saved.');
+  $('#set-sound').onchange = e => Storage.setState({ soundOn: e.target.checked });
+  $('#set-notif').onclick = () => {
+    Storage.setState({ notificationsOn: true });
+    Notifications.requestPermission().then(ok => {
+      if (ok) Notifications.sendTest();
+      else toast('Notifications are blocked. Allow them in your browser settings.');
+      renderSettings();
+    });
+  };
+  $('#set-away').onclick = () => openAwaySheet();
+  $('#set-theme').onclick = () => {
+    const theme = Storage.getState().theme === 'light' ? 'dark' : 'light';
+    Storage.setState({ theme });
+    applyTheme(theme);
+    renderSettings();
+  };
+  const fs = window.FirebaseSync;
+  const login = $('#set-login');
+  if (login) login.onclick = () => {
+    if (!fs) { toast('Still connecting. Try again in a moment.'); return; }
+    fs.login();
+  };
+  const logout = $('#set-logout');
+  if (logout && fs) logout.onclick = () => fs.logout();
+  const upload = $('#set-upload');
+  if (upload && fs) upload.onclick = () => {
+    upload.disabled = true;
+    fs.pushAllLocalData().then(() => toast('Uploaded.')).catch(() => toast('Upload failed. Check your connection.')).finally(() => { upload.disabled = false; });
+  };
+}
+
+/* ================================================
+   Cloud sync (Firebase module loads asynchronously)
+================================================ */
+function initFirebase(attempt = 0) {
+  if (!window.FirebaseSync) {
+    if (attempt < 20) setTimeout(() => initFirebase(attempt + 1), 500);
+    return;
+  }
+  window.FirebaseSync.init((signedIn, user) => {
+    App.auth = { signedIn, email: user ? user.email : '' };
+    if (signedIn && window.FirebaseSync.pushAllLocalData) window.FirebaseSync.pushAllLocalData().catch(() => {});
+    if (App.screen === 'settings') renderSettings();
+  });
+}
+
+// Data arrived from another device: refresh whatever is on screen,
+// except mid-workout where a re-render would disturb typing.
+window.addEventListener('dayforge-sync', () => {
+  if (['home', 'history', 'progress', 'settings'].includes(App.screen)) show(App.screen);
+  else if (App.screen === 'setup' && profile().setupDone) show('home');
+  scheduleReminder();
+});
+
+window.addEventListener('DOMContentLoaded', init);

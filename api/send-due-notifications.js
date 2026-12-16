@@ -2,15 +2,21 @@
    api/send-due-notifications.js — Vercel serverless function
 
    Polled every ~5 minutes by a GitHub Actions cron workflow
-   (.github/workflows/notify-cron.yml). For every user with
-   notifications enabled and a registered FCM token, finds
-   schedule blocks starting within the poll window and sends
-   a real push notification — this is what makes alerts arrive
-   even with the phone locked and the app fully closed, since
-   delivery happens at the OS/push-service level, not in page JS.
+   (.github/workflows/notify-cron.yml). For every signed-in user
+   with notifications on and a registered push token, it decides
+   whether a workout reminder is due right now and sends a real
+   push, so it arrives with the phone locked and the app closed.
+
+   A reminder is due when, in the user's own time zone:
+   - reminders are on and it's their reminder time (within the poll window),
+   - today is a planned training day, or a catch-up day because the
+     week's goal can't be met on the remaining planned days,
+   - today is not marked as away, and
+   - no workout has been logged today.
+   The rules live in js/coach-logic.js, shared with the app.
 
    Required env vars (set in Vercel dashboard, never in chat/repo):
-     CRON_SECRET                 — shared secret checked against
+     CRON_SECRET                  — shared secret checked against
                                     the x-cron-secret request header
      FIREBASE_SERVICE_ACCOUNT_KEY — full Firebase service account
                                     JSON (Project Settings > Service
@@ -18,6 +24,8 @@
    ============================================ */
 
 const admin = require('firebase-admin');
+const CoachLogic  = require('../js/coach-logic.js');
+const WorkoutData = require('../js/workout-data.js');
 
 const POLL_WINDOW_MIN = 5; // must match the cron interval in the workflow
 
@@ -29,157 +37,119 @@ function getApp() {
   return admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
 }
 
-function localDateStrInTz(timeZone) {
-  // "en-CA" formats as YYYY-MM-DD, which matches the client's toLocalDateStr format
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-    .format(new Date());
+function localDateStrInTz(timeZone, now) {
+  // "en-CA" formats as YYYY-MM-DD, which matches the client's date strings
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
-function localMinutesInTz(timeZone) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone, hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
-  }).formatToParts(new Date());
+function localMinutesInTz(timeZone, now) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(now);
   const h = Number(parts.find(p => p.type === 'hour').value);
   const m = Number(parts.find(p => p.type === 'minute').value);
   return h * 60 + m;
 }
 
-function getBlockTitle(block) {
-  switch (block.type) {
-    case 'exercise': return '💪 Exercise Starting Soon!';
-    case 'meal':     return '🍽️ Meal Time!';
-    case 'break':    return '☕ Break Time!';
-    case 'sleep':    return '😴 Wind Down — Sleep Soon!';
-    default:         return `⏰ Starting: ${block.label}`;
-  }
+function parse(json, fallback) {
+  try { return json ? JSON.parse(json) : fallback; } catch (e) { return fallback; }
 }
 
-function getBlockBody(block) {
-  switch (block.type) {
-    case 'exercise': return `Get your body moving. You've got this! 💪`;
-    case 'meal':     return `${block.label}. Nourish that brain!`;
-    case 'break':    return `Step away from the screen. You've earned it!`;
-    case 'sleep':    return `Start winding down. A good night's sleep = a great tomorrow.`;
-    default:         return `"${block.label}" is starting. Let's focus!`;
-  }
+// Workouts for the months that today's week touches.
+function workoutsForWeek(data, today) {
+  const months = new Set([CoachLogic.monthKey(CoachLogic.weekStart(today)), CoachLogic.monthKey(today)]);
+  const all = [];
+  months.forEach(m => {
+    const raw = parse(data['df_workouts_' + m], null);
+    if (raw && Array.isArray(raw.items)) all.push(...raw.items);
+  });
+  return all;
 }
 
-module.exports = async (req, res) => {
-  if (req.headers['x-cron-secret'] !== process.env.CRON_SECRET || !process.env.CRON_SECRET) {
+// Decide what (if anything) to send this user right now. Exported for tests.
+function buildReminder(data, now) {
+  const state = parse(data.df_app_state, null);
+  if (!state || !state.notificationsOn || !state.fcmToken || !state.timezone) return { skip: 'no-state-token-or-tz' };
+  const coach = parse(data.df_coach, null);
+  if (!coach || !coach.setupDone) return { skip: 'coach-not-set-up' };
+
+  const today  = localDateStrInTz(state.timezone, now);
+  const nowMin = localMinutesInTz(state.timezone, now);
+  const away   = (parse(data.df_away, {}) || {}).items || [];
+  const workouts = workoutsForWeek(data, today);
+
+  const due = CoachLogic.reminderDue(today, nowMin, coach, workouts, away, POLL_WINDOW_MIN);
+  if (!due) return { skip: 'not-due', today, nowMin };
+
+  // Name the routine the app will suggest (needs all history for rotation,
+  // but the last few weeks are enough to know what came last).
+  const routine = WorkoutData.getRoutine(CoachLogic.nextRoutineId(coach, workouts)) || WorkoutData.ROUTINES[0];
+  const name = state.name && state.name !== 'Friend' ? state.name : '';
+  const title = due.status === 'catchup'
+    ? '💪 Catch-up workout today?'
+    : `💪 ${name ? name + ', time' : 'Time'} for ${routine.name}`;
+  const body = due.status === 'catchup'
+    ? `${due.done} of ${due.target} this week. A session today keeps your streak going.`
+    : `${due.done} of ${due.target} this week. Bands out, about ${routine.minutes} minutes.`;
+  return { today, token: state.fcmToken, state, title, body, tag: 'dayforge-workout-' + today };
+}
+
+async function handler(req, res) {
+  if (!process.env.CRON_SECRET || req.headers['x-cron-secret'] !== process.env.CRON_SECRET) {
     res.status(401).json({ error: 'unauthorized' });
     return;
   }
 
   let app;
-  try {
-    app = getApp();
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-    return;
-  }
+  try { app = getApp(); }
+  catch (e) { res.status(500).json({ error: e.message }); return; }
 
   const db = admin.firestore(app);
   const messaging = admin.messaging(app);
-
-  // Temporary diagnostic mode (?debug=1, same secret) — shows per-user why a
-  // scan did or didn't find anything due, without exposing token values.
   const debug = req.query && req.query.debug === '1';
-  const debugInfo = [];
-
-  const usersSnap = await db.collection('users').get();
   const summary = { usersScanned: 0, usersNotified: 0, tokensPruned: 0, errors: [] };
+  if (debug) summary.debug = [];
+
+  const now = new Date();
+  const usersSnap = await db.collection('users').get();
 
   for (const userDoc of usersSnap.docs) {
     summary.usersScanned++;
     const uid = userDoc.id;
-    const data = userDoc.data();
-    const dbg = { uid: uid.slice(0, 6) + '…' };
-
     try {
-      const state = data.df_app_state ? JSON.parse(data.df_app_state) : null;
-      dbg.hasState = !!state;
-      dbg.notificationsOn = state ? !!state.notificationsOn : null;
-      dbg.hasFcmToken = state ? !!state.fcmToken : null;
-      dbg.hasTimezone = state ? !!state.timezone : null;
-      dbg.timezone = state ? state.timezone : null;
-      if (!state || !state.notificationsOn || !state.fcmToken || !state.timezone) {
-        if (debug) debugInfo.push(dbg);
-        continue;
-      }
+      const r = buildReminder(userDoc.data(), now);
+      if (debug) summary.debug.push({ uid: uid.slice(0, 6) + '…', skip: r.skip || null, today: r.today, nowMin: r.nowMin });
+      if (r.skip) continue;
 
-      const today = localDateStrInTz(state.timezone);
-      const nowMin = localMinutesInTz(state.timezone);
-      dbg.today = today;
-      dbg.nowMin = nowMin;
-
-      const dayPlanRaw = data['df_day_' + today];
-      dbg.hasDayPlan = !!dayPlanRaw;
-      if (!dayPlanRaw) {
-        if (debug) debugInfo.push(dbg);
-        continue;
-      }
-      const dayPlan = JSON.parse(dayPlanRaw);
-      const schedule = dayPlan.schedule || [];
-      dbg.scheduleBlockCount = schedule.length;
-      dbg.upcomingBlocks = schedule
-        .filter(b => b.startMin - nowMin >= -10 && b.startMin - nowMin < 30)
-        .map(b => ({ id: b.id, label: b.label, startMin: b.startMin, status: b.status, minsFromNow: b.startMin - nowMin }));
-
-      const notifiedRef = db.collection('users').doc(uid).collection('_notified').doc(today);
+      // Send at most one workout reminder per user per day.
+      const notifiedRef = db.collection('users').doc(uid).collection('_notified').doc(r.today);
       const notifiedSnap = await notifiedRef.get();
-      const alreadyNotified = new Set(notifiedSnap.exists ? (notifiedSnap.data().blockIds || []) : []);
+      const sent = new Set(notifiedSnap.exists ? (notifiedSnap.data().blockIds || []) : []);
+      if (sent.has('workout-reminder')) continue;
 
-      const due = schedule.filter(b =>
-        b.status !== 'done' &&
-        b.startMin - nowMin >= 0 &&
-        b.startMin - nowMin < POLL_WINDOW_MIN &&
-        !alreadyNotified.has(b.id)
-      );
-      dbg.dueCount = due.length;
-      dbg.alreadyNotifiedCount = alreadyNotified.size;
-
-      if (due.length === 0) {
-        if (debug) debugInfo.push(dbg);
-        continue;
-      }
-
-      for (const block of due) {
-        try {
-          await messaging.send({
-            token: state.fcmToken,
-            webpush: {
-              notification: {
-                title: getBlockTitle(block),
-                body: getBlockBody(block),
-                icon: '/icon.svg',
-                tag: 'dayforge-' + block.id,
-              },
-            },
-          });
-          alreadyNotified.add(block.id);
-        } catch (sendErr) {
-          if (sendErr.code === 'messaging/registration-token-not-registered' ||
-              sendErr.code === 'messaging/invalid-registration-token') {
-            await db.collection('users').doc(uid).set(
-              { df_app_state: JSON.stringify({ ...state, fcmToken: null }) },
-              { merge: true }
-            );
-            summary.tokensPruned++;
-          } else {
-            summary.errors.push(`${uid}/${block.id}: ${sendErr.message}`);
-          }
+      try {
+        await messaging.send({
+          token: r.token,
+          webpush: { notification: { title: r.title, body: r.body, icon: '/icon.svg', tag: r.tag } },
+        });
+        sent.add('workout-reminder');
+        await notifiedRef.set({ blockIds: Array.from(sent) });
+        summary.usersNotified++;
+      } catch (sendErr) {
+        if (sendErr.code === 'messaging/registration-token-not-registered' ||
+            sendErr.code === 'messaging/invalid-registration-token') {
+          await db.collection('users').doc(uid).set(
+            { df_app_state: JSON.stringify({ ...r.state, fcmToken: null }) }, { merge: true });
+          summary.tokensPruned++;
+        } else {
+          summary.errors.push(`${uid.slice(0, 6)}…: ${sendErr.message}`);
         }
       }
-
-      await notifiedRef.set({ blockIds: Array.from(alreadyNotified) });
-      summary.usersNotified++;
-      if (debug) debugInfo.push(dbg);
     } catch (e) {
-      summary.errors.push(`${uid}: ${e.message}`);
-      if (debug) debugInfo.push(dbg);
+      summary.errors.push(`${uid.slice(0, 6)}…: ${e.message}`);
     }
   }
 
-  if (debug) summary.debug = debugInfo;
   res.status(200).json(summary);
-};
+}
+
+module.exports = handler;
+module.exports.buildReminder = buildReminder;

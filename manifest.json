@@ -1,7 +1,7 @@
 {
   "name": "DayForge by Abhay",
   "short_name": "DayForge",
-  "description": "A smart daily timetable app that motivates you, plans your day, splits big tasks across days, and celebrates your wins.",
+  "description": "Your personal resistance loop band coach: home workouts, quick logging, streaks that pause when you're away, and reminders that keep you regular.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
