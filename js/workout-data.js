@@ -271,8 +271,8 @@
   // Coach messages. 'supportive' is the default; 'toughLove' only when picked.
   const MESSAGES = {
     supportive: {
-      fresh:     ['Your first band session is the hardest one. Ten minutes counts. 🌱', 'Grab your loop band. Today is day one.'],
-      planned:   ['Today is a training day. {routine} is ready for you.', 'Bands out, {name}. {routine} today, about {minutes} minutes.'],
+      fresh:     ['Your first session is the hardest one. Ten minutes counts. 🌱', 'Today is day one. Start small and just begin.'],
+      planned:   ['Today is a training day. {routine} is ready for you.', 'Kit ready, {name}? {routine} today, about {minutes} minutes.'],
       doneToday: ['Workout done today. Rest and recover well. ✅', 'Done for today. This is how habits get built.'],
       rest:      ['Rest day. Muscles grow while you recover. 😌', 'No session planned today. A walk or a stretch is a nice bonus.'],
       away:      ['You marked today as away. Your streak is paused, not broken. ✈️', 'Away today. Enjoy it, your progress is safe.'],
@@ -280,10 +280,10 @@
       catchup:   ['{left} more to hit this week\'s goal. Today is a good day for one.', 'You can still make this week. {left} to go.'],
       gap:       ['It\'s been {days} days. A Quick 10 keeps the habit alive.', 'No guilt, just start small today. Even 10 minutes resets things.'],
       finished:  ['Nice work. That\'s {count} workouts logged. 💪', 'Session saved. Every one of these adds up.'],
-      tomorrow:  ['Put your band out tonight and the hard part is done. 💪', 'Sleep well, {name}. Tomorrow\'s session is ready for you.', 'One more step for your streak tomorrow. You\'ve got this.'],
+      tomorrow:  ['Lay out your kit tonight and the hard part is done. 💪', 'Sleep well, {name}. Tomorrow\'s session is ready for you.', 'One more step for your streak tomorrow. You\'ve got this.'],
     },
     toughLove: {
-      fresh:     ['The band is sitting there. Pick it up. Day one starts now.', 'No more "tomorrow". 10 minutes. Go.'],
+      fresh:     ['Your workout is waiting. Day one starts now.', 'No more "tomorrow". 10 minutes. Go.'],
       planned:   ['Training day. {routine}. No negotiating.', '{name}, {routine} is on the plan. Get it done.'],
       doneToday: ['Done today. Don\'t get comfy, same again next time.', 'Box ticked. Recover and come back stronger.'],
       rest:      ['Rest day. Earned it? Then rest properly.', 'Recovery day. Sleep, eat, come back hungry.'],
@@ -292,7 +292,7 @@
       catchup:   ['{left} short this week. Today fixes that.', '{left} to go. The week isn\'t over. Move.'],
       gap:       ['{days} days off. That\'s enough rest.', '{days} days. Excuses don\'t build muscle. Today.'],
       finished:  ['Logged. That\'s {count}. Keep stacking.', 'Good. Now do it again next session.'],
-      tomorrow:  ['Tomorrow is decided. Just show up.', 'Plan\'s set, {name}. No thinking tomorrow, just doing.', 'Band out tonight. No excuses in the morning.'],
+      tomorrow:  ['Tomorrow is decided. Just show up.', 'Plan\'s set, {name}. No thinking tomorrow, just doing.', 'Kit out tonight. No excuses in the morning.'],
     },
   };
 

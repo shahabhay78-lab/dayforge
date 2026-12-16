@@ -92,6 +92,7 @@ const Storage = (() => {
     reminderOn:   true,
     reminderTime: '07:30',
     bands:        [2, 3, 4],       // band levels owned (1–5)
+    strength:     'band',          // band | gym | mix: what strength days use
     stepGoal:     10000,           // daily steps goal
   };
 
@@ -162,12 +163,14 @@ const Storage = (() => {
 
   // Body weight log: { items: [{ date, kg }] }, one entry per day
   function getWeights()        { const raw = get(KEYS.WEIGHTS, null); return raw && raw.items ? raw.items : []; }
+  // kg 0 (or less) removes that day's weigh-in.
   function logWeight(dateStr, kg) {
     const items = getWeights().filter(w => w.date !== dateStr);
-    items.push({ date: dateStr, kg });
+    if (kg > 0) items.push({ date: dateStr, kg });
     items.sort((a, b) => a.date.localeCompare(b.date));
     set(KEYS.WEIGHTS, { items });
-    setState({ currentWeight: kg });
+    const latest = items[items.length - 1];
+    setState({ currentWeight: latest ? latest.kg : null });
   }
 
   // Daily steps: { items: [{ date, steps }] }, one total per day, last 120 days kept
