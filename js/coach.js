@@ -1457,7 +1457,7 @@ function renderSettings() {
       <p class="muted small" style="margin:2px 0 12px">From 4 PM, tomorrow's workout shows at the top of Home. You get one notification with it at this time.</p>
       <div class="toggle-row"><span>Sound and rest-timer chime</span><label class="switch"><input type="checkbox" id="set-sound" ${st.soundOn ? 'checked' : ''}><span></span></label></div>
       <p class="muted small" style="margin:6px 0 10px">Notifications: ${permText} Reminders with the app closed need you signed in below.</p>
-      <button class="btn soft full" id="set-notif">${perm === 'granted' ? 'Send a test notification' : 'Allow notifications'}</button>
+      <button class="btn soft full" id="set-notif">${perm !== 'granted' ? 'Allow notifications' : App.auth.signedIn ? 'Send a test push to this phone' : 'Send a test notification'}</button>
     </div>
     <div class="settings-section">
       <h3>Coach</h3>
@@ -1513,8 +1513,9 @@ function renderSettings() {
   $('#set-notif').onclick = () => {
     Storage.setState({ notificationsOn: true });
     Notifications.requestPermission().then(ok => {
-      if (ok) Notifications.sendTest();
-      else toast('Notifications are blocked. Allow them in your browser settings.');
+      if (!ok) { toast('Notifications are blocked. Allow them in your browser settings.'); renderSettings(); return; }
+      if (App.auth.signedIn && window.FirebaseSync) testPush();
+      else Notifications.sendTest();
       renderSettings();
     });
   };
@@ -1550,6 +1551,49 @@ function renderSettings() {
     fs.pushAllLocalData().then(() => toast('Uploaded.')).catch(() => toast('Upload failed. Check your connection.')).finally(() => { upload.disabled = false; });
   };
   renderDuoSettings();
+}
+
+/* ================================================
+   Push test: one real push through the same route as the reminders,
+   plus what tomorrow's plan notice will do today.
+================================================ */
+async function callPushTest(fs, token) {
+  const idToken = await fs.getIdToken();
+  const r = await fetch('/api/push-test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
+    body: JSON.stringify({ token }),
+  });
+  return r.json();
+}
+function planStatusText(p) {
+  if (!p) return '';
+  const time = p.planTime;
+  if (!p.planOn) return "Tomorrow's plan notification is off in Settings.";
+  if (p.tomorrow === 'rest') return `Tomorrow is a rest day in your plan, so there's no plan notification tonight. It comes the evening before a training day, at ${time}.`;
+  if (p.tomorrow === 'away') return "You're marked away tomorrow, so there's no plan notification tonight.";
+  if (p.sentToday) return `Tonight's plan notification was already sent. It goes out once a day, so changing the time won't send it again until tomorrow evening.`;
+  return `Tonight's plan notification (${p.routine || 'tomorrow\'s workout'}) goes out at ${time}, or within 5 minutes of it.`;
+}
+async function testPush() {
+  const fs = window.FirebaseSync;
+  toast('Sending a test push…');
+  try {
+    let token = await fs.registerPushToken();
+    let res = await callPushTest(fs, token);
+    if (!res.sent && /registration-token|invalid-argument|no-token/.test(res.code || '')) {
+      token = await fs.registerPushToken(true);   // old token stopped working: get a new one
+      res = await callPushTest(fs, token);
+    }
+    const head = res.sent
+      ? '✅ Sent. It should show on this phone within a few seconds, even if you close the app now.'
+      : `❌ The push didn't send (${esc(res.error || res.code || 'unknown error')}). Close and reopen DayForge, then try again.`;
+    openSheet('Push test', `<p style="margin-bottom:10px">${head}</p>
+      <p class="muted small" style="margin-bottom:10px">${esc(planStatusText(res.plan))}</p>
+      <p class="muted small">If the test shows but reminders don't, check that DayForge notifications are allowed in your phone's settings and that battery saver isn't stopping Chrome.</p>`);
+  } catch (e) {
+    toast("Couldn't reach the server. Check your connection and try again.");
+  }
 }
 
 /* ================================================

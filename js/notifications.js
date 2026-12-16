@@ -5,7 +5,8 @@
    Two paths reach the phone:
    1. While the app is open, a timer here shows the reminder.
    2. With the app closed, api/send-due-notifications.js sends a
-      real push (run every 5 minutes by the GitHub Actions cron).
+      real push (called every 5 minutes by an external cron service).
+   Settings > "Send a test push" sends one real push through api/push-test.js.
    ============================================ */
 
 const Notifications = (() => {

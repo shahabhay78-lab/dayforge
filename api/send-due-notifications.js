@@ -193,7 +193,8 @@ async function handler(req, res) {
         if (sendErr.code === 'messaging/registration-token-not-registered' ||
             sendErr.code === 'messaging/invalid-registration-token') {
           await db.collection('users').doc(uid).set(
-            { df_app_state: JSON.stringify({ ...r.state, fcmToken: null }) }, { merge: true });
+            // _ts and pushStale tell the phone to fetch a new token next time it opens.
+            { df_app_state: JSON.stringify({ ...r.state, fcmToken: null, pushStale: true, _ts: Date.now() }) }, { merge: true });
           summary.tokensPruned++;
         } else {
           summary.errors.push(`${uid.slice(0, 6)}…: ${sendErr.message}`);
