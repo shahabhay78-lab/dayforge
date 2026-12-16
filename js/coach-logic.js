@@ -322,11 +322,12 @@
   }
 
   // Evening plan notification: due once at the plan time when tomorrow is a training day.
-  function planDue(today, nowMin, profile, workouts, away, windowMin, data) {
+  // lateMin lets a delayed server poll still send it (the server sends it once a day).
+  function planDue(today, nowMin, profile, workouts, away, windowMin, data, lateMin) {
     if (!profile || profile.planOn === false) return null;
     const [h, m] = (profile.planTime || '19:00').split(':').map(Number);
     const delta = h * 60 + m - nowMin;
-    if (delta < 0 || delta >= (windowMin || 5)) return null;
+    if (delta >= (windowMin || 5) || delta < -(lateMin || 0)) return null;
     const plan = planTomorrow(today, profile, workouts, away, data);
     return plan.kind === 'train' || plan.kind === 'catchup' ? plan : null;
   }
@@ -350,12 +351,13 @@
 
   // ---- Reminder decision (client timers and the push backend share this) ----
   // nowMin: minutes since local midnight. windowMin: how wide a slot counts as "now".
-  function reminderDue(today, nowMin, profile, workouts, away, windowMin) {
+  // lateMin lets a delayed server poll still send it (the server sends it once a day).
+  function reminderDue(today, nowMin, profile, workouts, away, windowMin, lateMin) {
     if (!profile || !profile.reminderOn || !profile.reminderTime) return null;
     const [h, m] = profile.reminderTime.split(':').map(Number);
     const at = h * 60 + m;
     const delta = at - nowMin;
-    if (delta < 0 || delta >= (windowMin || 5)) return null;
+    if (delta >= (windowMin || 5) || delta < -(lateMin || 0)) return null;
     const status = dayStatus(today, profile, workouts, away);
     if (status !== 'planned' && status !== 'catchup') return null;
     const goal = (profile.trainingDays || []).length || 3;

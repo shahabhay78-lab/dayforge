@@ -32,6 +32,11 @@ const CoachLogic  = require('../js/coach-logic.js');
 const WorkoutData = require('../js/workout-data.js');
 
 const POLL_WINDOW_MIN = 5; // must match the cron interval in the workflow
+// GitHub's scheduler often runs the poll late or skips runs, so a notice is
+// still sent if the poll comes late (once a day per notice, deduped below).
+const REMINDER_LATE_MIN = 120;
+const PLAN_LATE_MIN = 180;
+const PLAN_LATEST_MIN = 23 * 60; // never send tomorrow's plan after 11 PM
 
 function getApp() {
   if (admin.apps.length) return admin.app();
@@ -76,7 +81,10 @@ function workoutsForWeek(data, today) {
 // Decide what (if anything) to send this user right now. Exported for tests.
 function buildReminder(data, now) {
   const state = parse(data.df_app_state, null);
-  if (!state || !state.notificationsOn || !state.fcmToken || !state.timezone) return { skip: 'no-state-token-or-tz' };
+  if (!state) return { skip: 'no-app-state' };
+  if (!state.notificationsOn) return { skip: 'notifications-off' };
+  if (!state.fcmToken) return { skip: 'no-push-token' };
+  if (!state.timezone) return { skip: 'no-timezone' };
   const coach = parse(data.df_coach, null);
   if (!coach || !coach.setupDone) return { skip: 'coach-not-set-up' };
 
@@ -85,7 +93,7 @@ function buildReminder(data, now) {
   const away   = (parse(data.df_away, {}) || {}).items || [];
   const workouts = workoutsForWeek(data, today);
 
-  const due = CoachLogic.reminderDue(today, nowMin, coach, workouts, away, POLL_WINDOW_MIN);
+  const due = CoachLogic.reminderDue(today, nowMin, coach, workouts, away, POLL_WINDOW_MIN, REMINDER_LATE_MIN);
   if (!due) return { skip: 'not-due', today, nowMin };
 
   // Name the routine the app will suggest (needs all history for rotation,
@@ -104,7 +112,10 @@ function buildReminder(data, now) {
 // Evening "tomorrow's plan" notice. Exported for tests.
 function buildPlanNotice(data, now) {
   const state = parse(data.df_app_state, null);
-  if (!state || !state.notificationsOn || !state.fcmToken || !state.timezone) return { skip: 'no-state-token-or-tz' };
+  if (!state) return { skip: 'no-app-state' };
+  if (!state.notificationsOn) return { skip: 'notifications-off' };
+  if (!state.fcmToken) return { skip: 'no-push-token' };
+  if (!state.timezone) return { skip: 'no-timezone' };
   const coach = parse(data.df_coach, null);
   if (!coach || !coach.setupDone) return { skip: 'coach-not-set-up' };
 
@@ -113,7 +124,8 @@ function buildPlanNotice(data, now) {
   const away   = (parse(data.df_away, {}) || {}).items || [];
   const workouts = workoutsForWeek(data, today);
 
-  const plan = CoachLogic.planDue(today, nowMin, coach, workouts, away, POLL_WINDOW_MIN, WorkoutData);
+  const plan = nowMin > PLAN_LATEST_MIN ? null
+    : CoachLogic.planDue(today, nowMin, coach, workouts, away, POLL_WINDOW_MIN, WorkoutData, PLAN_LATE_MIN);
   if (!plan) return { skip: 'plan-not-due', today, nowMin };
   const routine = WorkoutData.getRoutine(plan.routineId) || WorkoutData.ROUTINES[0];
   const title = plan.kind === 'catchup'
