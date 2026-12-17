@@ -4,3 +4,4 @@ require('./reminders.test.js');
 require('./circuits.test.js');
 require('./duo.test.js');
 require('./gym.test.js');
+require('./prep.test.js');

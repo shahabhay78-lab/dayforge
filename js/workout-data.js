@@ -296,8 +296,39 @@
     },
   };
 
+  // Warm-up and cool-down moves. Not logged as sets: they run on a guided
+  // timer before and after a workout. `for` lists the muscles each one
+  // prepares or stretches; `sides` means switch sides halfway.
+  const PREP = [
+    // Warm-up: easy, moving, getting warm
+    { id: 'march',        phase: 'warm', secs: 40, always: true, for: ['legs', 'cardio'], name: 'March on the spot', cue: 'Lift your knees and swing your arms. Easy pace, breathe deeply.' },
+    { id: 'arm_circles',  phase: 'warm', secs: 30, for: ['shoulders', 'chest', 'triceps', 'biceps'], name: 'Arm circles', cue: 'Arms out to the sides. Small circles growing bigger. Reverse direction halfway.' },
+    { id: 'arm_swings',   phase: 'warm', secs: 30, for: ['chest', 'back', 'shoulders'], name: 'Arm swings', cue: 'Swing both arms open wide, then hug them across your chest. Keep it loose and rhythmic.' },
+    { id: 'cat_cow',      phase: 'warm', secs: 40, for: ['back', 'core'], name: 'Cat-cow', cue: 'On hands and knees. Round your back up, then let your belly drop and lift your chest. Move with your breath.' },
+    { id: 'torso_twist',  phase: 'warm', secs: 30, for: ['core', 'back'], name: 'Torso twists', cue: 'Feet wide, arms out. Turn your upper body side to side and let your heels pivot.' },
+    { id: 'hip_circles',  phase: 'warm', secs: 30, for: ['glutes', 'legs', 'core'], name: 'Hip circles', cue: 'Hands on hips. Draw big slow circles with your hips. Switch direction halfway.' },
+    { id: 'leg_swings',   phase: 'warm', secs: 40, sides: true, for: ['legs', 'glutes'], name: 'Leg swings', cue: 'Hold a wall or chair. Swing one leg forward and back, relaxed. Switch legs halfway.' },
+    { id: 'warm_squat',   phase: 'warm', secs: 40, for: ['legs', 'glutes'], name: 'Slow squats', cue: 'Sit back slowly to a comfortable depth and stand tall. Just waking the legs up.' },
+    { id: 'inchworm',     phase: 'warm', secs: 40, for: ['back', 'shoulders', 'chest', 'core', 'legs'], name: 'Inchworm', cue: 'Fold forward, walk your hands out to a plank, then walk them back and stand up.' },
+    { id: 'easy_jacks',   phase: 'warm', secs: 30, for: ['cardio', 'legs', 'shoulders'], name: 'Easy jumping jacks', cue: 'Light and bouncy, half speed. Step side to side instead if you want no jumping.' },
+    // Cool-down: still, held stretches
+    { id: 'chest_opener',     phase: 'cool', secs: 30, for: ['chest', 'shoulders', 'biceps'], name: 'Chest opener', cue: 'Clasp your hands behind your back, straighten your arms and lift your chest. Breathe slowly.' },
+    { id: 'cross_arm',        phase: 'cool', secs: 40, sides: true, for: ['shoulders', 'back'], name: 'Cross-body shoulder stretch', cue: 'Pull one straight arm across your chest with the other hand. Switch arms halfway.' },
+    { id: 'triceps_stretch',  phase: 'cool', secs: 40, sides: true, for: ['triceps', 'shoulders'], name: 'Overhead triceps stretch', cue: 'Reach one hand down your back and gently press that elbow with the other hand. Switch halfway.' },
+    { id: 'biceps_stretch',   phase: 'cool', secs: 40, sides: true, for: ['biceps', 'chest'], name: 'Biceps wall stretch', cue: 'Palm flat on a wall behind you at shoulder height, arm straight. Turn your body away gently. Switch halfway.' },
+    { id: 'childs_pose',      phase: 'cool', secs: 40, for: ['back', 'shoulders', 'core'], name: "Child's pose", cue: 'Knees wide, sit back toward your heels and reach your arms forward on the floor. Breathe into your back.' },
+    { id: 'cobra',            phase: 'cool', secs: 30, for: ['core'], name: 'Cobra stretch', cue: 'Lie face down, hands under your shoulders. Press up gently, hips stay on the floor.' },
+    { id: 'quad_stretch',     phase: 'cool', secs: 40, sides: true, for: ['legs'], name: 'Standing quad stretch', cue: 'Hold a wall, pull one heel toward your bum, knees together. Switch legs halfway.' },
+    { id: 'hamstring_stretch',phase: 'cool', secs: 40, for: ['legs', 'back'], name: 'Seated hamstring stretch', cue: 'Sit with legs straight. Hinge forward from the hips and reach for your shins or toes.' },
+    { id: 'hip_flexor',       phase: 'cool', secs: 40, sides: true, for: ['legs', 'glutes', 'core'], name: 'Kneeling hip flexor stretch', cue: 'Kneel in a lunge, squeeze the back glute and ease your hips forward. Switch sides halfway.' },
+    { id: 'figure_four',      phase: 'cool', secs: 40, sides: true, for: ['glutes'], name: 'Figure-four glute stretch', cue: 'Lie on your back, cross one ankle over the other knee and pull that leg in. Switch halfway.' },
+    { id: 'calf_stretch',     phase: 'cool', secs: 40, sides: true, for: ['legs', 'cardio'], name: 'Calf stretch', cue: 'Hands on a wall, one leg back with the heel down and knee straight. Switch legs halfway.' },
+  ];
+  PREP.forEach(e => { e.unit = 'sec'; e.kind = 'prep'; });
+
   const EX_BY_ID = {};
   EXERCISES.forEach(e => { EX_BY_ID[e.id] = e; });
+  PREP.forEach(e => { EX_BY_ID[e.id] = e; });
   function getExercise(id) { return EX_BY_ID[id] || null; }
   function getRoutine(id)  { return ROUTINES.find(r => r.id === id) || null; }
   function isTimed(id)     { const e = getExercise(id); return !!(e && e.unit === 'sec'); }
@@ -362,7 +393,7 @@
     return text;
   }
 
-  const WorkoutData = { BANDS, GROUPS, STYLES, MUSCLES, EQUIP, EXERCISES, ROUTINES, GOALS, LEVELS, FEELS, AWAY_REASONS, MILESTONES, MESSAGES, CIRCUIT,
+  const WorkoutData = { BANDS, GROUPS, STYLES, MUSCLES, EQUIP, EXERCISES, PREP, ROUTINES, GOALS, LEVELS, FEELS, AWAY_REASONS, MILESTONES, MESSAGES, CIRCUIT,
                         getExercise, getRoutine, getBand, message, isTimed, isBodyweight, isWeights, styleOf, unitOf, targetReps,
                         muscleOf, detailOf, variationsOf, routineStyle, circuitFor };
 

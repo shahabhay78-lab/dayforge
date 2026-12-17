@@ -473,6 +473,83 @@
       { view: 'side', hip: [46, 72], t: -88, arm1: { u: 120, f: 100 }, arm2: { u: 122, f: 102 }, leg1: { to: [66, 90], bend: -1 }, leg2: { to: [64, 90], bend: -1 } } ] },
   });
 
+  // ---------- Warm-up and cool-down (no equipment) ----------
+  Object.assign(ART, {
+    march: { speed: 700, frames: [
+      P(STAND, { arm1: { u: 205, f: 185 }, arm2: { u: 150, f: 100 }, leg1: { u: 128, f: 180 }, leg2: { to: [48, 90] } }),
+      P(STAND, { arm1: { u: 150, f: 100 }, arm2: { u: 205, f: 185 }, leg1: { to: [52, 90] }, leg2: { u: 128, f: 180 } }) ] },
+    arm_circles: { speed: 380, frames: [
+      P(FSTAND, { arm1: { u: 78, f: 78 }, arm2: { u: -78, f: -78 } }),
+      P(FSTAND, { arm1: { u: 90, f: 96 }, arm2: { u: -90, f: -96 } }),
+      P(FSTAND, { arm1: { u: 102, f: 102 }, arm2: { u: -102, f: -102 } }),
+      P(FSTAND, { arm1: { u: 90, f: 84 }, arm2: { u: -90, f: -84 } }) ] },
+    arm_swings: { speed: 800, frames: [
+      P(FSTAND, { arm1: { u: 82, f: 82 }, arm2: { u: -82, f: -82 } }),
+      P(FSTAND, { arm1: { u: -70, f: -100 }, arm2: { u: 70, f: 100 } }) ] },
+    cat_cow: { speed: 1800, frames: [
+      P(FOURS, { hip: [40, 71], t: 80, headTilt: 55, arm1: { to: [66, 90], bend: 1 }, arm2: { to: [64, 90], bend: 1 } }),
+      P(FOURS, { hip: [40, 73], t: 66, headTilt: -45, arm1: { to: [66, 90], bend: 1 }, arm2: { to: [64, 90], bend: 1 } }) ] },
+    torso_twist: { speed: 800, frames: [
+      P(FSTAND, { t: -6, arm1: { u: 96, f: 96 }, arm2: { u: 70, f: 100 }, leg1: { to: [57, 90] }, leg2: { to: [43, 90] } }),
+      P(FSTAND, { t: 6, arm1: { u: -70, f: -100 }, arm2: { u: -96, f: -96 }, leg1: { to: [57, 90] }, leg2: { to: [43, 90] } }) ] },
+    hip_circles: { speed: 600, frames: [
+      P(FSTAND, { hip: [46, 53], arm1: { to: [55, 52] }, arm2: { to: [37, 52] }, leg1: { to: [56, 90] }, leg2: { to: [44, 90] } }),
+      P(FSTAND, { hip: [50, 51], arm1: { to: [59, 50] }, arm2: { to: [41, 50] }, leg1: { to: [56, 90] }, leg2: { to: [44, 90] } }),
+      P(FSTAND, { hip: [54, 53], arm1: { to: [63, 52] }, arm2: { to: [45, 52] }, leg1: { to: [56, 90] }, leg2: { to: [44, 90] } }),
+      P(FSTAND, { hip: [50, 55], arm1: { to: [59, 54] }, arm2: { to: [41, 54] }, leg1: { to: [56, 90] }, leg2: { to: [44, 90] } }) ] },
+    leg_swings: { prop: 'pole', pole: [74, 30], speed: 900, frames: [
+      P(STAND, { arm1: { to: [73, 42] }, arm2: { u: 190, f: 190 }, leg1: { u: 140, f: 140 }, leg2: { to: [48, 90] } }),
+      P(STAND, { arm1: { to: [73, 42] }, arm2: { u: 190, f: 190 }, leg1: { u: 215, f: 215 }, leg2: { to: [48, 90] } }) ] },
+    inchworm: { speed: 1100, frames: [
+      STAND,
+      P(STAND, { hip: [46, 54], t: 158, arm1: { to: [60, 90] }, arm2: { to: [58, 90] }, leg1: { to: [52, 90] }, leg2: { to: [48, 90] } }),
+      PLANK_UP,
+      P(STAND, { hip: [46, 54], t: 158, arm1: { to: [60, 90] }, arm2: { to: [58, 90] }, leg1: { to: [52, 90] }, leg2: { to: [48, 90] } }) ] },
+    chest_opener: { speed: 2000, frames: [
+      P(STAND, { t: -3, headTilt: -8, arm1: { u: 196, f: 196 }, arm2: { u: 198, f: 198 } }),
+      P(STAND, { t: -6, headTilt: -16, arm1: { u: 214, f: 214 }, arm2: { u: 216, f: 216 } }) ] },
+    cross_arm: { speed: 2000, frames: [
+      P(FSTAND, { arm1: { u: -82, f: -82 }, arm2: { to: [47, 32], bend: -1 } }),
+      P(FSTAND, { arm1: { u: -86, f: -86 }, arm2: { to: [49, 31], bend: -1 } }) ] },
+    triceps_stretch: { speed: 2000, frames: [
+      P(FSTAND, { arm1: { u: -8, f: 176 }, arm2: { to: [54, 13], bend: 1 } }),
+      P(FSTAND, { arm1: { u: -12, f: 172 }, arm2: { to: [53, 12], bend: 1 } }) ] },
+    biceps_stretch: { prop: 'wall', wall: 22, speed: 2000, frames: [
+      P(STAND, { t: 3, arm1: { u: -88, f: -88 }, arm2: { u: 182, f: 182 } }),
+      P(STAND, { t: 8, arm1: { u: -84, f: -84 }, arm2: { u: 182, f: 182 } }) ] },
+    childs_pose: { speed: 2400, frames: [
+      { view: 'side', hip: [35, 76], t: 106, arm1: { to: [92, 87] }, arm2: { to: [91, 88] },
+        leg1: { to: [34, 90], bend: -1, foot: 270 }, leg2: { to: [33, 90], bend: -1, foot: 270 } },
+      { view: 'side', hip: [35, 75], t: 102, arm1: { to: [92, 87] }, arm2: { to: [91, 88] },
+        leg1: { to: [34, 90], bend: -1, foot: 270 }, leg2: { to: [33, 90], bend: -1, foot: 270 } } ] },
+    cobra: { speed: 2200, frames: [
+      { view: 'side', hip: [40, 88], t: 66, arm1: { to: [62, 90], bend: 1 }, arm2: { to: [60, 90], bend: 1 },
+        leg1: { u: -90, f: -90, foot: 180 }, leg2: { u: -88, f: -88, foot: 180 } },
+      { view: 'side', hip: [40, 88], t: 48, arm1: { to: [62, 90], bend: 1 }, arm2: { to: [60, 90], bend: 1 },
+        leg1: { u: -90, f: -90, foot: 180 }, leg2: { u: -88, f: -88, foot: 180 } } ] },
+    quad_stretch: { prop: 'pole', pole: [74, 30], speed: 2000, frames: [
+      P(STAND, { arm1: { to: [48, 55], bend: 1 }, arm2: { to: [73, 42] }, leg1: { u: 182, f: -8, foot: 0 }, leg2: { to: [50, 90] } }),
+      P(STAND, { arm1: { to: [47, 54], bend: 1 }, arm2: { to: [73, 42] }, leg1: { u: 186, f: -12, foot: 0 }, leg2: { to: [50, 90] } }) ] },
+    hamstring_stretch: { speed: 2200, frames: [
+      { view: 'side', hip: [30, 87], t: 50, arm1: { to: [64, 84] }, arm2: { to: [63, 85] },
+        leg1: { u: 90, f: 90, foot: 0 }, leg2: { u: 92, f: 92, foot: 0 } },
+      { view: 'side', hip: [30, 87], t: 64, arm1: { to: [68, 86] }, arm2: { to: [67, 87] },
+        leg1: { u: 90, f: 90, foot: 0 }, leg2: { u: 92, f: 92, foot: 0 } } ] },
+    hip_flexor: { speed: 2200, frames: [
+      { view: 'side', hip: [48, 72], t: 0, arm1: { u: 4, f: 4 }, arm2: { u: 8, f: 8 },
+        leg1: { to: [70, 90], bend: -1 }, leg2: { to: [17, 89], bend: -1, foot: 270 } },
+      { view: 'side', hip: [52, 74], t: -6, arm1: { u: 0, f: 0 }, arm2: { u: 4, f: 4 },
+        leg1: { to: [70, 90], bend: -1 }, leg2: { to: [21, 89], bend: -1, foot: 270 } } ] },
+    figure_four: { speed: 2200, frames: [
+      P(LIE, { hip: [56, 86], arm1: { to: [65, 70] }, arm2: { to: [66, 72] }, leg2: { u: 28, f: 100 }, leg1: { to: [64, 70], bend: 1 } }),
+      P(LIE, { hip: [56, 86], arm1: { to: [62, 68] }, arm2: { to: [63, 70] }, leg2: { u: 14, f: 96 }, leg1: { to: [61, 67], bend: 1 } }) ] },
+    calf_stretch: { prop: 'wall', wall: 80, speed: 2200, frames: [
+      P(STAND, { hip: [52, 56], t: 22, arm1: { to: [79, 36] }, arm2: { to: [79, 38] }, leg1: { to: [64, 90], bend: -1 }, leg2: { to: [28, 90] } }),
+      P(STAND, { hip: [55, 57], t: 26, arm1: { to: [79, 36] }, arm2: { to: [79, 38] }, leg1: { to: [64, 90], bend: -1 }, leg2: { to: [28, 90] } }) ] },
+  });
+  ART.warm_squat = Object.assign({}, ART.bw_squat, { speed: 1500 });
+  ART.easy_jacks = Object.assign({}, ART.jumping_jack, { speed: 950 });
+
   (function fixGymCurl() {
     // The concentration curl uses the band version's body without the band.
     ART.concentration_curl.band = [];

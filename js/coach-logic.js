@@ -516,6 +516,46 @@
     return out;
   }
 
+  // Warm-up or cool-down built from the moves of the day. `ids` are the
+  // exercise ids done (or about to be done). Each muscle counts once per
+  // move; a stretch that covers busy muscles ranks first, and after a pick
+  // its muscles count for less so the list spreads across the body.
+  // Returns [{ id, secs, sides }]. Empty ids give a general routine.
+  function prepFor(phase, ids, D, opts) {
+    opts = opts || {};
+    const max = opts.max || 5;
+    const pool = (D.PREP || []).filter(m => m.phase === phase);
+    const w = {};
+    (ids || []).forEach(id => {
+      const m = D.detailOf(id);
+      w[m] = (w[m] || 0) + 1;
+      if (m === 'cardio') w.legs = (w.legs || 0) + 0.5;
+    });
+    const none = !Object.keys(w).length;
+    // A little weight on every area, so short or one-muscle days still get a full routine.
+    ['legs', 'glutes', 'back', 'shoulders', 'chest', 'core'].forEach(m => { w[m] = (w[m] || 0) + (none ? 1 : 0.12); });
+    const out = pool.filter(m => m.always);
+    const rest = pool.filter(m => !m.always);
+    while (out.length < max) {
+      let best = null, bestScore = 0;
+      rest.forEach(m => {
+        if (out.includes(m)) return;
+        const sc = m.for.reduce((t, k) => t + (w[k] || 0), 0) / Math.sqrt(m.for.length);
+        if (sc > bestScore + 1e-9) { best = m; bestScore = sc; }
+      });
+      if (!best) break;
+      out.push(best);
+      best.for.forEach(k => { if (w[k]) w[k] *= 0.35; });
+    }
+    // Warm-ups: the march first, anything on the floor next, standing moves
+    // last. Cool-downs: standing stretches first, then down to the floor.
+    const floor = new Set(['cat_cow', 'inchworm', 'childs_pose', 'cobra', 'hamstring_stretch', 'hip_flexor', 'figure_four']);
+    const rank = m => m.always ? -1 : (phase === 'warm' ? (floor.has(m.id) ? 0 : 1) : (floor.has(m.id) ? 1 : 0));
+    return out.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i)
+      .map(({ m }) => ({ id: m.id, secs: m.secs, sides: !!m.sides }));
+  }
+  function prepSeconds(list) { return (list || []).reduce((t, x) => t + x.secs, 0); }
+
   const CoachLogic = {
     addDays, dayOfWeek, weekStart, daysBetween, weekDates, monthKey,
     awaySet, countByDate, sortedWorkouts,
@@ -524,6 +564,7 @@
     rotationFor, circuitsPerWeek, nextRoutineId, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
     duoWeek, duoCompare, stepsWeek,
     weightSummary, strengthOf, isGymRoutine, pickForSlot, nextKgStep,
+    prepFor, prepSeconds,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = CoachLogic;

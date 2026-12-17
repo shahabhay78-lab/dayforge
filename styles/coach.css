@@ -492,3 +492,12 @@ textarea.input { resize: vertical; min-height: 70px; }
 .reps-box.big button { width: 52px; height: 52px; font-size: 22px; }
 #home-weight .btn { margin-top: 8px; }
 #home-weight .progress { margin: 4px 0 6px; }
+
+/* Warm-up and cool-down */
+.warm-card { border: 1px solid rgba(251, 191, 36, .35); }
+.warm-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.warm-btns { display: flex; gap: 10px; margin-top: 10px; }
+.warm-btns .btn:first-child { flex: 1; }
+.warm-done { font-size: 13px; color: var(--text-2); margin: 0 2px 10px; }
+.guide-ov[data-mode="cool"] .co-phase { color: #93c5fd; }
+.guide-ov[data-mode="cool"][data-kind="work"] .co-bar > div { background: #93c5fd; }

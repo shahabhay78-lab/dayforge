@@ -419,6 +419,9 @@ function renderHome() {
       <div class="today-label">Today</div>
       <div class="today-title">Done ✅ ${esc(todays[todays.length - 1].name)}</div>
       <p class="today-msg">${esc(D.message(style(), wk.hit ? 'goalHit' : 'doneToday', vars))}</p>
+      ${todays.some(w => w.cooldown)
+        ? '<button class="btn ghost full" id="today-cool">✓ Stretched today · stretch again</button>'
+        : `<button class="btn soft full" id="today-cool">🧘 Cool-down stretches · ${prepMinutes(cooldownMoves())}</button>`}
       <button class="btn ghost full" id="today-anyway">Log another</button>
     </div>`;
   } else if (status === 'planned' || status === 'catchup') {
@@ -450,7 +453,8 @@ function renderHome() {
   const bind = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
   bind('today-start',  () => startSession(nextId));
   bind('today-quick',  () => startSession('quick'));
-  bind('today-short',  () => startSession('hiit_quick'));
+  bind('today-short', () => startSession('hiit_quick'));
+  bind('today-cool', () => startCooldown());
   bind('today-anyway', () => openRoutinePicker(false));
   bind('today-back',   () => { Storage.removeAway([t]); toast('Welcome back! Today counts again.'); renderHome(); });
 
@@ -686,7 +690,7 @@ function renderSession() {
   const circuitBtn = s.circuit && s.exercises.length ? `<div class="circuit-start card">
       <div><strong>⚡ Fat-burn circuit</strong><div class="muted small">${plural(s.exercises.length, 'move')} × ${plural(s.circuit.rounds, 'round')} · about ${Math.round(circuitTotalSecs(s) / 60)} min</div></div>
       <button class="btn primary" id="circuit-go">▶ Start circuit timer</button></div>` : '';
-  $('#session-exercises').innerHTML = circuitBtn + (s.exercises.length ? s.exercises.map((ex, ei) => {
+  $('#session-exercises').innerHTML = warmupCardHtml(s) + circuitBtn + (s.exercises.length ? s.exercises.map((ex, ei) => {
     const info = D.getExercise(ex.id) || {};
     const timed = isTimed(ex);
     const nb = noBand(ex);
@@ -737,6 +741,10 @@ function renderSession() {
   mountArt(root);
   const go = $('#circuit-go');
   if (go) go.onclick = () => startCircuit();
+  const wgo = $('#warm-go');
+  if (wgo) wgo.onclick = () => startWarmup();
+  const wskip = $('#warm-skip');
+  if (wskip) wskip.onclick = () => { s.warmup = 'skipped'; saveDraft(); renderSession(); };
   const setOf = el => s.exercises[Number(el.dataset.e)].sets[Number(el.dataset.s)];
   $$('[data-reps]', root).forEach(inp => inp.oninput = () => {
     const v = inp.value === '' ? '' : Math.max(0, Math.min(Number(inp.max) || 200, parseInt(inp.value, 10) || 0));
@@ -1051,6 +1059,136 @@ function stopCircuit(completed) {
   if (App.session) { renderSession(); if (completed) { toast('Circuit done! 🔥'); openFinishSheet(); } }
 }
 
+/* ---- Warm-up and cool-down ---- */
+function prepMinutes(list) {
+  const secs = L.prepSeconds(list);
+  return `${Math.max(1, Math.round(secs / 60))} min`;
+}
+function warmupMoves(s) {
+  return L.prepFor('warm', (s.exercises || []).map(e => e.id), D);
+}
+// Stretches for everything done today (all of today's workouts).
+function cooldownMoves() {
+  const ids = [];
+  workouts().filter(w => w.date === today()).forEach(w => (w.exercises || []).forEach(e => { if (!ids.includes(e.id)) ids.push(e.id); }));
+  return ids.length ? L.prepFor('cool', ids, D) : [];
+}
+function prepStrip(list) {
+  return `<div class="move-strip">${list.map(m => `<div class="move">${artThumb(m.id, null, 'sm')}<small>${esc((D.getExercise(m.id) || {}).name || m.id)}</small></div>`).join('')}</div>`;
+}
+// Shown at the top of a workout until you start a set, warm up or skip.
+function warmupCardHtml(s) {
+  if (!s || s.past || !s.exercises.length) return '';
+  if (s.warmup === 'done') return '<div class="warm-done">🔥 Warmed up. Let\'s go.</div>';
+  const started = s.exercises.some(ex => ex.sets.some(x => x.done || x.reps !== ''));
+  if (s.warmup === 'skipped' || started) return '';
+  const moves = warmupMoves(s);
+  if (!moves.length) return '';
+  return `<div class="card warm-card">
+    <div class="warm-head"><div><strong>🔥 Warm up first</strong><div class="muted small">${plural(moves.length, 'move')} · about ${prepMinutes(moves)} · picked for today's workout</div></div></div>
+    ${prepStrip(moves)}
+    <div class="warm-btns"><button class="btn primary" id="warm-go">▶ Start warm-up</button><button class="btn ghost" id="warm-skip">Skip</button></div>
+  </div>`;
+}
+function startWarmup() {
+  const s = App.session;
+  if (!s) return;
+  runGuide({
+    kind: 'warm', title: 'Warm-up', moves: warmupMoves(s),
+    onDone: () => { if (App.session) { App.session.warmup = 'done'; saveDraft(); renderSession(); } toast('Warmed up! Now the real work. 💪'); },
+    onStop: () => { if (App.session) renderSession(); },
+  });
+}
+function startCooldown() {
+  const moves = cooldownMoves();
+  if (!moves.length) { toast('Log a workout today first, then stretch the muscles you used.'); return; }
+  runGuide({
+    kind: 'cool', title: 'Cool-down', moves,
+    onDone: () => {
+      const last = workouts().filter(w => w.date === today()).pop();
+      if (last && !last.cooldown) Storage.saveWorkout(Object.assign({}, last, { cooldown: true }));
+      toast('Nicely done. Your muscles will thank you tomorrow. 🧘');
+      if (App.screen === 'home') renderHome();
+    },
+  });
+}
+
+// Guided timer for warm-up and cool-down moves: picture, countdown, next up.
+function runGuide({ kind, title, moves, onDone, onStop }) {
+  if (!moves || !moves.length) return;
+  stopRest();
+  const G = App.guide = { kind, moves, i: -1, endAt: 0, left: 0, secs: 5, paused: false, timer: null, wake: null, halfCued: false };
+  let ov = $('#guide-ov');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'guide-ov'; ov.className = 'circuit-ov guide-ov'; document.body.appendChild(ov); }
+  ov.dataset.mode = kind;
+  ov.innerHTML = `
+    <div class="co-top"><span id="g-count"></span><button class="icon-btn" id="g-stop" aria-label="Stop">✕</button></div>
+    <div class="co-phase" id="g-phase"></div>
+    <div class="co-art"><span class="art-box" id="g-art"></span></div>
+    <div class="co-name" id="g-name"></div>
+    <div class="co-cue muted" id="g-cue"></div>
+    <div class="co-time" id="g-time"></div>
+    <div class="co-bar"><div id="g-fill"></div></div>
+    <div class="co-next muted" id="g-next"></div>
+    <div class="co-btns"><button class="btn soft" id="g-pause">Pause</button><button class="btn ghost" id="g-skip">Next ›</button></div>`;
+  ov.classList.remove('hidden');
+  const finish = (completed) => {
+    clearInterval(G.timer);
+    if (G.wake) G.wake.release().catch(() => {});
+    App.guide = null;
+    ov.classList.add('hidden');
+    ov.innerHTML = '';
+    if (completed) { if (onDone) onDone(); } else if (onStop) onStop();
+  };
+  const tick = () => {
+    if (App.guide !== G || G.paused) return;
+    const ms = Math.max(0, G.endAt - Date.now());
+    $('#g-time').textContent = Math.ceil(ms / 1000);
+    $('#g-fill').style.width = ((1 - ms / (G.secs * 1000)) * 100) + '%';
+    const m = G.moves[G.i];
+    if (m && m.sides && !G.halfCued && ms <= G.secs * 500) { G.halfCued = true; $('#g-phase').textContent = 'Switch sides'; circuitCue(); }
+    if (ms <= 0) next();
+  };
+  const begin = () => {
+    const ready = G.i < 0;
+    const m = G.moves[Math.max(0, G.i)];
+    const info = D.getExercise(m.id) || {};
+    G.secs = ready ? 5 : m.secs;
+    G.endAt = Date.now() + G.secs * 1000;
+    G.halfCued = false;
+    ov.dataset.kind = ready ? 'ready' : 'work';
+    $('#g-count').textContent = `${title} · ${Math.max(1, G.i + 1)} of ${G.moves.length}`;
+    $('#g-phase').textContent = ready ? 'Get ready' : kind === 'warm' ? 'Warm up' : 'Stretch and breathe';
+    $('#g-name').textContent = info.name || m.id;
+    $('#g-cue').textContent = info.cue || '';
+    const art = $('#g-art');
+    art.innerHTML = '';
+    art.dataset.art = m.id;
+    if (window.ExerciseArt) ExerciseArt.mount(ov);
+    const nxt = ready ? null : G.moves[G.i + 1];
+    $('#g-next').textContent = nxt ? `Next: ${(D.getExercise(nxt.id) || {}).name || nxt.id}` : (ready ? '' : 'Last one');
+    tick();
+  };
+  function next() {
+    G.i++;
+    circuitCue();
+    if (G.i >= G.moves.length) { finish(true); return; }
+    begin();
+  }
+  $('#g-stop').onclick = () => finish(false);
+  $('#g-skip').onclick = () => next();
+  $('#g-pause').onclick = () => {
+    G.paused = !G.paused;
+    if (G.paused) G.left = Math.max(0, G.endAt - Date.now());
+    else G.endAt = Date.now() + G.left;
+    $('#g-pause').textContent = G.paused ? 'Resume' : 'Pause';
+    ov.classList.toggle('paused', G.paused);
+  };
+  if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(w => { G.wake = w; }).catch(() => {});
+  begin();
+  G.timer = setInterval(tick, 200);
+}
+
 /* ---- Finish ---- */
 function cleanedExercises(s) {
   return s.exercises
@@ -1100,6 +1238,7 @@ function saveSession({ feel, minutes, notes }) {
     startedAt: s.startedAt, minutes, feel, notes,
     exercises: cleanedExercises(s),
   };
+  if (s.warmup === 'done') workout.warmup = true;
   Storage.saveWorkout(workout);
   Duo.clear();
   Storage.clearDraft();
@@ -1127,7 +1266,11 @@ function saveSession({ feel, minutes, notes }) {
     : !pb.band ? `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps} reps (was ${pb.prev.reps})</div>`
     : `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps} reps on ${bandLabel(pb.band)} (was ${pb.prev.reps} on ${bandLabel(pb.prev.band)})</div>`).join('');
   show('home');
-  celebrate({ icon, title, msg, extraHtml: extra });
+  const cool = workout.date === today() ? cooldownMoves() : [];
+  const coolBtn = cool.length ? `<button class="btn soft full" id="cel-cool" style="margin-top:12px">🧘 Cool-down stretches · ${prepMinutes(cool)}</button>` : '';
+  celebrate({ icon, title, msg, extraHtml: extra + coolBtn });
+  const cb = $('#cel-cool');
+  if (cb) cb.onclick = () => { $('#celebrate').classList.add('hidden'); startCooldown(); };
   scheduleReminder();
 }
 
@@ -1182,6 +1325,7 @@ function openWorkoutDetail(w) {
   const html = `
     <p class="muted" style="margin-bottom:8px">${prettyDate(w.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${workoutLine(w)}</p>
     ${w.notes ? `<p style="margin-bottom:10px">📝 ${esc(w.notes)}</p>` : ''}
+    ${w.warmup || w.cooldown ? `<p class="muted small" style="margin-bottom:10px">${[w.warmup ? '🔥 Warmed up' : '', w.cooldown ? '🧘 Stretched after' : ''].filter(Boolean).join(' · ')}</p>` : ''}
     ${w.exercises.map(ex => `<div class="detail-ex"><strong>${esc(ex.name)}</strong>
       <div class="detail-sets">${ex.sets.map(x => setText(ex, x)).join(' &nbsp; ')}</div></div>`).join('')}
     <button class="btn danger full" style="margin-top:16px" id="detail-delete">Delete this workout</button>`;
