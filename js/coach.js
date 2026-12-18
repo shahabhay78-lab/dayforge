@@ -292,7 +292,7 @@ async function init() {
 function applyTheme(theme) {
   document.body.classList.toggle('theme-light', theme === 'light');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'light' ? '#F6F8FC' : '#0D1117';
+  if (meta) meta.content = theme === 'light' ? '#F2F3F5' : '#0F1115';
 }
 
 /* ================================================
@@ -662,7 +662,7 @@ function renderHome() {
   $('#home-greeting').textContent = `${hello}, ${st.name || 'friend'}`;
   $('#home-date').textContent = prettyDate(t, { weekday: 'long', day: 'numeric', month: 'long' });
   const chip = $('#home-streak');
-  chip.textContent = `🔥 ${streak} wk`;
+  chip.innerHTML = `${streak}<small>week streak</small>`;
   chip.classList.toggle('on', streak > 0);
   chip.title = `${plural(streak, 'week')} in a row hitting your goal`;
 
@@ -1831,7 +1831,7 @@ function renderProgress() {
     const hgt = w.awayDays === 7 ? 30 : Math.max(4, w.daysWorked / maxV * 100);
     return `<div class="wbar ${cls}" title="Week of ${prettyDate(w.start)}: ${w.daysWorked}/${w.target}"><div class="bar" style="height:${hgt}%"></div><small>${new Date(w.start + 'T00:00:00').getDate()}</small></div>`;
   }).join('');
-  $('#progress-weeks-note').textContent = 'Purple: goal hit. Blue: whole week away. Each bar starts on a Monday.';
+  $('#progress-weeks-note').textContent = 'Solid bar: goal hit. Light blue: whole week away. Each bar starts on a Monday.';
 
   $('#progress-milestones').innerHTML = D.MILESTONES.slice(0, 10).map(m =>
     `<div class="badge ${all.workouts >= m ? 'on' : ''}"><b>${m}</b>${m === 1 ? 'first' : 'workouts'}</div>`).join('');

@@ -8,7 +8,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0D1117",
-  "theme_color": "#5B72E8",
+  "theme_color": "#15171C",
   "related_applications": [
     { "platform": "webapp", "url": "https://dayforge-gray.vercel.app/manifest.json" }
   ],
