@@ -23,7 +23,7 @@ assert.ok(L.programMoves(D.getRoutine('circuit_b'), prog, D).includes('wall_sit'
   const hist = [wk('2026-12-17', 'circuit_a')];
   // Same moves again: score must flag it.
   assert.ok(L.moveShare('circuit_a', hist, D, prog) >= 0.99);
-  assert.ok(L.moveShare('full_b', hist, D, prog) < 0.2);
+  assert.ok(L.moveShare('full_b', hist, D, prog) < 0.34);
 }
 
 // Picks never land on the exact routine done in the last two days when another option exists.
@@ -58,6 +58,22 @@ assert.ok(L.programMoves(D.getRoutine('circuit_b'), prog, D).includes('wall_sit'
   const hist = [wk('2026-12-17', 'full_a'), wk('2026-12-18', 'circuit_a')];
   const t = L.planTomorrow('2026-12-18', every, hist, [], D);
   assert.strictEqual(L.suggestRoutine('2026-12-18', every, hist, D), t.routineId);
+}
+
+// Band, bodyweight and weighted versions of a move count as the same move.
+{
+  const W = (date, rid, name, ids) => ({ date, routineId: rid, name, exercises: ids.map(id => ({ id, sets: [{ reps: 12 }] })) });
+  const six = { goal: 'tone', level: 'new', strength: 'bands', trainingDays: [1, 2, 3, 4, 5, 6], setupDone: true };
+  const hist = [
+    W('2026-12-16', 'upper', 'Upper body', ['triceps_ext', 'lat_pulldown', 'biceps_curl', 'pushup', 'bw_squat', 'plank']),
+    W('2026-12-17', 'lower', 'Lower body & core', ['squat', 'rdl', 'reverse_lunge', 'bw_glute_bridge', 'mountain_climber', 'pushup']),
+    wk('2026-12-18', 'circuit_a'),
+  ];
+  assert.strictEqual(L.nextRoutineId(six, hist), 'full_a');
+  const t = L.planTomorrow('2026-12-18', six, hist, [], D);
+  assert.notStrictEqual(t.routineId, 'full_a', 'Full body A repeats yesterday\'s squat, push-up and glute bridge');
+  assert.ok(/yesterday's Lower body & core/.test(t.reason), t.reason);
+  assert.strictEqual(L.suggestRoutine('2026-12-18', six, hist, D), t.routineId);
 }
 
 console.log('variety tests passed');

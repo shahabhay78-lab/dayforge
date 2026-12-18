@@ -426,6 +426,29 @@
   function detailOf(id) { const e = getExercise(id); return (e && e.muscle) || DETAIL[id] || (e && e.group === 'core' ? 'core' : 'cardio'); }
   // Other moves for the same muscle, in any style: the gym ones first when
   // the move itself is a gym move, and so on.
+  // Movement patterns: versions of one move (band, bodyweight, dumbbell,
+  // barbell) count as the same move when checking for repeats.
+  const PATTERNS = {
+    squat: ['squat', 'sumo_squat', 'bw_squat', 'bw_sumo_squat', 'jump_squat', 'goblet_squat', 'bb_squat', 'leg_press', 'wall_sit'],
+    lunge: ['reverse_lunge', 'split_squat', 'bw_lunge', 'db_lunge', 'bulgarian_split', 'db_step_up', 'lateral_lunge', 'skater'],
+    hinge: ['rdl', 'good_morning', 'db_rdl'],
+    bridge: ['glute_bridge', 'bw_glute_bridge', 'hip_thrust'],
+    pushup: ['band_pushup', 'pushup', 'incline_pushup', 'wide_pushup', 'diamond_pushup'],
+    chest_press: ['chest_press', 'band_incline_press', 'db_bench_press', 'db_incline_press', 'bb_bench_press', 'machine_chest_press', 'close_grip_press'],
+    shoulder_press: ['overhead_press', 'db_shoulder_press', 'arnold_press', 'pike_pushup'],
+    row: ['bent_row', 'seated_row', 'single_arm_row', 'db_row', 'bb_row', 'cable_row'],
+    pulldown: ['lat_pulldown', 'lat_pulldown_m', 'db_pullover'],
+    curl: ['biceps_curl', 'hammer_curl', 'band_conc_curl', 'db_curl', 'db_hammer_curl', 'concentration_curl', 'incline_curl', 'bb_curl'],
+    triceps: ['triceps_ext', 'overhead_triceps', 'band_kickback', 'db_overhead_ext', 'db_kickback', 'skull_crusher', 'cable_pushdown', 'chair_dip'],
+    raise: ['lateral_raise', 'db_lateral_raise', 'front_raise', 'db_front_raise'],
+    glute_kick: ['kickback', 'donkey_kick'],
+    climber: ['mountain_climber', 'mountain_climber_bw'],
+    jack: ['jumping_jack', 'star_jump', 'step_jack', 'plank_jack'],
+    crunch: ['bicycle', 'bicycle_crunch', 'crunch'],
+  };
+  const PATTERN_OF = {};
+  Object.keys(PATTERNS).forEach(k => PATTERNS[k].forEach(id => { PATTERN_OF[id] = k; }));
+  function patternOf(id) { return PATTERN_OF[id] || null; }
   function variationsOf(id) {
     const m = detailOf(id), st = styleOf(id);
     return EXERCISES.filter(e => e.id !== id && detailOf(e.id) === m)
@@ -459,7 +482,7 @@
 
   const WorkoutData = { BANDS, GROUPS, STYLES, MUSCLES, EQUIP, EXERCISES, PREP, ROUTINES, GOALS, LEVELS, FEELS, AWAY_REASONS, MILESTONES, MESSAGES, CIRCUIT,
                         PHASES, PHASE_AFTER, PRESCRIPTION, EASIER, LOW_IMPACT,
-                        getExercise, getRoutine, getBand, message, isTimed, isBodyweight, isWeights, styleOf, unitOf, targetReps, holdSecs,
+                        getExercise, getRoutine, getBand, patternOf, message, isTimed, isBodyweight, isWeights, styleOf, unitOf, targetReps, holdSecs,
                         muscleOf, detailOf, variationsOf, routineStyle, circuitFor };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = WorkoutData;

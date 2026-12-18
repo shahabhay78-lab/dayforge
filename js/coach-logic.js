@@ -408,6 +408,9 @@
     const keys = [id];
     if (data && data.EASIER && data.EASIER[id]) keys.push(data.EASIER[id]);
     if (data && data.LOW_IMPACT && data.LOW_IMPACT[id]) keys.push(data.LOW_IMPACT[id]);
+    // Band, bodyweight and weighted versions of one move count as the same.
+    const pat = data && data.patternOf && keys.map(k => data.patternOf(k)).find(Boolean);
+    if (pat) keys.push('pattern:' + pat);
     return keys;
   }
   function trainedIn(list) {
@@ -468,6 +471,20 @@
     if (best && best.sc < baseScore - 0.15) {
       out.id = best.id; out.swapped = true;
       out.why = baseShare >= 0.34 ? 'moves' : 'muscles';
+      out.skipped = base;
+      if (out.why === 'moves') {
+        // Which recent workout it would have repeated, and the moves it shares.
+        const r = data.getRoutine(base);
+        const ids = prog ? programMoves(r, prog, data) : r.exercises;
+        let top = null;
+        recent.forEach(w => {
+          const seen = new Set();
+          (w.exercises || []).forEach(e => moveKeys(e.id, data).forEach(k => seen.add(k)));
+          const hit = ids.filter(id => moveKeys(id, data).some(k => seen.has(k)));
+          if (!top || hit.length >= top.hit.length) top = { w, hit };
+        });
+        if (top) { out.repeatOf = top.w; out.repeated = top.hit; }
+      }
     }
     return out;
   }
@@ -542,7 +559,13 @@
         .filter(m => MUSCLE_NAMES[m] && m !== 'core' && !loaded.includes(m)).map(m => MUSCLE_NAMES[m]);
       const lastRecent = pick.recent[pick.recent.length - 1];
       const recentLabel = lastRecent ? `${lastRecent.date === today ? 'Today' : 'Yesterday'}'s ${lastRecent.name || 'workout'}` : '';
-      if (swapped && pick.why === 'moves') reason = `${recentLabel} used many of the same moves, so tomorrow is ${r.name} for variety.`;
+      if (swapped && pick.why === 'moves' && pick.repeatOf) {
+        const w = pick.repeatOf;
+        const when = w.date === today ? 'today' : w.date === addDays(today, -1) ? 'yesterday' : 'recently';
+        const skipped = (data.getRoutine(pick.skipped) || {}).name || 'The next workout';
+        const moves = pick.repeated.slice(0, 3).map(id => ((data.getExercise(id) || {}).name || id).toLowerCase());
+        reason = `${skipped} would repeat ${joinNames(moves)} from ${when}'s ${w.name || 'workout'}, so tomorrow is ${r.name} instead.`;
+      } else if (swapped && pick.why === 'moves') reason = `${recentLabel} used many of the same moves, so tomorrow is ${r.name} for variety.`;
       else if (swapped) reason = `${recentLabel} worked your ${joinNames(workedNames)}, so tomorrow switches to ${r.name} while they recover.`;
       else if (lastToday) {
         if (false) reason = '';
