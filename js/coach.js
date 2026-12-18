@@ -147,6 +147,70 @@ function openSheet(title, html, onMount) {
   if (onMount) onMount($('#sheet-body'));
 }
 function closeSheet() { $('#sheet').classList.add('hidden'); $('#sheet-body').innerHTML = ''; }
+/* ================================================
+   (i) info cards: short how-it-works notes in a sheet
+================================================ */
+function infoBtn(key) { return `<button type="button" class="info-btn" data-info="${key}" aria-label="How this works">i</button>`; }
+function infoText(key) {
+  const p = profile();
+  const c = circuitCfg();
+  const g = D.GOALS[p.goal] || D.GOALS.tone;
+  const li = (items) => `<ul class="info-list">${items.map(x => `<li>${x}</li>`).join('')}</ul>`;
+  const T = {
+    you: ['Goal and level', `<p>Your <b>goal</b> sets the rep range and rest between strength sets. Right now: ${g.reps[0]} to ${g.reps[1]} reps, ${g.rest}s rest.</p>${li([
+      '<b>Build strength:</b> heavier bands or weights, 8 to 12 reps, longer rest.',
+      '<b>Tone up and lose fat:</b> 12 to 15 reps, short rests, more circuits.',
+      '<b>Stay fit:</b> steady sessions, 10 to 15 reps.'])}<p>Your <b>level</b> sets how many sets you do and your circuit targets, like how many jumping jacks and how long a plank.</p>`],
+    week: ['Your week', li([
+      '<b>Training days</b> set your weekly goal. Your streak counts the weeks in a row where you hit it.',
+      '<b>Strength workouts</b> picks bands, gym or a mix for strength days.',
+      `<b>HIIT circuits</b> replace some strength days when you train 5 or more days a week. Each circuit is ${c.rounds} rounds at your own pace, ${c.rest}s rest after a move and ${c.roundRest}s between rounds.`,
+      '<b>Daily steps</b> is the goal for the steps card on Home.',
+      "<b>Away days</b> lower that week's goal while you travel, so a trip never breaks your streak."])],
+    partner: ['Workout partner', li([
+      'Link with one person using a code. You each sign in with your own Google account, so your data stays separate.',
+      'You both see weekly workouts, streaks and steps side by side, and can send a cheer.',
+      'Body weight is never shared.'])],
+    reminders: ['Reminders and sounds', li([
+      '<b>Training day reminder</b> comes at your chosen time on training days only.',
+      '<b>Tomorrow\'s plan</b> shows at the top of Home from 4 PM, with one notification at your plan time, only on the evening before a training day.',
+      '<b>Timer sounds</b> beep on the last 3 seconds of rests, warm-ups and stretches, and play a double beep when the next move starts. Turn your phone\'s sound up to hear them.',
+      'Reminders with the app closed need notifications allowed and you signed in. Use the test button to check.'])],
+    coach: ['Coach style', li([
+      '<b>Supportive</b> cheers you on and keeps it gentle.',
+      '<b>Tough love</b> is blunt about missed days.',
+      'It only changes the coach\'s words, never your plan.'])],
+    bands: ['My bands', li([
+      'Tick the loop bands you own, from lightest to heaviest.',
+      'Each set starts with the band you used last time, and the coach suggests the next band up once you hit the top of your rep range.'])],
+    sync: ['Cloud sync', li([
+      'Signing in backs up workouts, weigh-ins and settings, and syncs them across your devices.',
+      'It is also needed for reminders when the app is closed and for a workout partner.',
+      'A workout in progress is saved on the phone as you go, so closing the app never loses it.'])],
+    circuit: ['How Follow along works', li([
+      'Go move by move at your own pace. There is no countdown while you work.',
+      '<b>Reps:</b> the box starts at your goal. Use − and + or type what you did, then tap <b>Done, next</b>.',
+      '<b>Holds like planks:</b> tap <b>Start stopwatch</b>. It counts up from 0, beeps every 10 seconds, and Stop fills in your seconds.',
+      `<b>Rest:</b> ${c.rest}s after each move and ${c.roundRest}s between rounds, with beeps on the last 3 seconds. The next move starts by itself. Tap +10s for more or Skip rest to go now.`,
+      '<b>Skip</b> moves on without saving or resting. Skipped moves show grey in the bar at the top.',
+      'Close any time. Your progress is kept, and Follow along picks up at the first move not done.'])],
+  };
+  return T[key];
+}
+function openInfo(key) {
+  const t = infoText(key);
+  if (!t) return;
+  openSheet(t[0], `<div class="info-body">${t[1]}</div><button class="btn primary full" id="info-ok" style="margin-top:14px">Got it</button>`,
+    body => { $('#info-ok', body).onclick = closeSheet; });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-info]');
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openInfo(b.dataset.info);
+});
+
 
 /* ================================================
    Navigation
@@ -706,7 +770,7 @@ function renderSession() {
     `<option value="${b.level}" ${Number(sel) === b.level ? 'selected' : ''}>${owned.includes(b.level) ? '' : '· '}${b.name}</option>`).join('');
 
   const circuitBtn = s.circuit && s.exercises.length ? `<div class="circuit-start card">
-      <div><strong>⚡ Fat-burn circuit</strong><div class="muted small">${plural(s.exercises.length, 'move')} × ${plural(s.circuit.rounds, 'round')} · at your own pace · about ${circuitMinutes(s)} min</div></div>
+      <div><strong>⚡ Fat-burn circuit</strong> ${infoBtn('circuit')}<div class="muted small">${plural(s.exercises.length, 'move')} × ${plural(s.circuit.rounds, 'round')} · at your own pace · about ${circuitMinutes(s)} min</div></div>
       <button class="btn primary" id="circuit-go">▶ Follow along</button></div>` : '';
   $('#session-exercises').innerHTML = warmupCardHtml(s) + circuitBtn + (s.exercises.length ? s.exercises.map((ex, ei) => {
     const info = D.getExercise(ex.id) || {};
@@ -1020,7 +1084,7 @@ function startCircuit() {
   }
   ov.innerHTML = `
     <div class="fa-wrap">
-      <div class="co-top"><span id="co-round"></span><button class="icon-btn" id="co-stop" aria-label="Close">✕</button></div>
+      <div class="co-top"><span id="co-round"></span><span class="co-top-btns">${infoBtn('circuit')}<button class="icon-btn" id="co-stop" aria-label="Close">✕</button></span></div>
       <div class="fa-steps" id="co-steps"></div>
       <div class="fa-phase" id="co-phase"></div>
       <div class="fa-art"><span class="art-box" id="co-art"></span></div>
@@ -1735,13 +1799,13 @@ function renderSettings() {
   const permText = perm === 'granted' ? 'Allowed on this device.' : perm === 'denied' ? 'Blocked in your browser settings.' : perm === 'unsupported' ? 'Not supported in this browser.' : 'Not allowed yet.';
   $('#settings-form').innerHTML = `
     <div class="settings-section">
-      <h3>You</h3>
+      <h3 class="info-h">You ${infoBtn('you')}</h3>
       <div class="field"><label>Name</label><input class="input" id="set-name" maxlength="20" value="${esc(st.name || '')}" /></div>
       <div class="field"><label>Goal</label><div class="chips">${Object.entries(D.GOALS).map(([k, g]) => `<button class="chip ${p.goal === k ? 'on' : ''}" data-set-goal="${k}">${g.icon} ${g.name}</button>`).join('')}</div></div>
       <div class="field"><label>Level</label><div class="chips">${Object.entries(D.LEVELS).map(([k, l]) => `<button class="chip ${p.level === k ? 'on' : ''}" data-set-level="${k}">${l.name}</button>`).join('')}</div></div>
     </div>
     <div class="settings-section">
-      <h3>Your week</h3>
+      <h3 class="info-h">Your week ${infoBtn('week')}</h3>
       <div class="field"><label>Training days (weekly goal: ${p.trainingDays.length})</label>
         <div class="chips days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${p.trainingDays.includes(i) ? 'on' : ''}" data-set-day="${i}">${DAY_LETTERS[i]}</button>`).join('')}</div></div>
       <div class="field"><label>Strength workouts</label>
@@ -1754,11 +1818,11 @@ function renderSettings() {
       <button class="btn soft full" id="set-away">✈️ Away days</button>
     </div>
     <div class="settings-section" id="set-duo">
-      <h3>👫 Workout partner</h3>
+      <h3 class="info-h">👫 Workout partner ${infoBtn('partner')}</h3>
       <div id="set-duo-body"></div>
     </div>
     <div class="settings-section">
-      <h3>Reminders</h3>
+      <h3 class="info-h">Reminders ${infoBtn('reminders')}</h3>
       <div class="toggle-row"><span>Remind me on training days</span><label class="switch"><input type="checkbox" id="set-rem" ${p.reminderOn ? 'checked' : ''}><span></span></label></div>
       <div class="field"><label>Time</label><input type="time" class="input" id="set-time" value="${esc(p.reminderTime)}" /></div>
       <div class="toggle-row"><span>Tomorrow's plan in the evening</span><label class="switch"><input type="checkbox" id="set-plan" ${p.planOn !== false ? 'checked' : ''}><span></span></label></div>
@@ -1769,14 +1833,14 @@ function renderSettings() {
       <button class="btn soft full" id="set-notif">${perm !== 'granted' ? 'Allow notifications' : App.auth.signedIn ? 'Send a test push to this phone' : 'Send a test notification'}</button>
     </div>
     <div class="settings-section">
-      <h3>Coach</h3>
+      <h3 class="info-h">Coach ${infoBtn('coach')}</h3>
       <div class="chips">
         <button class="chip ${st.motivationStyle !== 'toughLove' ? 'on' : ''}" data-set-style="supportive">🌱 Supportive</button>
         <button class="chip ${st.motivationStyle === 'toughLove' ? 'on' : ''}" data-set-style="toughLove">🔥 Tough love</button>
       </div>
     </div>
     <div class="settings-section">
-      <h3>My bands</h3>
+      <h3 class="info-h">My bands ${infoBtn('bands')}</h3>
       <div class="chips">${D.BANDS.map(b => `<button class="chip ${p.bands.includes(b.level) ? 'on' : ''}" data-set-band="${b.level}">${bandDot(b.level)}${b.name}</button>`).join('')}</div>
     </div>
     <div class="settings-section">
@@ -1784,7 +1848,7 @@ function renderSettings() {
       <button class="btn soft full" id="set-theme">${st.theme === 'light' ? '🌙 Switch to dark mode' : '☀️ Switch to light mode'}</button>
     </div>
     <div class="settings-section">
-      <h3>Cloud sync</h3>
+      <h3 class="info-h">Cloud sync ${infoBtn('sync')}</h3>
       <p class="muted small" style="margin-bottom:10px">${App.auth.signedIn ? '✅ Signed in as ' + esc(App.auth.email) + '. Workouts sync across your devices.' : 'Sign in to back up workouts, sync devices and get reminders with the app closed.'}</p>
       ${App.auth.signedIn
         ? '<button class="btn soft full" id="set-upload">Upload this device\'s data now</button><button class="btn ghost full" style="margin-top:8px" id="set-logout">Sign out</button>'
