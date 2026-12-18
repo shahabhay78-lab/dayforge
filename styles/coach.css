@@ -550,3 +550,13 @@ textarea.input { resize: vertical; min-height: 70px; }
 .fa-btns .btn { height: 54px; font-size: 16px; }
 .fa-btns .btn.ghost { flex: 0 0 34%; }
 .fa-btns .btn.primary { flex: 1; }
+
+/* Rest inside Follow along */
+.fa-rest { display: none; width: 100%; max-width: 340px; margin-top: 12px; padding: 14px; border-radius: 18px; background: var(--warn-bg); border: 1px solid var(--warn); }
+.fa-rest-time { font-family: var(--font-h); font-size: 64px; font-weight: 800; line-height: 1; color: var(--warn); font-variant-numeric: tabular-nums; }
+.fa-bar { height: 8px; border-radius: 99px; background: var(--card-2); overflow: hidden; margin-top: 10px; }
+.fa-bar > div { height: 100%; width: 0; background: var(--warn); transition: width .2s linear; }
+.fa-ov[data-kind="rest"] .fa-rest { display: block; }
+.fa-ov[data-kind="rest"] .fa-log { display: none; }
+.fa-ov[data-kind="rest"] .fa-goal { color: var(--text-2); font-weight: 600; }
+.fa-ov[data-kind="rest"] .fa-art { opacity: .85; }
