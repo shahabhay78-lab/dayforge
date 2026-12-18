@@ -2,6 +2,7 @@
   "name": "DayForge by Abhay",
   "short_name": "DayForge",
   "description": "Your personal fitness coach: home workouts, gym days, quick HIIT, weigh-ins, quick logging, streaks that pause when you're away, and reminders that keep you regular.",
+  "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -12,7 +13,9 @@
     { "platform": "webapp", "url": "https://dayforge-gray.vercel.app/manifest.json" }
   ],
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }

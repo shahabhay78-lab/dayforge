@@ -554,7 +554,7 @@ function renderInstall() {
   const ios = !installEvent && isIOS();
   const manual = !installEvent && !ios;
   const how = ios ? 'Tap the Share button, then <b>Add to Home Screen</b>. It opens full screen and reminders work better.'
-    : manual ? 'Open your browser menu (<b>⋮</b> or <b>≡</b>) and tap <b>Add to home screen</b> or <b>Install app</b>. It opens full screen and reminders work better.'
+    : manual ? 'Your browser adds it, not a button here: tap the <b>⋮</b> menu at the top right, then <b>Add to home screen</b> or <b>Install app</b>. Full steps are in Settings.'
     : 'Open it in one tap, full screen, like a normal app. Reminders work better too.';
   box.innerHTML = `
     <div class="card install-card">
@@ -569,25 +569,47 @@ function renderInstall() {
       </div>
     </div>`;
   const yes = $('#install-yes');
-  if (yes) yes.onclick = async () => {
-    const ev = installEvent; if (!ev) return;
-    installEvent = null;
-    ev.prompt();
-    try {
-      const r = await ev.userChoice;
-      if (r && r.outcome === 'accepted') setInstallInfo({ installed: true });
-      else setInstallInfo({ snoozeUntil: Date.now() + 14 * 864e5 });
-    } catch (e) {}
-    renderInstall();
-  };
+  if (yes) yes.onclick = () => promptInstall(() => { renderInstall(); renderInstallSettings(); });
   $('#install-later').onclick = () => { setInstallInfo({ snoozeUntil: Date.now() + 14 * 864e5 }); renderInstall(); };
+}
+const INSTALL_STEPS_ANDROID = '<ol class="install-steps"><li>In Chrome, tap the <b>⋮</b> menu at the top right.</li><li>Tap <b>Add to home screen</b> (some phones say <b>Install app</b>).</li><li>Tap <b>Install</b> or <b>Add</b>. The DayForge icon appears on your home screen.</li></ol><p class="muted small">Don\'t see it in the menu? DayForge may already be on this phone: look for its icon in your app list. Incognito tabs never show it.</p>';
+const INSTALL_STEPS_IOS = '<ol class="install-steps"><li>In Safari, tap the <b>Share</b> button.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li></ol>';
+async function promptInstall(after) {
+  const ev = installEvent; if (!ev) return;
+  installEvent = null;
+  ev.prompt();
+  try {
+    const r = await ev.userChoice;
+    if (r && r.outcome === 'accepted') setInstallInfo({ installed: true });
+    else setInstallInfo({ snoozeUntil: Date.now() + 14 * 864e5 });
+  } catch (e) {}
+  if (after) after();
+}
+function renderInstallSettings() {
+  const box = $('#set-install-box');
+  if (!box) return;
+  if (runningInstalled()) {
+    box.innerHTML = '<p class="muted small">✅ You\'re using the home screen app.</p>';
+    return;
+  }
+  if (!installEvent && installInfo().installed) {
+    box.innerHTML = '<p class="muted small">✅ DayForge is on this phone. Open it from its icon for full screen and better reminders.</p>';
+    return;
+  }
+  if (installEvent) {
+    box.innerHTML = '<p class="muted small" style="margin-bottom:10px">Open DayForge in one tap, full screen, with better reminders.</p><button class="btn primary full" id="set-install">📲 Add to home screen</button>';
+    $('#set-install').onclick = () => promptInstall(() => { renderInstallSettings(); renderInstall(); });
+    return;
+  }
+  box.innerHTML = (isIOS() ? INSTALL_STEPS_IOS : INSTALL_STEPS_ANDROID);
 }
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   installEvent = e;
   if (!installInfo().installed) renderInstall();
+  renderInstallSettings();
 });
-window.addEventListener('appinstalled', () => { installEvent = null; setInstallInfo({ installed: true }); renderInstall(); });
+window.addEventListener('appinstalled', () => { installEvent = null; setInstallInfo({ installed: true }); renderInstall(); renderInstallSettings(); });
 
 // Your training program: phase, progress to the next one, today's numbers.
 function programCardHtml(p) {
@@ -2061,6 +2083,10 @@ function renderSettings() {
       <button class="btn soft full" id="set-theme">${st.theme === 'light' ? '🌙 Switch to dark mode' : '☀️ Switch to light mode'}</button>
     </div>
     <div class="settings-section">
+      <h3 class="info-h"><span class="sec-ico">📲</span>App on your home screen</h3>
+      <div id="set-install-box"></div>
+    </div>
+    <div class="settings-section">
       <h3 class="info-h"><span class="sec-ico">☁️</span>Cloud sync ${infoBtn('sync')}</h3>
       <p class="muted small" style="margin-bottom:10px">${App.auth.signedIn ? '✅ Signed in as ' + esc(App.auth.email) + '. Workouts sync across your devices.' : 'Sign in to back up workouts, sync devices and get reminders with the app closed.'}</p>
       ${App.auth.signedIn
@@ -2106,6 +2132,7 @@ function renderSettings() {
     });
   };
   $('#set-away').onclick = () => openAwaySheet();
+  renderInstallSettings();
   const body = { height: p.height, age: p.age, sex: p.sex || '' };
   const saveBody = () => {
     const ok = bodyFieldsRead(body, 'set');
