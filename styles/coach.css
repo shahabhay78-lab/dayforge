@@ -902,3 +902,29 @@ body.theme-light .sheet { background: var(--bg); }
 /* Home screen install steps (Settings) */
 .install-steps{margin:0 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.45}
 .install-steps b{font-weight:600}
+
+/* Tabs and tiles (Dec 18): less scrolling */
+.seg-tabs {
+  position: sticky; top: 0; z-index: 5; display: flex; gap: 4px; padding: 4px;
+  margin: 0 0 14px; background: var(--card-2); border: 1px solid var(--border); border-radius: 14px;
+}
+body:not(.theme-light) .seg-tabs { background: var(--card); }
+.seg-tab {
+  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 9px 4px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2);
+  font: 600 13px/1.1 var(--font-b, Inter, system-ui, sans-serif); white-space: nowrap; cursor: pointer;
+}
+.seg-tab span { font-size: 14px; }
+.seg-tab.on { background: var(--btn-bg); color: var(--btn-fg); }
+.seg-tab:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
+.tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.tile-grid > .card { margin: 0; }
+.tile-grid > .hidden + .tile, .tile-grid > .tile:only-child { grid-column: 1 / -1; }
+.card.tile { display: flex; flex-direction: column; gap: 4px; padding: 14px; }
+.tile-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.tile-num { font-family: var(--font-h); font-size: 26px; font-weight: 700; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+.tile-num small { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.tile-sub { font-size: 12px; color: var(--text-2); min-height: 16px; }
+.card.tile .progress { margin: 6px 0 8px; }
+.card.tile .progress.tile-empty { opacity: .5; }
+.card.tile .btn { margin-top: auto; }
