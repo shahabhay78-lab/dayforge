@@ -22,7 +22,7 @@
     push: { name: 'Chest, shoulders & triceps', icon: '🫸' },
     pull: { name: 'Back & biceps',              icon: '🫷' },
     core: { name: 'Core',                       icon: '🧱' },
-    cardio: { name: 'Fat-burn (no band)',       icon: '⚡' },
+    cardio: { name: 'Fat-burn (no equipment)',  icon: '⚡' },
   };
 
   // Three styles of training. Every exercise and routine belongs to one.
@@ -236,13 +236,13 @@
 
   // Coach profile choices.
   const GOALS = {
-    strength: { name: 'Build strength', icon: '🏋️', reps: [8, 12],  rest: 75, desc: 'Heavier bands, fewer reps.' },
-    tone:     { name: 'Tone up & lose fat', icon: '🔥', reps: [12, 15], rest: 45, desc: 'Moderate bands, more reps, short rests.' },
+    strength: { name: 'Build strength', icon: '🏋️', reps: [8, 12],  rest: 75, desc: 'Heavier weight or bands, fewer reps.' },
+    tone:     { name: 'Tone up & lose fat', icon: '🔥', reps: [12, 15], rest: 45, desc: 'Moderate weight, more reps, short rests.' },
     active:   { name: 'Stay fit & mobile', icon: '🌿', reps: [10, 15], rest: 60, desc: 'Steady sessions that keep you moving.' },
   };
 
   const LEVELS = {
-    new:       { name: 'New to bands',       sets: 2, desc: 'Start light, learn the moves.' },
+    new:       { name: 'New to working out', sets: 2, desc: 'Start light, learn the moves.' },
     returning: { name: 'Getting back into it', sets: 2, desc: 'Ease back in, build up over a few weeks.' },
     regular:   { name: 'Already training',   sets: 3, desc: 'Full sessions from day one.' },
   };

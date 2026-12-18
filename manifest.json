@@ -1,7 +1,7 @@
 {
   "name": "DayForge by Abhay",
   "short_name": "DayForge",
-  "description": "Your personal fitness coach: band workouts at home, gym days, quick HIIT, weigh-ins, quick logging, streaks that pause when you're away, and reminders that keep you regular.",
+  "description": "Your personal fitness coach: home workouts, gym days, quick HIIT, weigh-ins, quick logging, streaks that pause when you're away, and reminders that keep you regular.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
