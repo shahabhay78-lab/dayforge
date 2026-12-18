@@ -2107,10 +2107,6 @@ function renderSettings() {
       <div class="field" style="margin-top:4px"><label>Daily steps goal</label><input class="input" id="set-steps" type="number" inputmode="numeric" min="1000" max="50000" step="500" value="${esc(p.stepGoal || 10000)}" /></div>
       <button class="btn soft full" id="set-away">✈️ Away days</button>
     </div>
-    <div class="settings-section" id="set-duo" data-tab="app">
-      <h3 class="info-h"><span class="sec-ico">👫</span>Workout partner ${infoBtn('partner')}</h3>
-      <div id="set-duo-body"></div>
-    </div>
     <div class="settings-section" data-tab="alerts">
       <h3 class="info-h"><span class="sec-ico">🔔</span>Reminders ${infoBtn('reminders')}</h3>
       <div class="toggle-row"><span>Remind me on training days</span><label class="switch"><input type="checkbox" id="set-rem" ${p.reminderOn ? 'checked' : ''}><span></span></label></div>
@@ -2119,7 +2115,7 @@ function renderSettings() {
       <div class="field"><label>Plan notification time</label><input type="time" class="input" id="set-plan-time" value="${esc(p.planTime || '19:00')}" /></div>
       <p class="muted small" style="margin:2px 0 12px">From 4 PM, tomorrow's workout shows at the top of Home. You get one notification with it at this time.</p>
       <div class="toggle-row"><span>Timer sounds (countdown beeps)</span><label class="switch"><input type="checkbox" id="set-sound" ${Notifications.soundOn() ? 'checked' : ''}><span></span></label></div>
-      <p class="muted small" style="margin:6px 0 10px">Notifications: ${permText} Reminders with the app closed need you signed in below.</p>
+      <p class="muted small" style="margin:6px 0 10px">Notifications: ${permText} Reminders with the app closed need you signed in under App, Cloud sync.</p>
       <button class="btn soft full" id="set-notif">${perm !== 'granted' ? 'Allow notifications' : App.auth.signedIn ? 'Send a test push to this phone' : 'Send a test notification'}</button>
     </div>
     <div class="settings-section" data-tab="you">
@@ -2147,6 +2143,10 @@ function renderSettings() {
       ${App.auth.signedIn
         ? '<button class="btn soft full" id="set-upload">Upload this device\'s data now</button><button class="btn ghost full" style="margin-top:8px" id="set-logout">Sign out</button>'
         : '<button class="btn primary full" id="set-login">Sign in with Google</button>'}
+    </div>
+    <div class="settings-section" id="set-duo" data-tab="app">
+      <h3 class="info-h"><span class="sec-ico">👫</span>Workout partner ${infoBtn('partner')}</h3>
+      <div id="set-duo-body"></div>
     </div>
     <p class="muted small" data-tab="app" style="text-align:center;margin:10px 0 20px">DayForge by Abhay · home, gym and HIIT coach</p>`;
 
@@ -2466,7 +2466,7 @@ function renderDuoSettings() {
   if (!body) return;
   const privacy = '<p class="muted small" style="margin-top:10px">Only weekly counts, streaks, daily step totals and the name of your last workout are shared. Sets, weights and notes stay private. Away days protect each of your streaks.</p>';
   if (!App.auth.signedIn) {
-    body.innerHTML = '<p class="muted small">Sign in with Google under Cloud sync first. Each of you needs your own phone and your own Google sign-in.</p>' + privacy;
+    body.innerHTML = '<p class="muted small">Sign in with Google under Cloud sync above first. Each of you needs your own phone and your own Google sign-in.</p>' + privacy;
     return;
   }
   body.innerHTML = '<p class="muted small">Loading…</p>';
