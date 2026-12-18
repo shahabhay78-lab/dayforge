@@ -1831,7 +1831,7 @@ function renderProgress() {
     const hgt = w.awayDays === 7 ? 30 : Math.max(4, w.daysWorked / maxV * 100);
     return `<div class="wbar ${cls}" title="Week of ${prettyDate(w.start)}: ${w.daysWorked}/${w.target}"><div class="bar" style="height:${hgt}%"></div><small>${new Date(w.start + 'T00:00:00').getDate()}</small></div>`;
   }).join('');
-  $('#progress-weeks-note').textContent = 'Purple: goal hit. Blue: whole week away. Each bar starts on a Monday.';
+  $('#progress-weeks-note').textContent = 'Solid bar: goal hit. Light blue: whole week away. Each bar starts on a Monday.';
 
   $('#progress-milestones').innerHTML = D.MILESTONES.slice(0, 10).map(m =>
     `<div class="badge ${all.workouts >= m ? 'on' : ''}"><b>${m}</b>${m === 1 ? 'first' : 'workouts'}</div>`).join('');

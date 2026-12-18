@@ -872,6 +872,7 @@ body:not(.theme-light) .card.hero .btn.primary::after { color: var(--ink); }
 .ex-card.all-done .ex-sets-done { color: var(--text); }
 .set-row.done { background: rgba(var(--lime-rgb), .22); }
 .set-row.done .set-num { color: var(--text); }
+.check.on { background: var(--lime); border-color: var(--lime); color: var(--ink); }
 .rest-timer { background: var(--ink) !important; color: #fff; border: none; }
 .rest-fill { background: rgba(var(--lime-rgb), .28) !important; }
 .rest-timer button { color: var(--lime) !important; }
