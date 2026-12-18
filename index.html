@@ -8,11 +8,11 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <meta name="theme-color" content="#5B72E8" />
+  <meta name="theme-color" content="#15171C" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles/coach.css?v=38" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles/coach.css?v=39" />
 </head>
 <body>
 
@@ -43,19 +43,20 @@
 <!-- HOME -->
 <section id="screen-home" class="screen with-nav">
   <div class="wrap">
-    <header class="topbar">
-      <div>
-        <p class="eyebrow" id="home-date"></p>
-        <h1 id="home-greeting">Hi</h1>
-      </div>
-      <div class="streak-chip" id="home-streak" title="Weeks in a row you hit your goal">🔥 0</div>
-    </header>
+    <div class="home-band">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow" id="home-date"></p>
+          <h1 id="home-greeting">Hi</h1>
+        </div>
+        <div class="streak-chip" id="home-streak" title="Weeks in a row you hit your goal">0<small>week streak</small></div>
+      </header>
+      <div id="home-week"></div>
+    </div>
     <div id="home-plan"></div>
     <div id="home-resume"></div>
     <div id="home-install"></div>
     <div id="home-today"></div>
-    <h2 class="sec-title">Your week</h2>
-    <div class="card" id="home-week"></div>
     <div id="home-program"></div>
     <div id="home-duo"></div>
     <h2 class="sec-title">Daily tracking</h2>
@@ -158,12 +159,12 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script type="module" src="js/firebase.js?v=38"></script>
-<script src="js/storage.js?v=38"></script>
-<script src="js/workout-data.js?v=38"></script>
-<script src="js/coach-logic.js?v=38"></script>
-<script src="js/notifications.js?v=38"></script>
-<script src="js/exercise-art.js?v=38"></script>
-<script src="js/coach.js?v=38"></script>
+<script type="module" src="js/firebase.js?v=39"></script>
+<script src="js/storage.js?v=39"></script>
+<script src="js/workout-data.js?v=39"></script>
+<script src="js/coach-logic.js?v=39"></script>
+<script src="js/notifications.js?v=39"></script>
+<script src="js/exercise-art.js?v=39"></script>
+<script src="js/coach.js?v=39"></script>
 </body>
 </html>

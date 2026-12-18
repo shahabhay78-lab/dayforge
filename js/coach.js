@@ -292,7 +292,7 @@ async function init() {
 function applyTheme(theme) {
   document.body.classList.toggle('theme-light', theme === 'light');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'light' ? '#F6F8FC' : '#0D1117';
+  if (meta) meta.content = theme === 'light' ? '#F2F3F5' : '#0F1115';
 }
 
 /* ================================================
@@ -662,7 +662,7 @@ function renderHome() {
   $('#home-greeting').textContent = `${hello}, ${st.name || 'friend'}`;
   $('#home-date').textContent = prettyDate(t, { weekday: 'long', day: 'numeric', month: 'long' });
   const chip = $('#home-streak');
-  chip.textContent = `🔥 ${streak} wk`;
+  chip.innerHTML = `${streak}<small>week streak</small>`;
   chip.classList.toggle('on', streak > 0);
   chip.title = `${plural(streak, 'week')} in a row hitting your goal`;
 
