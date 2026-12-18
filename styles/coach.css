@@ -928,3 +928,40 @@ body:not(.theme-light) .seg-tabs { background: var(--card); }
 .card.tile .progress { margin: 6px 0 8px; }
 .card.tile .progress.tile-empty { opacity: .5; }
 .card.tile .btn { margin-top: auto; }
+
+/* ---- Animated splash (Dec 18) ---- */
+#screen-splash { background: var(--bg); }
+.splash { display: flex; flex-direction: column; align-items: center; }
+.splash-mark { width: 112px; height: 112px; margin-bottom: 22px; overflow: visible; }
+.splash-mark .sm-track { fill: none; stroke: var(--card-2); stroke-width: 36; }
+.splash-mark .sm-ring {
+  fill: none; stroke: var(--lime); stroke-width: 36; stroke-linecap: round;
+  stroke-dasharray: 880 1056; stroke-dashoffset: 880;
+  animation: smRing .75s var(--ease) .05s forwards;
+}
+.splash-mark .sm-bolt {
+  fill: var(--lime); transform-box: fill-box; transform-origin: center;
+  opacity: 0; transform: scale(.3) rotate(-12deg);
+  animation: smBolt .5s cubic-bezier(.3,1.6,.5,1) .45s forwards, smFlash .6s ease-out 1s;
+}
+.splash-word { font-family: var(--font-h); font-size: 42px; font-weight: 700; letter-spacing: -.03em; display: flex; }
+.splash-word span {
+  display: inline-block; opacity: 0; transform: translateY(14px);
+  animation: smUp .45s var(--ease) forwards; animation-delay: calc(.55s + var(--i) * .04s);
+}
+.splash-word span:nth-child(n+4) { color: var(--lime); }
+.splash .byline, .splash .tagline { opacity: 0; animation: smFade .4s ease-out .95s forwards; }
+.splash-bar { width: 120px; height: 4px; border-radius: 4px; background: var(--card-2); margin-top: 22px; overflow: hidden; opacity: 0; animation: smFade .2s ease-out 1s forwards; }
+.splash-bar > div { height: 100%; width: 0; background: var(--lime); border-radius: 4px; animation: smFill .6s var(--ease) 1.05s forwards; }
+body.theme-light .splash-word span:nth-child(n+4) { color: var(--ink); text-decoration: underline; text-decoration-color: var(--lime); text-decoration-thickness: 5px; text-underline-offset: 6px; }
+body.theme-light .splash-mark .sm-track { stroke: #E3E5E8; }
+body.theme-light .splash-mark { background: var(--ink); border-radius: 26px; padding: 10px; }
+@keyframes smRing { to { stroke-dashoffset: 0; } }
+@keyframes smBolt { to { opacity: 1; transform: none; } }
+@keyframes smFlash { 30% { filter: drop-shadow(0 0 18px rgba(var(--lime-rgb), .9)); } }
+@keyframes smUp { to { opacity: 1; transform: none; } }
+@keyframes smFade { to { opacity: 1; } }
+@keyframes smFill { to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .splash-mark .sm-ring, .splash-mark .sm-bolt, .splash-word span, .splash .byline, .splash .tagline, .splash-bar, .splash-bar > div { animation: none; opacity: 1; transform: none; stroke-dashoffset: 0; width: 100%; }
+}
