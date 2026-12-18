@@ -439,6 +439,67 @@ function finishSetup() {
 /* ================================================
    Home
 ================================================ */
+/* ================================================
+   Add to home screen card
+   Shows only in a browser tab. Never in the installed app, never once the
+   app was installed from this phone, and not for 14 days after "Not now".
+   Kept on this device only (no df_ prefix, so it doesn't sync).
+   ================================================ */
+const INSTALL_KEY = 'dayforge.install';
+let installEvent = null;
+function installInfo() { try { return JSON.parse(localStorage.getItem(INSTALL_KEY)) || {}; } catch (e) { return {}; } }
+function setInstallInfo(x) { try { localStorage.setItem(INSTALL_KEY, JSON.stringify(Object.assign(installInfo(), x))); } catch (e) {} }
+function runningInstalled() {
+  const mm = q => window.matchMedia && window.matchMedia(q).matches;
+  return mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)') || mm('(display-mode: minimal-ui)') || navigator.standalone === true;
+}
+function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function installCardWanted() {
+  if (runningInstalled()) { setInstallInfo({ installed: true }); return false; }
+  const info = installInfo();
+  if (info.installed) return false;
+  if (info.snoozeUntil && Date.now() < info.snoozeUntil) return false;
+  // Chrome only offers the install event when the app isn't on the phone yet.
+  return !!installEvent || isIOS();
+}
+function renderInstall() {
+  const box = $('#home-install');
+  if (!box) return;
+  if (!installCardWanted()) { box.innerHTML = ''; return; }
+  const ios = !installEvent;
+  box.innerHTML = `
+    <div class="card install-card">
+      <div class="install-ico">📲</div>
+      <div class="install-body">
+        <strong>Add DayForge to your home screen</strong>
+        <span>${ios ? 'Tap the Share button, then <b>Add to Home Screen</b>. It opens full screen and reminders work better.' : 'Open it in one tap, full screen, like a normal app. Reminders work better too.'}</span>
+        <div class="install-actions">
+          ${ios ? '' : '<button class="btn primary small" id="install-yes">Add to home screen</button>'}
+          <button class="btn ghost small" id="install-later">Not now</button>
+        </div>
+      </div>
+    </div>`;
+  const yes = $('#install-yes');
+  if (yes) yes.onclick = async () => {
+    const ev = installEvent; if (!ev) return;
+    installEvent = null;
+    ev.prompt();
+    try {
+      const r = await ev.userChoice;
+      if (r && r.outcome === 'accepted') setInstallInfo({ installed: true });
+      else setInstallInfo({ snoozeUntil: Date.now() + 14 * 864e5 });
+    } catch (e) {}
+    renderInstall();
+  };
+  $('#install-later').onclick = () => { setInstallInfo({ snoozeUntil: Date.now() + 14 * 864e5 }); renderInstall(); };
+}
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installEvent = e;
+  if (!installInfo().installed) renderInstall();
+});
+window.addEventListener('appinstalled', () => { installEvent = null; setInstallInfo({ installed: true }); renderInstall(); });
+
 function renderHome() {
   App._day = today();
   const t     = today();
@@ -461,6 +522,7 @@ function renderHome() {
   chip.title = `${plural(streak, 'week')} in a row hitting your goal`;
 
   renderPlan(t, p, ws, aw);
+  renderInstall();
   renderSteps();
   renderWeightCard();
   renderDuo();

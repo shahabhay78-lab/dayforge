@@ -708,3 +708,11 @@ body.theme-light .bottom-nav { background: #fff; box-shadow: 0 -4px 16px rgba(15
 /* Sheets */
 body.theme-light .sheet { background: var(--bg); }
 .group-label { color: var(--text); font-size: 13px; }
+
+/* Add to home screen card (Dec 18) */
+.install-card { display: flex; gap: 14px; align-items: flex-start; border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); }
+.install-ico { font-size: 26px; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--brand) 14%, transparent); flex: none; }
+.install-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.install-body strong { font-size: 16px; }
+.install-body > span { font-size: 14px; color: var(--text-2); line-height: 1.4; }
+.install-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
