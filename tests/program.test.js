@@ -54,4 +54,53 @@ assert.deepStrictEqual(L.rotationFor({ goal: 'tone', trainingDays: days3, circui
 assert.strictEqual(L.circuitsPerWeek({ goal: 'strength', trainingDays: days5 }), 0);
 assert.strictEqual(L.circuitsPerWeek({ goal: 'tone', trainingDays: days5 }), 2);
 assert.deepStrictEqual(L.rotationFor({ goal: 'active', trainingDays: days5 }), ['upper', 'lower', 'circuit', 'full', 'full']);
+
+// How it felt changes the next workout.
+const felt = (...feels) => logged(feels.length).map((w, i) => Object.assign(w, { feel: feels[i] }));
+const reg = { level: 'regular', goal: 'tone' };
+const base = L.programFor(reg, felt('good'), D);
+assert.deepStrictEqual(base.reps, [15, 20]);
+assert.strictEqual(base.notes.length, 0);
+const tough1 = L.programFor(reg, felt('good', 'tough'), D);
+assert.deepStrictEqual(tough1.reps, [13, 18]);
+assert.strictEqual(tough1.rest, base.rest + 15);
+assert.strictEqual(tough1.circuitLevel, 'returning');
+assert.ok(!tough1.easier);
+const tough2 = L.programFor(reg, felt('tough', 'tough'), D);
+assert.ok(tough2.easier);
+assert.strictEqual(tough2.sets, base.sets - 1);
+assert.ok(L.programMoves(D.getRoutine('circuit_b'), tough2, D).includes('mountain_climber_bw'));
+const easy1 = L.programFor(reg, felt('tough', 'easy'), D);
+assert.deepStrictEqual(easy1.reps, [17, 22]);
+assert.strictEqual(easy1.feelStreak, 1);
+assert.strictEqual(easy1.sets, base.sets);
+const easy2 = L.programFor(reg, felt('easy', 'easy'), D);
+assert.strictEqual(easy2.sets, base.sets + 1);
+// The data itself is never changed.
+assert.deepStrictEqual(D.PRESCRIPTION.tone.perform.reps, [15, 20]);
+// A workout that was opened but not done doesn't count as a feel.
+assert.strictEqual(L.lastFeel(felt('tough').concat([{ date: '2026-12-01', feel: 'easy', exercises: [] }])).feel, 'tough');
+
+// Body: jump-free from BMI 30 or age 55, easier from BMI 35 or age 65.
+assert.strictEqual(L.bodyCare({ height: 175 }, 75).care, null);
+assert.strictEqual(L.bodyCare({ height: 170 }, 90).care, 'low');      // BMI 31.1
+assert.strictEqual(L.bodyCare({ height: 165 }, 100).care, 'gentle');  // BMI 36.7
+assert.strictEqual(L.bodyCare({ age: 58 }, null).care, 'low');
+assert.strictEqual(L.bodyCare({ age: 70 }, null).care, 'gentle');
+assert.strictEqual(L.bodyCare({}, 120).care, null);                   // no height, no guess
+const heavy = L.programFor({ level: 'regular', goal: 'tone', height: 170 }, [], D, { weight: 90 });
+assert.ok(heavy.lowImpact);
+assert.strictEqual(heavy.circuitLevel, 'returning');
+const movesB = L.programMoves(D.getRoutine('circuit_b'), heavy, D);
+['high_knees', 'jump_squat', 'burpee', 'skater'].forEach(id => assert.ok(!movesB.includes(id), id));
+assert.deepStrictEqual(movesB.slice(0, 4), ['power_march', 'bw_squat', 'step_jack', 'lateral_lunge']);
+const quick = L.programMoves(D.getRoutine('hiit_quick'), heavy, D);
+assert.strictEqual(new Set(quick).size, quick.length);
+const veryHeavy = L.programFor({ level: 'regular', goal: 'tone', height: 165 }, felt('easy', 'easy'), D, { weight: 100 });
+assert.strictEqual(veryHeavy.circuitLevel, 'new');   // easy sessions don't override the cap
+assert.ok(veryHeavy.easier);
+assert.strictEqual(veryHeavy.hintShift, 0);
+assert.ok(L.programMoves(D.getRoutine('upper_a') || D.ROUTINES[0], veryHeavy, D).length > 0);
+// New moves exist with targets.
+['step_jack', 'power_march'].forEach(id => assert.ok(D.getExercise(id) && D.targetReps(id, 'new') > 0, id));
 console.log('program tests passed');

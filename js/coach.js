@@ -45,7 +45,11 @@ function goalCount() { return (profile().trainingDays || []).length || 3; }
 function workouts() { return Storage.getAllWorkouts(); }
 function away()     { return Storage.getAway(); }
 // Where you are in your training program: phase, sets, reps, rest.
-function prog() { return L.programFor(profile(), workouts(), D); }
+function latestKg() {
+  const list = Storage.getWeights().filter(w => Number(w.kg) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
+  return list.length ? Number(list[list.length - 1].kg) : null;
+}
+function prog() { return L.programFor(profile(), workouts(), D, { weight: latestKg() }); }
 // A workout in progress keeps the reps and rest it started with.
 function sessionRx() { return (App.session && App.session.rx) || null; }
 function repRange() { const r = sessionRx(); return r && r.reps ? r.reps : prog().reps; }
@@ -67,12 +71,16 @@ function setsText(routine) {
 // The trainer's line for today's session.
 function coachNote(p) {
   const ph = D.PHASES[p.phase];
-  return `${ph.icon} ${ph.name} phase · ${p.reps[0]}–${p.reps[1]} reps · ${p.tempo}. ${p.effort}`;
+  const why = (p.notes || []).length ? ' ' + p.notes.join(' ') : '';
+  return `${ph.icon} ${ph.name} phase · ${p.reps[0]}–${p.reps[1]} reps · ${p.tempo}. ${p.effort}${why}`;
 }
-function defaultBand() {
+function defaultBand(exId) {
   const owned = (profile().bands || [3]).slice().sort((a, b) => a - b);
   if (!owned.length) return 3;
-  return owned[Math.floor((owned.length - 1) / 2)];
+  let i = Math.floor((owned.length - 1) / 2);
+  const ex = exId && D.getExercise(exId);
+  if (ex && profile().sex === 'f' && (ex.group === 'push' || ex.group === 'pull')) i = Math.max(0, i - 1);
+  return owned[i];
 }
 function bandLabel(level) { const b = D.getBand(level); return b.name; }
 function isTimed(ex) { return !!ex && (ex.unit === 'sec' || D.isTimed(ex.id || ex)); }
@@ -180,7 +188,7 @@ function infoText(key) {
     you: ['Goal and level', `<p>DayForge runs your training like a personal trainer, in three phases. You're in <b>${D.PHASES[pr.phase].name}</b>: ${pr.sets} sets on the main moves, ${pr.reps[0]} to ${pr.reps[1]} reps, ${pr.rest}s rest.</p>${li([
       '<b>Foundation:</b> easier versions (like incline push-ups), up to 5 moves, 2 sets. Learn the form.',
       '<b>Build:</b> full versions, up to 6 moves, 3 sets, weight or band going up.',
-      '<b>Perform:</b> every move, extra sets on the first two, at your goal\'s intensity.'])}<p>Your <b>level</b> sets where you start. New to working out moves on after 8 and 20 workouts, getting back into it after 4 and 12, already training starts at Perform.</p><p>Your <b>goal</b> sets reps, rest and your week: strength keeps more lifting days, tone up and lose fat adds circuits from 3 days a week.</p>`],
+      '<b>Perform:</b> every move, extra sets on the first two, at your goal\'s intensity.'])}<p>Your <b>level</b> sets where you start. New to working out moves on after 8 and 20 workouts, getting back into it after 4 and 12, already training starts at Perform.</p><p>Your <b>goal</b> sets reps, rest and your week: strength keeps more lifting days, tone up and lose fat adds circuits from 3 days a week.</p><p><b>How it felt</b> changes the next workout. Tough: fewer sets, fewer reps, more rest, and easier versions after two tough ones in a row. Easy: more reps and less rest, and an extra set after two easy ones.</p><p><b>About you</b> (height, age, sex) is optional. With your latest weigh-in it keeps cardio jump-free if your BMI is 30 or more or you're 55 or older, and adds easier moves and longer rest from a BMI of 35 or age 65. It's never shown to your partner.</p>`],
     week: ['Your week', li([
       '<b>Training days</b> set your weekly goal. Your streak counts the weeks in a row where you hit it.',
       '<b>Strength workouts</b> picks bands, gym or a mix for strength days.',
@@ -300,6 +308,7 @@ function startSetup() {
       goal: p.goal, level: p.level, trainingDays: p.trainingDays.slice(),
       reminderOn: p.reminderOn, reminderTime: p.reminderTime,
       style: st.motivationStyle || 'supportive', bands: p.bands.slice(), strength: p.strength || 'band',
+      height: p.height || '', age: p.age || '', sex: p.sex || '', kg: latestKg() || '',
     },
   };
   show('setup');
@@ -311,6 +320,39 @@ const STRENGTH_CHOICES = [
   { id: 'gym',  icon: '🏋️', name: 'At the gym', desc: 'Push, pull and leg days with dumbbells, barbells, cables and machines.' },
   { id: 'mix',  icon: '🔀', name: 'Both', desc: 'Takes turns: a home band session, then a gym session, for each kind of day.' },
 ];
+
+// Height, age, sex and weight fields, shared by setup and Settings.
+const SEXES = [['f', 'Woman'], ['m', 'Man'], ['', 'Prefer not to say']];
+function bodyFieldsHtml(d, px) {
+  return `
+      <div class="body-grid">
+        <div class="field"><label>Height (cm)</label><input class="input" id="${px}-height" type="number" inputmode="numeric" min="120" max="230" placeholder="e.g. 170" value="${esc(d.height || '')}" /></div>
+        <div class="field"><label>Age</label><input class="input" id="${px}-age" type="number" inputmode="numeric" min="13" max="100" placeholder="e.g. 30" value="${esc(d.age || '')}" /></div>
+        ${px === 'su' ? `<div class="field"><label>Weight today (kg)</label><input class="input" id="su-kg" type="number" step="0.1" inputmode="decimal" min="30" max="300" placeholder="e.g. 75" value="${esc(d.kg || '')}" /></div>` : ''}
+      </div>
+      <div class="field"><label>Sex</label><div class="chips">${SEXES.map(([k, n]) => `<button class="chip ${(d.sex || '') === k ? 'on' : ''}" data-${px}-sex="${k}">${n}</button>`).join('')}</div></div>`;
+}
+function bodyFieldsMount(d, px) {
+  $$(`[data-${px}-sex]`).forEach(b => b.onclick = () => {
+    d.sex = b.getAttribute(`data-${px}-sex`);
+    $$(`[data-${px}-sex]`).forEach(x => x.classList.toggle('on', x === b));
+    if (d.onSex) d.onSex();
+  });
+}
+function bodyFieldsRead(d, px) {
+  const num = id => { const el = $('#' + id); const v = el ? el.value.trim() : ''; return v === '' ? '' : Number(v); };
+  const h = num(px + '-height'), a = num(px + '-age');
+  if (h !== '' && !(h >= 120 && h <= 230)) return 'Height should be between 120 and 230 cm.';
+  if (a !== '' && !(a >= 13 && a <= 100)) return 'Age should be between 13 and 100.';
+  d.height = h === '' ? '' : Math.round(h);
+  d.age = a === '' ? '' : Math.round(a);
+  if (px === 'su') {
+    const k = num('su-kg');
+    if (k !== '' && !(k >= 30 && k <= 300)) return 'Weight should be between 30 and 300 kg.';
+    d.kg = k === '' ? '' : Math.round(k * 10) / 10;
+  }
+  return true;
+}
 
 const SETUP_STEPS = [
   { // 0 name
@@ -345,6 +387,15 @@ const SETUP_STEPS = [
         </button>`).join('')}`,
     mount: d => $$('[data-level]').forEach(b => b.onclick = () => { d.level = b.dataset.level; renderSetupStep(); }),
     read: () => true,
+  },
+  { // 2b about you (optional)
+    render: d => `
+      <div class="setup-icon">🧍</div>
+      <h2>A bit about you</h2>
+      <p class="lead">Optional. I use it to keep moves safe for your joints, like jump-free cardio when that's kinder on knees. It stays with your account and is never shown to your partner.</p>
+      ${bodyFieldsHtml(d, 'su')}`,
+    mount: d => bodyFieldsMount(d, 'su'),
+    read: d => bodyFieldsRead(d, 'su'),
   },
   { // 3 days
     render: d => `
@@ -451,7 +502,9 @@ function finishSetup() {
     setupDone: true, goal: d.goal, level: d.level, trainingDays: d.trainingDays,
     reminderOn: d.reminderOn, reminderTime: d.reminderTime, bands: d.bands.length ? d.bands : [2, 3, 4],
     strength: d.strength || 'band',
+    height: d.height || null, age: d.age || null, sex: d.sex || null,
   });
+  if (d.kg && d.kg !== latestKg()) Storage.logWeight(today(), d.kg);
   if (d.reminderOn) Notifications.requestPermission().then(() => scheduleReminder());
   show('home');
 }
@@ -561,6 +614,7 @@ function programCardHtml(p) {
       <div><b>${p.reps[0]}–${p.reps[1]}</b><small>reps</small></div>
       <div><b>${p.rest}s</b><small>rest</small></div>
     </div>
+    ${(p.notes || []).length ? `<div class="prog-adjust">🎚️ <span><b>Next workout:</b> ${esc(p.notes.join(' '))}</span></div>` : ''}
     <p class="prog-next">${nextLine}</p>
   </div>`;
 }
@@ -776,7 +830,10 @@ function openRoutinePicker(past) {
 ================================================ */
 function newSet(exId, index) {
   const last = L.lastSetsFor(exId, workouts(), null, D.unitOf);
-  const ref  = last ? (last.sets[index] || last.sets[last.sets.length - 1]) : null;
+  const raw  = last ? (last.sets[index] || last.sets[last.sets.length - 1]) : null;
+  const shift = prog().hintShift || 0;
+  const step = D.isTimed(exId) ? 5 : 2;
+  const ref  = raw && shift && Number(raw.reps) > 0 ? Object.assign({}, raw, { reps: Math.max(1, Number(raw.reps) + shift * step) }) : raw;
   if (D.isTimed(exId)) {
     // Holds: aim for last time's seconds, or the coach's target for your level.
     return { reps: '', hint: ref ? ref.reps : D.holdSecs(exId, prog().circuitLevel), band: 0, done: false };
@@ -790,7 +847,7 @@ function newSet(exId, index) {
     // Gym move: start from last time's weight and reps.
     return { reps: '', hint: ref ? ref.reps : repRange()[0], kg: ref && Number(ref.kg) ? Number(ref.kg) : '', band: 0, done: false };
   }
-  return { reps: '', hint: ref ? ref.reps : repRange()[0], band: ref ? Number(ref.band) || defaultBand() : defaultBand(), done: false };
+  return { reps: '', hint: ref ? ref.reps : repRange()[0], band: ref ? Number(ref.band) || defaultBand(exId) : defaultBand(exId), done: false };
 }
 
 function newExercise(exId, setCount) {
@@ -815,7 +872,7 @@ function startSession(routineId, pastDate) {
     exercises: [],
   };
   const p = prog();
-  App.session.rx = { reps: p.reps.slice(), rest: p.rest, phase: p.phase, note: coachNote(p) };
+  App.session.rx = { reps: p.reps.slice(), rest: p.rest, phase: p.phase, note: coachNote(p), why: (p.notes || []).join(' ') };
   if (routine) App.session.exercises = movesOf(routine).map((id, i) =>
     newExercise(id, isCircuit(routine) ? sets : L.programSets(routine, p, i)));
   saveDraft();
@@ -919,7 +976,8 @@ function renderSession() {
       <button class="btn primary" id="circuit-go">▶ Follow along</button></div>` : '';
   const nEx = s.exercises.length;
   const listTitle = nEx ? `<h2 class="sec-title">${s.circuit ? 'Moves' : 'Exercises'} <span class="sec-count">${nEx}</span></h2>` : '';
-  const note = !s.circuit && s.rx && s.rx.note && !s.past ? `<div class="coach-note">🧑‍🏫 <span><b>Coach:</b> ${esc(s.rx.note)} Rest ${s.rx.rest}s between sets.</span></div>` : '';
+  const note = s.past || !s.rx ? '' : !s.circuit && s.rx.note ? `<div class="coach-note">🧑‍🏫 <span><b>Coach:</b> ${esc(s.rx.note)} Rest ${s.rx.rest}s between sets.</span></div>`
+    : s.circuit && s.rx.why ? `<div class="coach-note">🧑‍🏫 <span><b>Coach:</b> ${esc(s.rx.why)}</span></div>` : '';
   $('#session-exercises').innerHTML = warmupCardHtml(s) + circuitBtn + note + listTitle + (s.exercises.length ? s.exercises.map((ex, ei) => {
     const info = D.getExercise(ex.id) || {};
     const timed = isTimed(ex);
@@ -1955,6 +2013,8 @@ function renderSettings() {
       <div class="field"><label>Name</label><input class="input" id="set-name" maxlength="20" value="${esc(st.name || '')}" /></div>
       <div class="field"><label>Goal</label><div class="chips">${Object.entries(D.GOALS).map(([k, g]) => `<button class="chip ${p.goal === k ? 'on' : ''}" data-set-goal="${k}">${g.icon} ${g.name}</button>`).join('')}</div></div>
       <div class="field"><label>Level</label><div class="chips">${Object.entries(D.LEVELS).map(([k, l]) => `<button class="chip ${p.level === k ? 'on' : ''}" data-set-level="${k}">${l.name}</button>`).join('')}</div></div>
+      <div class="sub-h">About you <small>(optional, never shown to your partner)</small></div>
+      ${bodyFieldsHtml({ height: p.height, age: p.age, sex: p.sex }, 'set')}
     </div>
     <div class="settings-section">
       <h3 class="info-h"><span class="sec-ico">📅</span>Your week ${infoBtn('week')}</h3>
@@ -2046,6 +2106,16 @@ function renderSettings() {
     });
   };
   $('#set-away').onclick = () => openAwaySheet();
+  const body = { height: p.height, age: p.age, sex: p.sex || '' };
+  const saveBody = () => {
+    const ok = bodyFieldsRead(body, 'set');
+    if (ok !== true) { toast(ok); return; }
+    save({ height: body.height || null, age: body.age || null, sex: body.sex || null }, 'Saved.');
+  };
+  body.onSex = saveBody;
+  bodyFieldsMount(body, 'set');
+  $('#set-height').onchange = saveBody;
+  $('#set-age').onchange = saveBody;
   $('#set-steps').onchange = e => {
     const n = Math.round(Number(e.target.value));
     if (!Number.isFinite(n) || n < 1000 || n > 50000) { toast('Pick a goal between 1,000 and 50,000.'); e.target.value = p.stepGoal || 10000; return; }

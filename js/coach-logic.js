@@ -245,7 +245,8 @@
     return (workouts || []).filter(w => (w.exercises || []).some(e => (e.sets || []).some(s => Number(s.reps) > 0))).length;
   }
   // Where someone is in their program. `data` is WorkoutData.
-  function programFor(profile, workouts, data) {
+  // `opts.weight` is their latest weigh-in in kg, if any.
+  function programFor(profile, workouts, data, opts) {
     const level = data.PHASE_AFTER[profile.level] ? profile.level : 'returning';
     const goal = data.PRESCRIPTION[profile.goal] ? profile.goal : 'tone';
     const after = data.PHASE_AFTER[level];
@@ -254,20 +255,91 @@
     if (n < after.foundation) { phase = 'foundation'; next = { phase: 'build', left: after.foundation - n, at: after.foundation }; }
     else if (n < after.build) { phase = 'build'; next = { phase: 'perform', left: after.build - n, at: after.build }; }
     const start = phase === 'foundation' ? 0 : phase === 'build' ? after.foundation : after.build;
-    const rx = data.PRESCRIPTION[goal][phase];
-    return Object.assign({ phase, goal, level, done: n, start, next, circuitLevel: data.PHASES[phase].circuit, moves: data.PHASES[phase].moves }, rx);
+    const base = data.PRESCRIPTION[goal][phase];
+    const out = Object.assign({ phase, goal, level, done: n, start, next, circuitLevel: data.PHASES[phase].circuit, moves: data.PHASES[phase].moves }, base);
+    out.reps = base.reps.slice();
+    out.notes = [];
+    out.hintShift = 0;
+    out.easier = false;
+    out.lowImpact = false;
+
+    // How the last workouts felt: lighter after a tough one, harder after an easy one.
+    const f = lastFeel(workouts);
+    out.feel = f.feel; out.feelStreak = f.streak;
+    const steps = ['new', 'returning', 'regular'];
+    let ci = steps.indexOf(out.circuitLevel);
+    if (f.feel === 'tough') {
+      out.reps = [Math.max(5, out.reps[0] - 2), Math.max(6, out.reps[1] - 2)];
+      out.accessorySets = Math.max(2, out.accessorySets - 1);
+      out.rest += 15;
+      out.hintShift = -1;
+      ci = Math.max(0, ci - 1);
+      if (f.streak >= 2) {
+        out.easier = true;
+        out.sets = Math.max(2, out.sets - 1);
+        out.notes.push('Your last two sessions felt tough, so today uses easier versions and fewer sets.');
+      } else out.notes.push('Last session felt tough, so today is a little lighter with more rest.');
+    } else if (f.feel === 'easy') {
+      out.reps = [out.reps[0] + 2, out.reps[1] + 2];
+      out.rest = Math.max(30, out.rest - 10);
+      out.hintShift = 1;
+      ci = Math.min(2, ci + 1);
+      if (f.streak >= 2) {
+        out.sets = Math.min(5, out.sets + 1);
+        out.notes.push('Your last two sessions felt easy, so you get an extra set on the main moves.');
+      } else out.notes.push('Last session felt easy, so aim for a few more reps with less rest.');
+    }
+
+    // Body: jump-free moves for anyone carrying extra weight or 55+,
+    // and easier moves with more rest when that needs more care.
+    const b = bodyCare(profile, opts && opts.weight);
+    out.bmi = b.bmi; out.care = b.care;
+    if (b.care) {
+      out.lowImpact = true;
+      ci = Math.min(ci, b.care === 'gentle' ? 0 : 1);
+      if (b.care === 'gentle') {
+        out.easier = true;
+        out.rest += 15;
+        out.hintShift = Math.min(out.hintShift, 0);
+        out.notes.push('Jump-free, easier moves with longer rest to protect your joints. We build up from here.');
+      } else out.notes.push('Jump-free moves to go easy on your knees and ankles.');
+    }
+    out.circuitLevel = steps[ci];
+    return out;
+  }
+  // The feel of the last trained workout, and whether the one before matched it.
+  function lastFeel(workouts) {
+    const done = sortedWorkouts(workouts).filter(w => (w.exercises || []).some(e => (e.sets || []).some(s => Number(s.reps) > 0)));
+    const a = done[done.length - 1], b = done[done.length - 2];
+    const feel = a && (a.feel === 'tough' || a.feel === 'easy') ? a.feel : null;
+    return { feel, streak: feel ? (b && b.feel === feel ? 2 : 1) : 0 };
+  }
+  // BMI from height (cm) and weight (kg); 'low' for BMI 30+ or age 55+,
+  // 'gentle' for BMI 35+ or age 65+. Nothing set means no change.
+  function bodyCare(profile, weight) {
+    const h = Number(profile && profile.height), w = Number(weight), a = Number(profile && profile.age);
+    const bmi = h >= 120 && h <= 230 && w >= 30 && w <= 300 ? Math.round(w / Math.pow(h / 100, 2) * 10) / 10 : null;
+    const age = a >= 13 && a <= 100 ? a : null;
+    let care = null;
+    if ((bmi && bmi >= 35) || (age && age >= 65)) care = 'gentle';
+    else if ((bmi && bmi >= 30) || (age && age >= 55)) care = 'low';
+    return { bmi, age, care };
   }
   // The moves for a routine in someone's current phase: easier versions in
-  // Foundation, and fewer moves until Perform. Strength moves only; a
-  // routine with its own set count (Quick 10) stays as it is.
+  // Foundation (or after tough sessions), jump-free versions when the body
+  // needs it, and fewer moves until Perform. A routine with its own set
+  // count (Quick 10) keeps its length.
   function programMoves(routine, prog, data) {
     if (!routine) return [];
-    let ids = routine.exercises.slice();
-    if (prog.phase === 'foundation') {
-      const out = [];
-      ids.forEach(id => { const e = data.EASIER[id] || id; if (!out.includes(e)) out.push(e); });
-      ids = out;
-    }
+    const easier = prog.phase === 'foundation' || prog.easier;
+    const out = [];
+    routine.exercises.forEach(id => {
+      let e = id;
+      if (prog.lowImpact && data.LOW_IMPACT) e = data.LOW_IMPACT[e] || e;
+      if (easier) e = data.EASIER[e] || e;
+      if (!out.includes(e)) out.push(e);
+    });
+    let ids = out;
     if (!routine.sets && ids.length > prog.moves) ids = ids.slice(0, prog.moves);
     return ids;
   }
@@ -618,7 +690,7 @@
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
     personalBests, newBests, lastSetsFor, progressionTip,
-    rotationFor, circuitsPerWeek, nextRoutineId, trainedCount, programFor, programMoves, programSets, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
+    rotationFor, circuitsPerWeek, nextRoutineId, trainedCount, programFor, programMoves, programSets, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
     duoWeek, duoCompare, stepsWeek,
     weightSummary, strengthOf, isGymRoutine, pickForSlot, nextKgStep,
     prepFor, prepSeconds,
