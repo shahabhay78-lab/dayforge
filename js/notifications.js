@@ -40,7 +40,7 @@ const Notifications = (() => {
         const n = new Notification(title, options);
         n.onclick = () => { window.focus(); n.close(); };
       }
-      if (Storage.getState().soundOn) playChime();
+      if (soundOn()) playChime();
     } catch (e) {
       console.warn('Notification failed:', e);
     }
@@ -64,10 +64,51 @@ const Notifications = (() => {
     }, ms);
   }
 
+  // Timer sounds are on unless turned off in Settings.
+  function soundOn() { return Storage.getState().timerSound !== false; }
+
+  function ctx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+  // Call from a tap (Start, Follow along) so the phone lets the page play sound.
+  function unlock() {
+    try {
+      const c = ctx();
+      const osc = c.createOscillator(), gain = c.createGain();
+      gain.gain.value = 0.0001;
+      osc.connect(gain); gain.connect(c.destination);
+      osc.start(); osc.stop(c.currentTime + 0.02);
+    } catch (e) {}
+  }
+  function tone(freq, ms, vol, delay) {
+    const c = ctx();
+    const osc = c.createOscillator(), gain = c.createGain();
+    osc.connect(gain); gain.connect(c.destination);
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    const t = c.currentTime + (delay || 0);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.01);
+    gain.gain.setValueAtTime(vol, t + ms / 1000 - 0.03);
+    gain.gain.linearRampToValueAtTime(0, t + ms / 1000);
+    osc.start(t); osc.stop(t + ms / 1000 + 0.02);
+  }
+  // Short beep for 3, 2, 1 seconds left.
+  function tick() {
+    if (!soundOn()) return;
+    try { tone(880, 120, 0.12); } catch (e) {}
+  }
+  // Higher double beep when the next move starts.
+  function go() {
+    if (!soundOn()) return;
+    try { tone(988, 140, 0.14); tone(1319, 260, 0.14, 0.16); } catch (e) {}
+  }
+
   function playChime() {
     try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
+      ctx();
       [523.25, 659.25, 783.99].forEach((freq, i) => {
         const osc  = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -96,5 +137,5 @@ const Notifications = (() => {
     show('💪 DayForge', 'Notifications are on. I\'ll remind you on training days.');
   }
 
-  return { requestPermission, permission, show, scheduleReminder, playChime, sendTest };
+  return { requestPermission, permission, show, scheduleReminder, playChime, sendTest, soundOn, unlock, tick, go };
 })();
