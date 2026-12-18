@@ -897,3 +897,7 @@ body.theme-light .ex-card, body.theme-light .h-item { background: rgba(255,255,2
 .prog-adjust { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 2px; padding: 10px 12px; border-radius: 14px;
   background: var(--card-2); border: 1px solid var(--border); font-size: 13px; line-height: 1.45; color: var(--text-2); }
 .prog-adjust b { color: var(--text); }
+
+/* Home screen install steps (Settings) */
+.install-steps{margin:0 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.45}
+.install-steps b{font-weight:600}

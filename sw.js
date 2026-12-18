@@ -15,7 +15,7 @@
       not in page JS, so the page doesn't need to be running.
    ============================================ */
 
-const CACHE_NAME = 'dayforge-coach-v19';
+const CACHE_NAME = 'dayforge-coach-v20';
 
 // Stable, non-versioned paths safe to precache. JS files carry a `?v=N`
 // cache-buster in index.html and get cached opportunistically as they're
@@ -25,6 +25,7 @@ const PRECACHE_URLS = [
   './index.html',
   './manifest.json',
   './icon.svg',
+  './icon-192.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -75,7 +76,7 @@ self.addEventListener('push', (event) => {
   const title = n.title || 'DayForge';
   const options = {
     body: n.body || '',
-    icon: n.icon || '/icon.svg',
+    icon: n.icon || '/icon-192.png',
     badge: '/icon.svg',
     tag: n.tag || ('dayforge-push-' + Date.now()),
     requireInteraction: false,
