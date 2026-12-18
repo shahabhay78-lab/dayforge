@@ -8,6 +8,9 @@
   "orientation": "portrait",
   "background_color": "#0D1117",
   "theme_color": "#5B72E8",
+  "related_applications": [
+    { "platform": "webapp", "url": "https://dayforge-gray.vercel.app/manifest.json" }
+  ],
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }

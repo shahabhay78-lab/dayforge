@@ -44,11 +44,30 @@ function profile() { return Storage.getCoach(); }
 function goalCount() { return (profile().trainingDays || []).length || 3; }
 function workouts() { return Storage.getAllWorkouts(); }
 function away()     { return Storage.getAway(); }
-function repRange() { return (D.GOALS[profile().goal] || D.GOALS.tone).reps; }
-function restSecs() { return (D.GOALS[profile().goal] || D.GOALS.tone).rest; }
+// Where you are in your training program: phase, sets, reps, rest.
+function prog() { return L.programFor(profile(), workouts(), D); }
+// A workout in progress keeps the reps and rest it started with.
+function sessionRx() { return (App.session && App.session.rx) || null; }
+function repRange() { const r = sessionRx(); return r && r.reps ? r.reps : prog().reps; }
+function restSecs() { const r = sessionRx(); return r && r.rest ? r.rest : prog().rest; }
 function setsFor(routine) {
   if (isCircuit(routine)) return circuitCfg().rounds;
-  return (routine && routine.sets) || (D.LEVELS[profile().level] || D.LEVELS.returning).sets;
+  return (routine && routine.sets) || prog().sets;
+}
+// The moves a routine has in your current phase.
+function movesOf(routine) { return L.programMoves(routine, prog(), D); }
+// "3 sets", or "3 to 4 sets" when the main lifts get extra.
+function setsText(routine) {
+  if (isCircuit(routine)) return plural(circuitCfg().rounds, 'round');
+  if (routine && routine.sets) return plural(routine.sets, 'set');
+  const p = prog();
+  const lo = Math.min(p.sets, p.accessorySets);
+  return lo === p.sets ? plural(p.sets, 'set') : `${lo} to ${p.sets} sets`;
+}
+// The trainer's line for today's session.
+function coachNote(p) {
+  const ph = D.PHASES[p.phase];
+  return `${ph.icon} ${ph.name} phase · ${p.reps[0]}–${p.reps[1]} reps · ${p.tempo}. ${p.effort}`;
 }
 function defaultBand() {
   const owned = (profile().bands || [3]).slice().sort((a, b) => a - b);
@@ -75,7 +94,7 @@ function gearText(r) {
   return 'bands';
 }
 function styleOfRoutine(r) { return D.STYLES[D.routineStyle(r)] || D.STYLES.band; }
-function circuitCfg() { return D.circuitFor(profile().level); }
+function circuitCfg() { return D.circuitFor(prog().circuitLevel); }
 function isCircuit(routine) { return !!routine && routine.type === 'circuit'; }
 // Animated picture of how to do an exercise. Tap it to see it big.
 function artThumb(id, band, cls) {
@@ -155,16 +174,17 @@ function infoText(key) {
   const p = profile();
   const c = circuitCfg();
   const g = D.GOALS[p.goal] || D.GOALS.tone;
+  const pr = prog();
   const li = (items) => `<ul class="info-list">${items.map(x => `<li>${x}</li>`).join('')}</ul>`;
   const T = {
-    you: ['Goal and level', `<p>Your <b>goal</b> sets the rep range and rest between strength sets. Right now: ${g.reps[0]} to ${g.reps[1]} reps, ${g.rest}s rest.</p>${li([
-      '<b>Build strength:</b> heavier bands or weights, 8 to 12 reps, longer rest.',
-      '<b>Tone up and lose fat:</b> 12 to 15 reps, short rests, more circuits.',
-      '<b>Stay fit:</b> steady sessions, 10 to 15 reps.'])}<p>Your <b>level</b> sets how many sets you do and your circuit targets, like how many jumping jacks and how long a plank.</p>`],
+    you: ['Goal and level', `<p>DayForge runs your training like a personal trainer, in three phases. You're in <b>${D.PHASES[pr.phase].name}</b>: ${pr.sets} sets on the main moves, ${pr.reps[0]} to ${pr.reps[1]} reps, ${pr.rest}s rest.</p>${li([
+      '<b>Foundation:</b> easier versions (like incline push-ups), up to 5 moves, 2 sets. Learn the form.',
+      '<b>Build:</b> full versions, up to 6 moves, 3 sets, weight or band going up.',
+      '<b>Perform:</b> every move, extra sets on the first two, at your goal\'s intensity.'])}<p>Your <b>level</b> sets where you start. New to working out moves on after 8 and 20 workouts, getting back into it after 4 and 12, already training starts at Perform.</p><p>Your <b>goal</b> sets reps, rest and your week: strength keeps more lifting days, tone up and lose fat adds circuits from 3 days a week.</p>`],
     week: ['Your week', li([
       '<b>Training days</b> set your weekly goal. Your streak counts the weeks in a row where you hit it.',
       '<b>Strength workouts</b> picks bands, gym or a mix for strength days.',
-      `<b>HIIT circuits</b> replace some strength days when you train 5 or more days a week. Each circuit is ${c.rounds} rounds at your own pace, ${c.rest}s rest after a move and ${c.roundRest}s between rounds.`,
+      `<b>HIIT circuits</b> replace some strength days. Tone up and lose fat gets them from 3 days a week, strength only from 6, stay fit from 5. Each circuit is ${c.rounds} rounds at your own pace, ${c.rest}s rest after a move and ${c.roundRest}s between rounds.`,
       '<b>Daily steps</b> is the goal for the steps card on Home.',
       "<b>Away days</b> lower that week's goal while you travel, so a trip never breaks your streak."])],
     partner: ['Workout partner', li([
@@ -321,7 +341,7 @@ const SETUP_STEPS = [
       <p class="lead">I'll pick the number of sets to match.</p>
       ${Object.entries(D.LEVELS).map(([k, l]) => `
         <button class="pick-item ${d.level === k ? 'selected' : ''}" data-level="${k}">
-          <div class="mini-body"><strong>${l.name}</strong><small>${l.desc} ${l.sets} sets per exercise.</small></div>
+          <div class="mini-body"><strong>${l.name}</strong><small>${l.desc}</small></div>
         </button>`).join('')}`,
     mount: d => $$('[data-level]').forEach(b => b.onclick = () => { d.level = b.dataset.level; renderSetupStep(); }),
     read: () => true,
@@ -460,21 +480,37 @@ function installCardWanted() {
   if (info.installed) return false;
   if (info.snoozeUntil && Date.now() < info.snoozeUntil) return false;
   // Chrome only offers the install event when the app isn't on the phone yet.
-  return !!installEvent || isIOS();
+  // Without it (incognito, other browsers, or Chrome not offering yet), show
+  // the menu steps instead, once the page has had a few seconds to get it.
+  return !!installEvent || isIOS() || installWaited;
 }
+let installWaited = false;
+setTimeout(() => {
+  installWaited = true;
+  // If Chrome can tell the app is already on this phone, never show the card.
+  const check = navigator.getInstalledRelatedApps ? navigator.getInstalledRelatedApps().catch(() => []) : Promise.resolve([]);
+  check.then(apps => {
+    if (apps && apps.length) setInstallInfo({ installed: true });
+    if (document.getElementById('home-install')) renderInstall();
+  });
+}, 4000);
 function renderInstall() {
   const box = $('#home-install');
   if (!box) return;
   if (!installCardWanted()) { box.innerHTML = ''; return; }
-  const ios = !installEvent;
+  const ios = !installEvent && isIOS();
+  const manual = !installEvent && !ios;
+  const how = ios ? 'Tap the Share button, then <b>Add to Home Screen</b>. It opens full screen and reminders work better.'
+    : manual ? 'Open your browser menu (<b>⋮</b> or <b>≡</b>) and tap <b>Add to home screen</b> or <b>Install app</b>. It opens full screen and reminders work better.'
+    : 'Open it in one tap, full screen, like a normal app. Reminders work better too.';
   box.innerHTML = `
     <div class="card install-card">
       <div class="install-ico">📲</div>
       <div class="install-body">
         <strong>Add DayForge to your home screen</strong>
-        <span>${ios ? 'Tap the Share button, then <b>Add to Home Screen</b>. It opens full screen and reminders work better.' : 'Open it in one tap, full screen, like a normal app. Reminders work better too.'}</span>
+        <span>${how}</span>
         <div class="install-actions">
-          ${ios ? '' : '<button class="btn primary small" id="install-yes">Add to home screen</button>'}
+          ${installEvent ? '<button class="btn primary small" id="install-yes">Add to home screen</button>' : ''}
           <button class="btn ghost small" id="install-later">Not now</button>
         </div>
       </div>
@@ -500,6 +536,39 @@ window.addEventListener('beforeinstallprompt', e => {
 });
 window.addEventListener('appinstalled', () => { installEvent = null; setInstallInfo({ installed: true }); renderInstall(); });
 
+// Your training program: phase, progress to the next one, today's numbers.
+function programCardHtml(p) {
+  const ph = D.PHASES[p.phase];
+  const goal = D.GOALS[p.goal] || D.GOALS.tone;
+  const span = p.next ? p.next.at - p.start : 0;
+  const pct = p.next ? Math.round(100 * (p.done - p.start) / Math.max(1, span)) : 100;
+  const lo = Math.min(p.sets, p.accessorySets);
+  let nextLine;
+  if (p.next) {
+    const n = D.PHASES[p.next.phase], rx = D.PRESCRIPTION[p.goal][p.next.phase];
+    nextLine = `<b>Next: ${n.name}</b> in ${plural(p.next.left, 'workout')}. ${rx.sets} sets on the main moves, ${rx.reps[0]}–${rx.reps[1]} reps${p.phase === 'foundation' ? ', full versions of every move' : ', every move in the workout'}.`;
+  } else {
+    nextLine = 'This is the full program for your goal. When you hit the top of the rep range on every set, go up a band or 1 to 2.5 kg.';
+  }
+  return `<div class="card program-card">
+    <div class="prog-head"><span class="prog-ico">${ph.icon}</span>
+      <div class="prog-title"><small>Your program · ${goal.icon} ${esc(goal.name)}</small><strong>${ph.name} phase</strong></div>
+      ${p.next ? `<span class="sec-count">${p.done - p.start}/${span}</span>` : ''}</div>
+    ${p.next ? `<div class="prog-bar"><i style="width:${Math.min(100, Math.max(4, pct))}%"></i></div>` : ''}
+    <p class="prog-desc">${ph.desc}</p>
+    <div class="prog-stats">
+      <div><b>${lo === p.sets ? p.sets : lo + '–' + p.sets}</b><small>sets</small></div>
+      <div><b>${p.reps[0]}–${p.reps[1]}</b><small>reps</small></div>
+      <div><b>${p.rest}s</b><small>rest</small></div>
+    </div>
+    <p class="prog-next">${nextLine}</p>
+  </div>`;
+}
+function renderProgram() {
+  const box = $('#home-program');
+  if (box) box.innerHTML = programCardHtml(prog());
+}
+
 function renderHome() {
   App._day = today();
   const t     = today();
@@ -523,6 +592,7 @@ function renderHome() {
 
   renderPlan(t, p, ws, aw);
   renderInstall();
+  renderProgram();
   renderSteps();
   renderWeightCard();
   renderDuo();
@@ -568,10 +638,10 @@ function renderHome() {
       <div class="today-label">${status === 'catchup' ? 'Catch-up workout' : "Today's workout"}</div>
       <div class="today-title">${routine.icon} ${esc(routine.name)}</div>
       <div class="muted small">${isCircuit(routine)
-        ? `${routine.exercises.length} moves · ${sets} rounds · at your own pace · no equipment`
-        : `${routine.exercises.length} exercises · ${sets} sets · about ${routine.minutes} min · ${gearText(routine)}`}</div>
+        ? `${movesOf(routine).length} moves · ${sets} rounds · at your own pace · no equipment`
+        : `${movesOf(routine).length} exercises · ${setsText(routine)} · about ${routine.minutes} min · ${gearText(routine)}`}</div>
       <p class="today-msg">${esc(D.message(style(), msgKind, vars))}</p>
-      <div class="move-strip">${routine.exercises.map(id => `<div class="move">${artThumb(id, null, 'sm')}<small>${esc((D.getExercise(id) || {}).name || id)}</small></div>`).join('')}</div>
+      <div class="move-strip">${movesOf(routine).map(id => `<div class="move">${artThumb(id, null, 'sm')}<small>${esc((D.getExercise(id) || {}).name || id)}</small></div>`).join('')}</div>
       <button class="btn primary big full" id="today-start">Start workout</button>
       ${gap !== null && gap >= 3 ? '<button class="btn ghost full" id="today-quick" style="color:#fff;border-color:rgba(255,255,255,.4)">Just do the Quick 10</button>' : ''}
       ${nextId !== 'hiit_quick' ? '<button class="btn ghost full" id="today-short" style="color:#fff;border-color:rgba(255,255,255,.4)">⚡ Short on time? Quick HIIT, 12 min</button>' : ''}
@@ -655,9 +725,9 @@ function renderPlan(t, p, ws, aw) {
     const st = Storage.getState();
     html = `<div class="today-label">🗓️ ${plan.kind === 'catchup' ? 'Catch-up tomorrow' : 'Tomorrow'} · ${dayName}</div>
       <div class="plan-title">${r.icon} ${esc(r.name)}</div>
-      <div class="muted small">${r.exercises.length} ${isCircuit(r) ? 'moves' : 'exercises'} · about ${r.minutes} min · ${gearText(r)}</div>
+      <div class="muted small">${movesOf(r).length} ${isCircuit(r) ? 'moves' : 'exercises'} · ${setsText(r)} · about ${r.minutes} min · ${gearText(r)}</div>
       <p class="plan-why">${esc(plan.reason)}</p>
-      <div class="move-strip">${r.exercises.map(id => `<div class="move">${artThumb(id, null, 'sm')}<small>${esc((D.getExercise(id) || {}).name || id)}</small></div>`).join('')}</div>
+      <div class="move-strip">${movesOf(r).map(id => `<div class="move">${artThumb(id, null, 'sm')}<small>${esc((D.getExercise(id) || {}).name || id)}</small></div>`).join('')}</div>
       <p class="plan-cheer">${esc(D.message(style(), 'tomorrow', { name: st.name || 'friend' }, (Number(plan.date.slice(8)) % 7) / 7))}</p>`;
   }
   box.innerHTML = `<div class="card plan">${html}</div>`;
@@ -685,8 +755,8 @@ function openRoutinePicker(past) {
     ${D.ROUTINES.filter(r => D.routineStyle(r) === st).map(r => `
       <button class="pick-item" data-routine="${r.id}">
         <div class="mini-icon">${r.icon}</div>
-        <div class="mini-body"><strong>${esc(r.name)}${r.id === next ? ' · up next' : ''}</strong><small>${esc(r.desc)} ${r.exercises.length} moves, ~${r.minutes} min.</small>
-          <div class="pick-arts">${r.exercises.map(id => `<span class="art-box xs" data-art="${id}"></span>`).join('')}</div></div>
+        <div class="mini-body"><strong>${esc(r.name)}${r.id === next ? ' · up next' : ''}</strong><small>${esc(r.desc)} ${movesOf(r).length} moves, ~${r.minutes} min.</small>
+          <div class="pick-arts">${movesOf(r).map(id => `<span class="art-box xs" data-art="${id}"></span>`).join('')}</div></div>
       </button>`).join('')}`).join('')}
     <button class="pick-item" data-routine="">
       <div class="mini-icon">🛠️</div>
@@ -709,11 +779,11 @@ function newSet(exId, index) {
   const ref  = last ? (last.sets[index] || last.sets[last.sets.length - 1]) : null;
   if (D.isTimed(exId)) {
     // Holds: aim for last time's seconds, or the coach's target for your level.
-    return { reps: '', hint: ref ? ref.reps : D.holdSecs(exId, profile().level), band: 0, done: false };
+    return { reps: '', hint: ref ? ref.reps : D.holdSecs(exId, prog().circuitLevel), band: 0, done: false };
   }
   if (D.isBodyweight(exId)) {
     // Counted no-band move: aim for last time's reps, or the coach's target for your level.
-    const target = D.targetReps(exId, profile().level);
+    const target = D.targetReps(exId, prog().circuitLevel);
     return { reps: '', hint: ref ? ref.reps : (target || repRange()[0]), band: 0, done: false };
   }
   if (D.isWeights(exId)) {
@@ -744,7 +814,10 @@ function startSession(routineId, pastDate) {
     circuit: isCircuit(routine) ? Object.assign({}, circuitCfg()) : null,
     exercises: [],
   };
-  if (routine) App.session.exercises = routine.exercises.map(id => newExercise(id, sets));
+  const p = prog();
+  App.session.rx = { reps: p.reps.slice(), rest: p.rest, phase: p.phase, note: coachNote(p) };
+  if (routine) App.session.exercises = movesOf(routine).map((id, i) =>
+    newExercise(id, isCircuit(routine) ? sets : L.programSets(routine, p, i)));
   saveDraft();
   openSessionScreen();
   if (!routine) openExercisePicker();
@@ -846,7 +919,8 @@ function renderSession() {
       <button class="btn primary" id="circuit-go">▶ Follow along</button></div>` : '';
   const nEx = s.exercises.length;
   const listTitle = nEx ? `<h2 class="sec-title">${s.circuit ? 'Moves' : 'Exercises'} <span class="sec-count">${nEx}</span></h2>` : '';
-  $('#session-exercises').innerHTML = warmupCardHtml(s) + circuitBtn + listTitle + (s.exercises.length ? s.exercises.map((ex, ei) => {
+  const note = !s.circuit && s.rx && s.rx.note && !s.past ? `<div class="coach-note">🧑‍🏫 <span><b>Coach:</b> ${esc(s.rx.note)} Rest ${s.rx.rest}s between sets.</span></div>` : '';
+  $('#session-exercises').innerHTML = warmupCardHtml(s) + circuitBtn + note + listTitle + (s.exercises.length ? s.exercises.map((ex, ei) => {
     const info = D.getExercise(ex.id) || {};
     const timed = isTimed(ex);
     const nb = noBand(ex);
@@ -1888,10 +1962,11 @@ function renderSettings() {
         <div class="chips days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${p.trainingDays.includes(i) ? 'on' : ''}" data-set-day="${i}">${DAY_LETTERS[i]}</button>`).join('')}</div></div>
       <div class="field"><label>Strength workouts</label>
         <div class="chips">${STRENGTH_CHOICES.map(c => `<button class="chip ${(p.strength || 'band') === c.id ? 'on' : ''}" data-set-strength="${c.id}">${c.icon} ${c.name}</button>`).join('')}</div></div>
-      <div class="toggle-row"><span>HIIT circuits on extra days</span><label class="switch"><input type="checkbox" id="set-circuits" ${p.circuits !== false ? 'checked' : ''}><span></span></label></div>
-      <p class="muted small" style="margin:2px 0 12px">${p.trainingDays.length >= 5
-        ? (p.circuits !== false ? `With ${p.trainingDays.length} days, ${L.circuitsPerWeek(p) === 1 ? '1 day a week is a no-equipment HIIT circuit' : L.circuitsPerWeek(p) + ' days a week are no-equipment HIIT circuits'} (push-ups, jumping jacks, planks) and the rest are strength workouts.` : 'Off: every day is a strength workout.')
-        : 'Kicks in when you train 5 or more days a week. Up to 4 days, every session is a strength workout.'}</p>
+      <div class="toggle-row"><span>HIIT circuits in my week</span><label class="switch"><input type="checkbox" id="set-circuits" ${p.circuits !== false ? 'checked' : ''}><span></span></label></div>
+      <p class="muted small" style="margin:2px 0 12px">${p.circuits === false ? 'Off: every day is a strength workout.'
+        : L.circuitsPerWeek(Object.assign({}, p, { circuits: true })) === 0
+          ? `With ${p.trainingDays.length} days and your goal, every session is a strength workout. ${p.goal === 'strength' ? 'Circuits start at 6 days for strength.' : p.goal === 'tone' ? '' : 'Circuits start at 5 days.'}`
+          : `With ${p.trainingDays.length} days and your goal, ${L.circuitsPerWeek(p) === 1 ? '1 day a week is a no-equipment HIIT circuit' : L.circuitsPerWeek(p) + ' days a week are no-equipment HIIT circuits'} (push-ups, jumping jacks, planks) and the rest are strength workouts.`}</p>
       <div class="field" style="margin-top:4px"><label>Daily steps goal</label><input class="input" id="set-steps" type="number" inputmode="numeric" min="1000" max="50000" step="500" value="${esc(p.stepGoal || 10000)}" /></div>
       <button class="btn soft full" id="set-away">✈️ Away days</button>
     </div>
