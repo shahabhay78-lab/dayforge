@@ -614,9 +614,26 @@ function startSession(routineId, pastDate) {
   if (!routine) openExercisePicker();
 }
 
+// A workout started before a move changed from seconds to reps (or back) keeps the old unit in
+// its draft. Match the catalogue, keep every finished set, and refresh the goal of sets not done.
+function fixDraftUnits(s) {
+  if (!s || !Array.isArray(s.exercises)) return false;
+  let changed = false;
+  s.exercises.forEach(ex => {
+    if (!ex || !D.getExercise(ex.id)) return;
+    const timedNow = D.isTimed(ex.id);
+    if (timedNow === (ex.unit === 'sec')) return;
+    if (timedNow) ex.unit = 'sec'; else delete ex.unit;
+    (ex.sets || []).forEach((set, i) => { if (!set.done) set.hint = newSet(ex.id, i).hint; });
+    changed = true;
+  });
+  return changed;
+}
+
 function resumeSession() {
   App.session = Storage.getDraft();
   if (!App.session) return;
+  if (fixDraftUnits(App.session)) saveDraft();
   openSessionScreen();
 }
 
@@ -668,6 +685,7 @@ function initSession() {
 }
 
 function renderSession() {
+  if (App.session && fixDraftUnits(App.session)) saveDraft();
   const s = App.session;
   $('#session-name').textContent = s.name;
   const dateInput = $('#session-date');
@@ -996,25 +1014,29 @@ function startCircuit() {
     document.body.appendChild(ov);
   }
   ov.innerHTML = `
-    <div class="co-top"><span id="co-round"></span><button class="icon-btn" id="co-stop" aria-label="Close">✕</button></div>
-    <div class="co-phase" id="co-phase"></div>
-    <div class="co-art"><span class="art-box" id="co-art"></span></div>
-    <div class="co-name" id="co-name"></div>
-    <div class="co-cue muted" id="co-cue"></div>
-    <div class="co-goal" id="co-goal"></div>
-    <div class="co-time hidden" id="co-time">0:00</div>
-    <div class="co-log">
-      <span class="co-log-label" id="co-label"></span>
-      <div class="reps-box big">
-        <button id="co-minus" aria-label="Less">−</button>
-        <input type="number" inputmode="numeric" min="0" max="600" id="co-input" />
-        <button id="co-plus" aria-label="More">+</button>
+    <div class="fa-wrap">
+      <div class="co-top"><span id="co-round"></span><button class="icon-btn" id="co-stop" aria-label="Close">✕</button></div>
+      <div class="fa-steps" id="co-steps"></div>
+      <div class="fa-phase" id="co-phase"></div>
+      <div class="fa-art"><span class="art-box" id="co-art"></span></div>
+      <div class="fa-name" id="co-name"></div>
+      <div class="fa-cue" id="co-cue"></div>
+      <div class="fa-goal" id="co-goal"></div>
+      <div class="fa-log">
+        <div class="fa-label" id="co-label"></div>
+        <div class="fa-time hidden" id="co-time">0:00</div>
+        <div class="fa-stepper">
+          <button id="co-minus" aria-label="Less">−</button>
+          <input type="number" inputmode="numeric" min="0" max="600" id="co-input" />
+          <button id="co-plus" aria-label="More">+</button>
+        </div>
+        <button class="btn soft fa-sw hidden" id="co-sw">▶ Start stopwatch</button>
       </div>
-      <button class="btn soft hidden" id="co-sw">▶ Start stopwatch</button>
+      <div class="fa-next" id="co-next"></div>
     </div>
-    <div class="co-next muted" id="co-next"></div>
-    <div class="co-btns"><button class="btn primary" id="co-done">✓ Done, next</button><button class="btn ghost" id="co-skip">Skip ›</button></div>`;
+    <div class="fa-btns"><button class="btn ghost" id="co-skip">Skip</button><button class="btn primary" id="co-done">✓ Done, next</button></div>`;
   ov.classList.remove('hidden');
+  ov.classList.add('fa-ov');
   ov.dataset.kind = 'work';
   $('#co-stop').onclick = () => stopCircuit(false);
   $('#co-skip').onclick = () => nextCircuitStep(false);
@@ -1075,11 +1097,22 @@ function beginCircuitStep() {
   const timed = C.timed = isTimed(ex);
   const total = s.circuit.rounds;
   $('#co-round').textContent = `Round ${st.round + 1} of ${total} · move ${st.ex + 1} of ${s.exercises.length}`;
-  $('#co-phase').textContent = st.ex === 0 && st.round > 0 ? 'New round. Catch your breath, then go.' : 'At your own pace';
+  const newRound = st.ex === 0 && st.round > 0;
+  const phase = $('#co-phase');
+  phase.textContent = newRound ? `Round ${st.round + 1}. Catch your breath, then go` : 'At your own pace';
+  phase.classList.toggle('rest', newRound);
+  // One small bar per move, grouped by round: done, skipped, now.
+  $('#co-steps').innerHTML = Array.from({ length: total }, (_, r) => `<div class="fa-round">${
+    s.exercises.map((e, x) => {
+      const set = e.sets[r];
+      const idx = C.q.findIndex(t => t.round === r && t.ex === x);
+      const cls = idx === C.i ? 'now' : set && set.done ? 'done' : idx < C.i ? 'skip' : '';
+      return `<i class="${cls}"></i>`;
+    }).join('')}</div>`).join('');
   $('#co-name').textContent = ex.name;
   const info = D.getExercise(ex.id) || {};
   $('#co-cue').textContent = info.cue || '';
-  $('#co-goal').textContent = timed ? `Hold as long as you can. Aim for ${set.hint}s.` : `Aim for ${set.hint} reps.`;
+  $('#co-goal').textContent = timed ? `🎯 Goal: hold ${set.hint}s` : `🎯 Goal: ${set.hint} reps`;
   $('#co-label').textContent = timed ? 'Seconds held' : 'Reps done';
   $('#co-input').value = set.reps !== '' && set.reps != null ? set.reps : (timed ? '' : set.hint);
   $('#co-input').placeholder = set.hint;
