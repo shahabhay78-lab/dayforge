@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles/coach.css?v=32" />
+  <link rel="stylesheet" href="styles/coach.css?v=33" />
 </head>
 <body>
 
@@ -53,16 +53,19 @@
     <div id="home-plan"></div>
     <div id="home-resume"></div>
     <div id="home-today"></div>
+    <h2 class="sec-title">Your week</h2>
     <div class="card" id="home-week"></div>
+    <div id="home-duo"></div>
+    <h2 class="sec-title">Daily tracking</h2>
     <div class="card" id="home-steps"></div>
     <div class="card" id="home-weight"></div>
-    <div id="home-duo"></div>
-    <div class="row-actions">
-      <button class="btn soft" id="home-choose">🗂️ Choose a workout</button>
-      <button class="btn soft" id="home-log-past">📝 Log a past workout</button>
-    </div>
-    <button class="btn soft full" id="home-away">✈️ I'm away / taking a break</button>
     <div id="home-last"></div>
+    <h2 class="sec-title">More</h2>
+    <div class="list-card">
+      <button class="list-row" id="home-choose"><span class="lr-ico">🗂️</span><span class="lr-body"><b>Choose a workout</b><small>Bands, gym or HIIT, any day</small></span><span class="lr-chev">›</span></button>
+      <button class="list-row" id="home-log-past"><span class="lr-ico">📝</span><span class="lr-body"><b>Log a past workout</b><small>Add one you did earlier</small></span><span class="lr-chev">›</span></button>
+      <button class="list-row" id="home-away"><span class="lr-ico">✈️</span><span class="lr-body"><b>I'm away or taking a break</b><small>Pause your streak for those days</small></span><span class="lr-chev">›</span></button>
+    </div>
   </div>
 </section>
 
@@ -153,12 +156,12 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script type="module" src="js/firebase.js?v=32"></script>
-<script src="js/storage.js?v=32"></script>
-<script src="js/workout-data.js?v=32"></script>
-<script src="js/coach-logic.js?v=32"></script>
-<script src="js/notifications.js?v=32"></script>
-<script src="js/exercise-art.js?v=32"></script>
-<script src="js/coach.js?v=32"></script>
+<script type="module" src="js/firebase.js?v=33"></script>
+<script src="js/storage.js?v=33"></script>
+<script src="js/workout-data.js?v=33"></script>
+<script src="js/coach-logic.js?v=33"></script>
+<script src="js/notifications.js?v=33"></script>
+<script src="js/exercise-art.js?v=33"></script>
+<script src="js/coach.js?v=33"></script>
 </body>
 </html>
