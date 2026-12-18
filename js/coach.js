@@ -289,7 +289,7 @@ function startSetup() {
 const STRENGTH_CHOICES = [
   { id: 'band', icon: '🟢', name: 'At home with bands', desc: 'Loop band workouts for upper body, legs and full body.' },
   { id: 'gym',  icon: '🏋️', name: 'At the gym', desc: 'Push, pull and leg days with dumbbells, barbells, cables and machines.' },
-  { id: 'mix',  icon: '🔀', name: 'Both', desc: 'Takes turns: a band session, then a gym session, for each kind of day.' },
+  { id: 'mix',  icon: '🔀', name: 'Both', desc: 'Takes turns: a home band session, then a gym session, for each kind of day.' },
 ];
 
 const SETUP_STEPS = [
@@ -297,7 +297,7 @@ const SETUP_STEPS = [
     render: d => `
       <div class="setup-icon">👋</div>
       <h2>I'm your fitness coach.</h2>
-      <p class="lead">Band workouts at home, gym sessions with dumbbells and machines, and quick HIIT when you're short on time, built around your week. What should I call you?</p>
+      <p class="lead">Home workouts, gym sessions and quick HIIT when you're short on time, built around your week. What should I call you?</p>
       <input class="input" id="su-name" maxlength="20" placeholder="Your name" value="${esc(d.name)}" />`,
     read: d => { d.name = $('#su-name').value.trim(); return !!d.name || 'Add your name to continue.'; },
   },
@@ -362,7 +362,25 @@ const SETUP_STEPS = [
     mount: d => $$('[data-strength]').forEach(b => b.onclick = () => { d.strength = b.dataset.strength; renderSetupStep(); }),
     read: () => true,
   },
-  { // 5 reminder + style
+  { // 5 bands (only for home or both)
+    skip: d => d.strength === 'gym',
+    render: d => `
+      <div class="setup-icon">🟢</div>
+      <h2>Which bands do you have?</h2>
+      <p class="lead">Colours vary by brand, so pick by resistance. You can change this later in Settings.</p>
+      ${D.BANDS.map(b => `
+        <button class="pick-item ${d.bands.includes(b.level) ? 'selected' : ''}" data-band="${b.level}">
+          <div class="mini-icon"><span class="band-dot" style="width:22px;height:22px;background:${b.color}"></span></div>
+          <div class="mini-body"><strong>${b.name}</strong><small>Level ${b.level}</small></div>
+        </button>`).join('')}`,
+    mount: d => $$('[data-band]').forEach(b => b.onclick = () => {
+      const lv = Number(b.dataset.band);
+      d.bands = d.bands.includes(lv) ? d.bands.filter(x => x !== lv) : d.bands.concat(lv).sort();
+      b.classList.toggle('selected');
+    }),
+    read: d => d.bands.length > 0 || 'Pick at least one band.',
+  },
+  { // 6 reminder + style
     render: d => `
       <div class="setup-icon">⏰</div>
       <h2>When should I nudge you?</h2>
@@ -378,38 +396,30 @@ const SETUP_STEPS = [
     mount: d => $$('[data-style]').forEach(b => b.onclick = () => { d.style = b.dataset.style; $$('[data-style]').forEach(x => x.classList.toggle('on', x === b)); }),
     read: d => { d.reminderOn = $('#su-rem').checked; d.reminderTime = $('#su-time').value || '07:30'; return true; },
   },
-  { // 6 bands
-    render: d => `
-      <div class="setup-icon">🟢</div>
-      <h2>Which bands do you have?</h2>
-      <p class="lead">Colours vary by brand, so pick by resistance. You can change this later.${d.strength === 'gym' ? ' Skip this if you only train at the gym.' : ''}</p>
-      ${D.BANDS.map(b => `
-        <button class="pick-item ${d.bands.includes(b.level) ? 'selected' : ''}" data-band="${b.level}">
-          <div class="mini-icon"><span class="band-dot" style="width:22px;height:22px;background:${b.color}"></span></div>
-          <div class="mini-body"><strong>${b.name}</strong><small>Level ${b.level}</small></div>
-        </button>`).join('')}`,
-    mount: d => $$('[data-band]').forEach(b => b.onclick = () => {
-      const lv = Number(b.dataset.band);
-      d.bands = d.bands.includes(lv) ? d.bands.filter(x => x !== lv) : d.bands.concat(lv).sort();
-      b.classList.toggle('selected');
-    }),
-    read: d => d.bands.length > 0 || d.strength === 'gym' || 'Pick at least one band.',
-  },
 ];
 
+// Steps that apply to this person (the bands step only shows if they train with bands).
+function setupSteps(d) { return SETUP_STEPS.map((s, i) => i).filter(i => !(SETUP_STEPS[i].skip && SETUP_STEPS[i].skip(d))); }
+
 function renderSetupStep() {
-  const { step, data } = App.setup;
+  const { data } = App.setup;
+  let list = setupSteps(data);
+  if (!list.includes(App.setup.step)) App.setup.step = list.find(i => i > App.setup.step) ?? list[list.length - 1];
+  const step = App.setup.step;
   const def = SETUP_STEPS[step];
-  $('#setup-bar').style.width = ((step + 1) / SETUP_STEPS.length * 100) + '%';
+  const pos = list.indexOf(step);
+  $('#setup-bar').style.width = ((pos + 1) / list.length * 100) + '%';
   $('#setup-step').innerHTML = def.render(data);
   if (def.mount) def.mount(data);
-  $('#setup-back').style.visibility = step === 0 ? 'hidden' : 'visible';
-  $('#setup-next').textContent = step === SETUP_STEPS.length - 1 ? 'Start coaching 🚀' : 'Next';
-  $('#setup-back').onclick = () => { App.setup.step--; renderSetupStep(); };
+  $('#setup-back').style.visibility = pos === 0 ? 'hidden' : 'visible';
+  $('#setup-next').textContent = pos === list.length - 1 ? 'Start coaching 🚀' : 'Next';
+  $('#setup-back').onclick = () => { App.setup.step = list[Math.max(0, pos - 1)]; renderSetupStep(); };
   $('#setup-next').onclick = () => {
     const ok = def.read(data);
     if (ok !== true) { toast(ok); return; }
-    if (step < SETUP_STEPS.length - 1) { App.setup.step++; renderSetupStep(); return; }
+    list = setupSteps(data);
+    const p = list.indexOf(step);
+    if (p < list.length - 1) { App.setup.step = list[p + 1]; renderSetupStep(); return; }
     finishSetup();
   };
 }
@@ -1845,10 +1855,10 @@ function renderSettings() {
         <button class="chip ${st.motivationStyle === 'toughLove' ? 'on' : ''}" data-set-style="toughLove">🔥 Tough love</button>
       </div>
     </div>
-    <div class="settings-section">
+    ${p.strength === 'gym' ? '' : `<div class="settings-section">
       <h3 class="info-h"><span class="sec-ico">🎗️</span>My bands ${infoBtn('bands')}</h3>
       <div class="chips">${D.BANDS.map(b => `<button class="chip ${p.bands.includes(b.level) ? 'on' : ''}" data-set-band="${b.level}">${bandDot(b.level)}${b.name}</button>`).join('')}</div>
-    </div>
+    </div>`}
     <div class="settings-section">
       <h3 class="info-h"><span class="sec-ico">🎨</span>Look</h3>
       <button class="btn soft full" id="set-theme">${st.theme === 'light' ? '🌙 Switch to dark mode' : '☀️ Switch to light mode'}</button>
@@ -1860,7 +1870,7 @@ function renderSettings() {
         ? '<button class="btn soft full" id="set-upload">Upload this device\'s data now</button><button class="btn ghost full" style="margin-top:8px" id="set-logout">Sign out</button>'
         : '<button class="btn primary full" id="set-login">Sign in with Google</button>'}
     </div>
-    <p class="muted small" style="text-align:center;margin:10px 0 20px">DayForge by Abhay · bands, gym and HIIT coach</p>`;
+    <p class="muted small" style="text-align:center;margin:10px 0 20px">DayForge by Abhay · home, gym and HIIT coach</p>`;
 
   const save = (partial, msg) => { Storage.setCoach(partial); scheduleReminder(); if (msg) toast(msg); };
   $('#set-name').onchange = e => { Storage.setState({ name: e.target.value.trim() || 'friend' }); toast('Saved.'); };
