@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles/coach.css?v=39" />
+  <link rel="stylesheet" href="styles/coach.css?v=40" />
 </head>
 <body>
 
@@ -60,8 +60,10 @@
     <div id="home-program"></div>
     <div id="home-duo"></div>
     <h2 class="sec-title">Daily tracking</h2>
-    <div class="card" id="home-steps"></div>
-    <div class="card" id="home-weight"></div>
+    <div class="tile-grid">
+      <div class="card tile" id="home-steps"></div>
+      <div class="card tile" id="home-weight"></div>
+    </div>
     <div id="home-last"></div>
     <h2 class="sec-title">More</h2>
     <div class="list-card">
@@ -111,11 +113,12 @@
 <section id="screen-progress" class="screen with-nav">
   <div class="wrap">
     <header class="topbar"><h1>Progress</h1></header>
-    <div class="stat-grid" id="progress-stats"></div>
-    <div class="card"><h3>Last 12 weeks</h3><div id="progress-weeks" class="week-bars"></div><p class="muted small" id="progress-weeks-note"></p></div>
-    <div class="card"><h3>Milestones</h3><div id="progress-milestones" class="badges"></div></div>
-    <div class="card"><h3>Personal bests</h3><div id="progress-pbs"></div></div>
-    <div class="card"><h3>Body weight</h3><div id="progress-weight"></div></div>
+    <div class="seg-tabs" role="tablist" id="progress-tabs"></div>
+    <div class="stat-grid" id="progress-stats" data-ptab="overview"></div>
+    <div class="card" data-ptab="overview"><h3>Last 12 weeks</h3><div id="progress-weeks" class="week-bars"></div><p class="muted small" id="progress-weeks-note"></p></div>
+    <div class="card" data-ptab="badges"><h3>Milestones</h3><div id="progress-milestones" class="badges"></div></div>
+    <div class="card" data-ptab="bests"><h3>Personal bests</h3><div id="progress-pbs"></div></div>
+    <div class="card" data-ptab="weight"><h3>Body weight</h3><div id="progress-weight"></div></div>
   </div>
 </section>
 
@@ -159,12 +162,12 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script type="module" src="js/firebase.js?v=39"></script>
-<script src="js/storage.js?v=39"></script>
-<script src="js/workout-data.js?v=39"></script>
-<script src="js/coach-logic.js?v=39"></script>
-<script src="js/notifications.js?v=39"></script>
-<script src="js/exercise-art.js?v=39"></script>
-<script src="js/coach.js?v=39"></script>
+<script type="module" src="js/firebase.js?v=40"></script>
+<script src="js/storage.js?v=40"></script>
+<script src="js/workout-data.js?v=40"></script>
+<script src="js/coach-logic.js?v=40"></script>
+<script src="js/notifications.js?v=40"></script>
+<script src="js/exercise-art.js?v=40"></script>
+<script src="js/coach.js?v=40"></script>
 </body>
 </html>

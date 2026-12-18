@@ -1804,7 +1804,28 @@ function openWorkoutDetail(w) {
 /* ================================================
    Progress
 ================================================ */
+const PROG_TABS = [
+  { id: 'overview', name: 'Overview' },
+  { id: 'badges', name: 'Milestones' },
+  { id: 'bests', name: 'Bests' },
+  { id: 'weight', name: 'Weight' },
+];
+let progressTab = 'overview';
+function applyProgressTab() {
+  const bar = $('#progress-tabs');
+  if (bar && !bar.children.length) {
+    bar.innerHTML = PROG_TABS.map(t => `<button class="seg-tab" role="tab" data-prog-tab="${t.id}">${t.name}</button>`).join('');
+    $$('[data-prog-tab]', bar).forEach(b => b.onclick = () => {
+      progressTab = b.dataset.progTab;
+      applyProgressTab();
+      const scr = $('#screen-progress'); if (scr) scr.scrollTop = 0;
+    });
+  }
+  $$('#progress-tabs [data-prog-tab]').forEach(b => { const on = b.dataset.progTab === progressTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  $$('#screen-progress [data-ptab]').forEach(el => el.classList.toggle('hidden', el.dataset.ptab !== progressTab));
+}
 function renderProgress() {
+  applyProgressTab();
   const t = today();
   const ws = workouts();
   const aw = away();
@@ -1891,10 +1912,26 @@ function bindWeightPanel(root) {
   const b = root && root.querySelector('[data-weight-open]');
   if (b) b.onclick = () => openWeightSheet();
 }
+function weightTileHtml() {
+  const sum = weightSum();
+  const st = Storage.getState();
+  const now = sum.count ? sum.current : st.currentWeight;
+  const num = now ? `${now}<small> kg</small>` : '–';
+  let sub, bar = '';
+  if (!sum.count) sub = 'Weigh in once a week';
+  else if (sum.weighInDue) sub = '⏰ Weigh-in due';
+  else if (sum.count && sum.goal && sum.reached) sub = 'Goal reached 🎉';
+  else if (sum.count && sum.goal) sub = `${sum.toGo} kg to ${sum.goal} kg`;
+  else sub = relDay(sum.currentDate);
+  if (sum.count && sum.goal && !sum.reached) bar = `<div class="progress"><div style="width:${sum.pct}%"></div></div>`;
+  else bar = '<div class="progress tile-empty"><div style="width:0"></div></div>';
+  return `<div class="tile-label">⚖️ Weight</div><div class="tile-num">${num}</div><div class="tile-sub">${sub}</div>${bar}
+    <button class="btn ${sum.weighInDue || !sum.count ? 'primary' : 'soft'} small full" data-weight-open>${sum.count ? 'Update' : 'Log weight'}</button>`;
+}
 function renderWeightCard() {
   const box = $('#home-weight');
   if (!box) return;
-  box.innerHTML = `<div class="week-head"><span class="muted">⚖️ Weight</span></div>` + weightPanelHtml(false);
+  box.innerHTML = weightTileHtml();
   bindWeightPanel(box);
 }
 function openWeightSheet() {
@@ -2024,13 +2061,31 @@ function scheduleReminder() {
 /* ================================================
    Settings
 ================================================ */
+const SET_TABS = [
+  { id: 'you', icon: '👤', name: 'You' },
+  { id: 'plan', icon: '📅', name: 'Plan' },
+  { id: 'alerts', icon: '🔔', name: 'Alerts' },
+  { id: 'app', icon: '⚙️', name: 'App' },
+];
+let settingsTab = 'you';
+function openSettingsTab(tab, focusSel) {
+  settingsTab = tab;
+  show('settings');
+  const el = focusSel && $(focusSel);
+  if (el && el.scrollIntoView) el.scrollIntoView();
+}
+function applySettingsTab() {
+  $$('#settings-form [data-set-tab]').forEach(b => { const on = b.dataset.setTab === settingsTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  $$('#settings-form [data-tab]').forEach(sec => sec.classList.toggle('hidden', sec.dataset.tab !== settingsTab));
+}
 function renderSettings() {
   const p = profile();
   const st = Storage.getState();
   const perm = Notifications.permission();
   const permText = perm === 'granted' ? 'Allowed on this device.' : perm === 'denied' ? 'Blocked in your browser settings.' : perm === 'unsupported' ? 'Not supported in this browser.' : 'Not allowed yet.';
   $('#settings-form').innerHTML = `
-    <div class="settings-section">
+    <div class="seg-tabs" role="tablist">${SET_TABS.map(t => `<button class="seg-tab" role="tab" data-set-tab="${t.id}"><span>${t.icon}</span>${t.name}</button>`).join('')}</div>
+    <div class="settings-section" data-tab="you">
       <h3 class="info-h"><span class="sec-ico">👤</span>You ${infoBtn('you')}</h3>
       <div class="field"><label>Name</label><input class="input" id="set-name" maxlength="20" value="${esc(st.name || '')}" /></div>
       <div class="field"><label>Goal</label><div class="chips">${Object.entries(D.GOALS).map(([k, g]) => `<button class="chip ${p.goal === k ? 'on' : ''}" data-set-goal="${k}">${g.icon} ${g.name}</button>`).join('')}</div></div>
@@ -2038,7 +2093,7 @@ function renderSettings() {
       <div class="sub-h">About you <small>(optional, never shown to your partner)</small></div>
       ${bodyFieldsHtml({ height: p.height, age: p.age, sex: p.sex }, 'set')}
     </div>
-    <div class="settings-section">
+    <div class="settings-section" data-tab="plan">
       <h3 class="info-h"><span class="sec-ico">📅</span>Your week ${infoBtn('week')}</h3>
       <div class="field"><label>Training days (weekly goal: ${p.trainingDays.length})</label>
         <div class="chips days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${p.trainingDays.includes(i) ? 'on' : ''}" data-set-day="${i}">${DAY_LETTERS[i]}</button>`).join('')}</div></div>
@@ -2052,11 +2107,11 @@ function renderSettings() {
       <div class="field" style="margin-top:4px"><label>Daily steps goal</label><input class="input" id="set-steps" type="number" inputmode="numeric" min="1000" max="50000" step="500" value="${esc(p.stepGoal || 10000)}" /></div>
       <button class="btn soft full" id="set-away">✈️ Away days</button>
     </div>
-    <div class="settings-section" id="set-duo">
+    <div class="settings-section" id="set-duo" data-tab="app">
       <h3 class="info-h"><span class="sec-ico">👫</span>Workout partner ${infoBtn('partner')}</h3>
       <div id="set-duo-body"></div>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" data-tab="alerts">
       <h3 class="info-h"><span class="sec-ico">🔔</span>Reminders ${infoBtn('reminders')}</h3>
       <div class="toggle-row"><span>Remind me on training days</span><label class="switch"><input type="checkbox" id="set-rem" ${p.reminderOn ? 'checked' : ''}><span></span></label></div>
       <div class="field"><label>Time</label><input type="time" class="input" id="set-time" value="${esc(p.reminderTime)}" /></div>
@@ -2067,34 +2122,40 @@ function renderSettings() {
       <p class="muted small" style="margin:6px 0 10px">Notifications: ${permText} Reminders with the app closed need you signed in below.</p>
       <button class="btn soft full" id="set-notif">${perm !== 'granted' ? 'Allow notifications' : App.auth.signedIn ? 'Send a test push to this phone' : 'Send a test notification'}</button>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" data-tab="you">
       <h3 class="info-h"><span class="sec-ico">💬</span>Coach ${infoBtn('coach')}</h3>
       <div class="chips">
         <button class="chip ${st.motivationStyle !== 'toughLove' ? 'on' : ''}" data-set-style="supportive">🌱 Supportive</button>
         <button class="chip ${st.motivationStyle === 'toughLove' ? 'on' : ''}" data-set-style="toughLove">🔥 Tough love</button>
       </div>
     </div>
-    ${p.strength === 'gym' ? '' : `<div class="settings-section">
+    ${p.strength === 'gym' ? '' : `<div class="settings-section" data-tab="plan">
       <h3 class="info-h"><span class="sec-ico">🎗️</span>My bands ${infoBtn('bands')}</h3>
       <div class="chips">${D.BANDS.map(b => `<button class="chip ${p.bands.includes(b.level) ? 'on' : ''}" data-set-band="${b.level}">${bandDot(b.level)}${b.name}</button>`).join('')}</div>
     </div>`}
-    <div class="settings-section">
+    <div class="settings-section" data-tab="app">
       <h3 class="info-h"><span class="sec-ico">🎨</span>Look</h3>
       <button class="btn soft full" id="set-theme">${st.theme === 'light' ? '🌙 Switch to dark mode' : '☀️ Switch to light mode'}</button>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" data-tab="app">
       <h3 class="info-h"><span class="sec-ico">📲</span>App on your home screen</h3>
       <div id="set-install-box"></div>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" data-tab="app">
       <h3 class="info-h"><span class="sec-ico">☁️</span>Cloud sync ${infoBtn('sync')}</h3>
       <p class="muted small" style="margin-bottom:10px">${App.auth.signedIn ? '✅ Signed in as ' + esc(App.auth.email) + '. Workouts sync across your devices.' : 'Sign in to back up workouts, sync devices and get reminders with the app closed.'}</p>
       ${App.auth.signedIn
         ? '<button class="btn soft full" id="set-upload">Upload this device\'s data now</button><button class="btn ghost full" style="margin-top:8px" id="set-logout">Sign out</button>'
         : '<button class="btn primary full" id="set-login">Sign in with Google</button>'}
     </div>
-    <p class="muted small" style="text-align:center;margin:10px 0 20px">DayForge by Abhay · home, gym and HIIT coach</p>`;
+    <p class="muted small" data-tab="app" style="text-align:center;margin:10px 0 20px">DayForge by Abhay · home, gym and HIIT coach</p>`;
 
+  applySettingsTab();
+  $$('[data-set-tab]').forEach(b => b.onclick = () => {
+    settingsTab = b.dataset.setTab;
+    applySettingsTab();
+    const scr = $('#screen-settings'); if (scr) scr.scrollTop = 0;
+  });
   const save = (partial, msg) => { Storage.setCoach(partial); scheduleReminder(); if (msg) toast(msg); };
   $('#set-name').onchange = e => { Storage.setState({ name: e.target.value.trim() || 'friend' }); toast('Saved.'); };
   $$('[data-set-goal]').forEach(b => b.onclick = () => { save({ goal: b.dataset.setGoal }, 'Goal updated.'); renderSettings(); });
@@ -2236,11 +2297,10 @@ function renderSteps() {
   const note = s.today >= g ? `Goal done today 🎉 ${s.today >= g * 1.5 ? 'Way past it!' : ''}`
              : s.today ? `${fmtNum(g - s.today)} to go.`
              : 'Log your steps from your phone\'s health app.';
-  box.innerHTML = `
-    <div class="week-head"><span class="muted">👣 Steps today</span><strong>${fmtNum(s.today)} / ${fmtNum(g)}</strong></div>
+  const sub = s.today >= g ? `Goal done 🎉${s.daysHit > 1 ? ` · ${s.daysHit} days` : ''}` : s.today ? `${fmtNum(g - s.today)} to go` : `Goal ${fmtNum(g)}`;
+  box.innerHTML = `<div class="tile-label">👣 Steps today</div><div class="tile-num">${fmtNum(s.today)}</div><div class="tile-sub">${sub}</div>
     <div class="progress steps"><div style="width:${pct}%"></div></div>
-    <div class="steps-foot"><span class="muted small">${note.trim()} ${s.daysHit ? `· ${plural(s.daysHit, 'goal day')} this week` : ''}</span>
-      <button class="btn soft" id="steps-log">${s.today ? 'Update' : 'Log steps'}</button></div>`;
+    <button class="btn ${s.today ? 'soft' : 'primary'} small full" id="steps-log" title="${esc(note.trim())}">${s.today ? 'Update' : 'Log steps'}</button>`;
   $('#steps-log').onclick = () => openStepsSheet();
 }
 
@@ -2363,7 +2423,7 @@ function renderDuo() {
       <button class="icon-x" id="duo-hide" aria-label="Hide">✕</button>
     </div>`;
   const wire = () => {
-    const s = $('#duo-setup'); if (s) s.onclick = () => { show('settings'); const sec = $('#set-duo'); if (sec && sec.scrollIntoView) sec.scrollIntoView(); };
+    const s = $('#duo-setup'); if (s) s.onclick = () => { openSettingsTab('app', '#set-duo'); };
     const h = $('#duo-hide'); if (h) h.onclick = () => { Storage.setState({ duoHint: false }); box.innerHTML = ''; toast('Hidden. You can pair any time in Settings.'); };
   };
   if (!profile().setupDone) { box.innerHTML = ''; return; }
