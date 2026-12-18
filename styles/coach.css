@@ -501,3 +501,17 @@ textarea.input { resize: vertical; min-height: 70px; }
 .warm-done { font-size: 13px; color: var(--text-2); margin: 0 2px 10px; }
 .guide-ov[data-mode="cool"] .co-phase { color: #93c5fd; }
 .guide-ov[data-mode="cool"][data-kind="work"] .co-bar > div { background: #93c5fd; }
+
+/* Stopwatch for holds: counts up from 0 */
+.sw-btn { height: 40px; border-radius: 10px; border: 1px solid var(--brand); background: transparent; color: var(--brand); font-weight: 700; font-size: 13px; }
+.sw-bar { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 60; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--brand); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.sw-bar.hidden { display: none; }
+.sw-info { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.sw-name { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-time { font-family: var(--font-h); font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.co-time.hidden { display: none; }
+.co-log { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; width: 100%; max-width: 280px; }
+.co-log .reps-box { width: 100%; background: rgba(255,255,255,.08); }
+.co-log .reps-box input { color: #fff; }
+.co-log-label { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }
+.co-log .btn.hidden { display: none; }

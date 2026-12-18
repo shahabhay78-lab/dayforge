@@ -50,7 +50,21 @@ D.ROUTINES.forEach(r => r.exercises.forEach(id => assert.ok(D.getExercise(id), '
   assert.equal(D.unitOf(x), 'reps', x);
   assert.ok(D.targetReps(x, 'new') > 0 && D.targetReps(x, 'regular') >= D.targetReps(x, 'new'), x);
 });
-['plank', 'side_plank', 'jumping_jack', 'high_knees', 'wall_sit'].forEach(x => assert.equal(D.unitOf(x), 'sec', x));
+// Circuits are self-paced: cardio moves are counted in reps too; only holds are in seconds.
+['jumping_jack', 'high_knees', 'butt_kicks', 'mountain_climber_bw', 'flutter_kick', 'plank_jack'].forEach(x => {
+  assert.equal(D.unitOf(x), 'reps', x);
+  assert.ok(D.targetReps(x, 'new') > 0 && D.targetReps(x, 'regular') >= D.targetReps(x, 'new'), x);
+});
+['plank', 'side_plank', 'wall_sit', 'hollow_hold'].forEach(x => {
+  assert.equal(D.unitOf(x), 'sec', x);
+  assert.ok(D.holdSecs(x, 'new') > 0 && D.holdSecs(x, 'regular') >= D.holdSecs(x, 'new'), x);
+});
+// Every move in a circuit has a reps target or a hold target.
+D.ROUTINES.filter(r => r.type === 'circuit').forEach(r => r.exercises.forEach(x =>
+  assert.ok(D.isTimed(x) ? D.holdSecs(x, 'returning') > 0 : D.targetReps(x, 'returning') > 0, r.id + ' ' + x)));
+// Old jumping jacks logged in seconds don't show as a reps hint.
+const oldJ = { date: '2026-12-10', routineId: 'circuit_a', exercises: [{ id: 'jumping_jack', unit: 'sec', sets: [{ reps: 35 }] }] };
+assert.equal(L.lastSetsFor('jumping_jack', [oldJ], '2026-12-18', D.unitOf), null);
 assert.equal(D.unitOf('squat'), 'reps');
 // Old push-ups logged in seconds don't count as a rep best.
 const oldSec = { date: '2026-12-01', routineId: 'circuit_a', exercises: [{ id: 'pushup', unit: 'sec', sets: [{ reps: 40 }] }] };

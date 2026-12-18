@@ -432,7 +432,7 @@ function renderHome() {
       <div class="today-label">${status === 'catchup' ? 'Catch-up workout' : "Today's workout"}</div>
       <div class="today-title">${routine.icon} ${esc(routine.name)}</div>
       <div class="muted small">${isCircuit(routine)
-        ? `${routine.exercises.length} moves · ${sets} rounds · ${circuitCfg().work}s on, ${circuitCfg().rest}s off · no equipment`
+        ? `${routine.exercises.length} moves · ${sets} rounds · at your own pace · no equipment`
         : `${routine.exercises.length} exercises · ${sets} sets · about ${routine.minutes} min · ${gearText(routine)}`}</div>
       <p class="today-msg">${esc(D.message(style(), msgKind, vars))}</p>
       <div class="move-strip">${routine.exercises.map(id => `<div class="move">${artThumb(id, null, 'sm')}<small>${esc((D.getExercise(id) || {}).name || id)}</small></div>`).join('')}</div>
@@ -572,8 +572,8 @@ function newSet(exId, index) {
   const last = L.lastSetsFor(exId, workouts(), null, D.unitOf);
   const ref  = last ? (last.sets[index] || last.sets[last.sets.length - 1]) : null;
   if (D.isTimed(exId)) {
-    const work = App.session && App.session.circuit ? App.session.circuit.work : circuitCfg().work;
-    return { reps: '', hint: work, band: 0, done: false };
+    // Holds: aim for last time's seconds, or the coach's target for your level.
+    return { reps: '', hint: ref ? ref.reps : D.holdSecs(exId, profile().level), band: 0, done: false };
   }
   if (D.isBodyweight(exId)) {
     // Counted no-band move: aim for last time's reps, or the coach's target for your level.
@@ -678,7 +678,7 @@ function renderSession() {
   const [lo, hi] = repRange();
   $('#session-tip').classList.toggle('hidden', !!s.tipSeen);
   $('#session-tip').innerHTML = s.circuit
-    ? `<b>${s.circuit.work}s work, ${s.circuit.rest}s rest</b>, ${plural(s.circuit.rounds, 'round')}. Tap <b>Start circuit timer</b> and follow along. Push-ups, squats and other counted moves are in reps: aim for the grey number each round, and change it if you did more or fewer. Planks and cardio moves are in seconds. Tap a picture to see a move big. <button class="link-btn" id="tip-ok">Got it</button>`
+    ? `<b>${plural(s.circuit.rounds, 'round')}, at your own pace.</b> Tap <b>Follow along</b> to go move by move, or tick sets here. Type the reps you did; the grey number is your target. For planks and other holds, tap <b>⏱</b> to start a stopwatch from 0. Tap a picture to see a move big. <button class="link-btn" id="tip-ok">Got it</button>`
     : `Aim for <b>${lo}–${hi} reps</b>. Tap ✓ when a set is done; an empty box takes the grey number (your last time). For dumbbell and gym moves, type the weight in kg. Rest ${restSecs()}s between sets. Tap ⇄ to swap a move for a variation, or a picture to see it big. <button class="link-btn" id="tip-ok">Got it</button>`;
   const tipOk = $('#tip-ok');
   if (tipOk) tipOk.onclick = () => { s.tipSeen = true; saveDraft(); $('#session-tip').classList.add('hidden'); };
@@ -688,8 +688,8 @@ function renderSession() {
     `<option value="${b.level}" ${Number(sel) === b.level ? 'selected' : ''}>${owned.includes(b.level) ? '' : '· '}${b.name}</option>`).join('');
 
   const circuitBtn = s.circuit && s.exercises.length ? `<div class="circuit-start card">
-      <div><strong>⚡ Fat-burn circuit</strong><div class="muted small">${plural(s.exercises.length, 'move')} × ${plural(s.circuit.rounds, 'round')} · about ${Math.round(circuitTotalSecs(s) / 60)} min</div></div>
-      <button class="btn primary" id="circuit-go">▶ Start circuit timer</button></div>` : '';
+      <div><strong>⚡ Fat-burn circuit</strong><div class="muted small">${plural(s.exercises.length, 'move')} × ${plural(s.circuit.rounds, 'round')} · at your own pace · about ${circuitMinutes(s)} min</div></div>
+      <button class="btn primary" id="circuit-go">▶ Follow along</button></div>` : '';
   $('#session-exercises').innerHTML = warmupCardHtml(s) + circuitBtn + (s.exercises.length ? s.exercises.map((ex, ei) => {
     const info = D.getExercise(ex.id) || {};
     const timed = isTimed(ex);
@@ -726,7 +726,7 @@ function renderSession() {
             <input type="number" inputmode="numeric" min="0" max="${timed ? 600 : 200}" placeholder="${esc(set.hint)}" value="${esc(set.reps)}" data-reps data-e="${ei}" data-s="${si}" />
             <button data-step="${timed ? 5 : 1}" data-e="${ei}" data-s="${si}" aria-label="${timed ? 'More seconds' : 'More reps'}">+</button>
           </div>
-          ${kgMove ? `<input type="number" class="kg-input" inputmode="decimal" min="0" max="500" step="0.5" placeholder="kg" value="${esc(set.kg != null ? set.kg : '')}" data-kg data-e="${ei}" data-s="${si}" aria-label="Weight in kg" />`
+          ${timed ? `<button type="button" class="sw-btn" data-sw data-e="${ei}" data-s="${si}" aria-label="Start a stopwatch from 0">⏱ Time it</button>` : kgMove ? `<input type="number" class="kg-input" inputmode="decimal" min="0" max="500" step="0.5" placeholder="kg" value="${esc(set.kg != null ? set.kg : '')}" data-kg data-e="${ei}" data-s="${si}" aria-label="Weight in kg" />`
             : nb ? '<span class="no-band">No band</span>' : `<select class="band-select" data-band data-e="${ei}" data-s="${si}">${bandOptions(set.band)}</select>`}
           <button class="check ${set.done ? 'on' : ''}" data-check data-e="${ei}" data-s="${si}" aria-label="Set done">✓</button>
         </div>`).join('')}
@@ -774,6 +774,7 @@ function renderSession() {
     };
   });
   $$('[data-swap-ex]', root).forEach(btn => btn.onclick = () => openSwapSheet(Number(btn.dataset.swapEx)));
+  $$('[data-sw]', root).forEach(btn => btn.onclick = () => startStopwatch(Number(btn.dataset.e), Number(btn.dataset.s)));
   $$('[data-band]', root).forEach(sel => sel.onchange = () => {
     const ex = s.exercises[Number(sel.dataset.e)];
     const si = Number(sel.dataset.s);
@@ -789,7 +790,7 @@ function renderSession() {
     if (set.done && (set.reps === '' || set.reps === 0)) set.reps = Number(set.hint) || 0;
     saveDraft();
     renderSession();
-    if (set.done) startRest(s.circuit ? s.circuit.rest : null);
+    if (set.done && !s.circuit) startRest();
   });
   $$('[data-add-set]', root).forEach(btn => btn.onclick = () => {
     const ex = s.exercises[Number(btn.dataset.addSet)];
@@ -901,9 +902,10 @@ function startRest(secs) {
   App.rest.timer = setInterval(() => {
     App.rest.left--;
     draw();
+    if (App.rest.left > 0 && App.rest.left <= 3) Notifications.tick();
     if (App.rest.left <= 0) {
       clearInterval(App.rest.timer);
-      if (Storage.getState().soundOn) Notifications.playChime();
+      Notifications.go();
       if (navigator.vibrate) navigator.vibrate(200);
       setTimeout(stopRest, 2500);
     }
@@ -915,34 +917,76 @@ function stopRest() {
   $('#rest-timer').classList.add('hidden');
 }
 
-/* ---- Circuit timer: work / rest intervals with pictures ---- */
-function circuitSteps(s) {
-  const c = s.circuit, n = s.exercises.length, steps = [];
-  if (!n) return steps;
-  steps.push({ kind: 'ready', secs: 10, ex: 0, round: 0 });
-  for (let r = 0; r < c.rounds; r++) {
-    for (let i = 0; i < n; i++) {
-      steps.push({ kind: 'work', secs: c.work, ex: i, round: r });
-      const lastInRound = i === n - 1, lastRound = r === c.rounds - 1;
-      if (!lastInRound) steps.push({ kind: 'rest', secs: c.rest, ex: i + 1, round: r });
-      else if (!lastRound) steps.push({ kind: 'roundRest', secs: c.roundRest, ex: 0, round: r + 1 });
-    }
-  }
-  return steps;
+/* ---- Stopwatch for holds (plank, wall sit): counts up from 0 ---- */
+function fmtClock(secs) { const m = Math.floor(secs / 60), sc = secs % 60; return `${m}:${String(sc).padStart(2, '0')}`; }
+function startStopwatch(ei, si) {
+  const s = App.session;
+  if (!s || !s.exercises[ei]) return;
+  if (App.sw) stopStopwatch(true);
+  stopRest();
+  Notifications.unlock();
+  Notifications.go();
+  const ex = s.exercises[ei];
+  const W = App.sw = { ei, si, start: Date.now(), timer: null, wake: null, lastBeep: 0 };
+  let bar = $('#sw-bar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'sw-bar'; bar.className = 'sw-bar'; document.body.appendChild(bar); }
+  bar.innerHTML = `<div class="sw-info"><span class="sw-name">⏱ ${esc(ex.name)} · set ${si + 1}</span><span class="sw-time" id="sw-time">0:00</span></div>
+    <button class="btn primary" id="sw-stop">■ Stop and save</button><button class="icon-btn" id="sw-cancel" aria-label="Cancel">✕</button>`;
+  bar.classList.remove('hidden');
+  $('#sw-stop').onclick = () => stopStopwatch(true);
+  $('#sw-cancel').onclick = () => stopStopwatch(false);
+  if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(w => { W.wake = w; }).catch(() => {});
+  W.timer = setInterval(() => {
+    if (App.sw !== W) return;
+    const secs = Math.floor((Date.now() - W.start) / 1000);
+    const t = $('#sw-time'); if (t) t.textContent = fmtClock(secs);
+    // A short beep every 10 seconds, so you know the time without looking.
+    if (secs > 0 && secs % 10 === 0 && secs !== W.lastBeep) { W.lastBeep = secs; Notifications.tick(); }
+  }, 200);
 }
-function circuitTotalSecs(s) { return circuitSteps(s).reduce((t, st) => t + st.secs, 0); }
+function stopStopwatch(save) {
+  const W = App.sw;
+  if (!W) return;
+  clearInterval(W.timer);
+  if (W.wake) W.wake.release().catch(() => {});
+  App.sw = null;
+  const bar = $('#sw-bar');
+  if (bar) { bar.classList.add('hidden'); bar.innerHTML = ''; }
+  const secs = Math.floor((Date.now() - W.start) / 1000);
+  const s = App.session;
+  if (!save || !s || !s.exercises[W.ei] || secs < 1) return;
+  const set = s.exercises[W.ei].sets[W.si];
+  if (!set) return;
+  set.reps = Math.min(600, secs);
+  set.done = true;
+  saveDraft();
+  renderSession();
+  toast(`${fmtClock(set.reps)} saved.`);
+  if (!s.circuit) startRest();
+}
+
+/* ---- Circuit: self-paced, one move at a time, round by round ---- */
+function circuitQueue(s) {
+  const q = [];
+  for (let r = 0; r < s.circuit.rounds; r++) for (let i = 0; i < s.exercises.length; i++) q.push({ ex: i, round: r });
+  return q;
+}
+function circuitMinutes(s) {
+  const r = D.getRoutine(s.routineId);
+  return r && r.minutes ? r.minutes : Math.max(5, Math.round(s.exercises.length * s.circuit.rounds * 0.75));
+}
 
 function startCircuit() {
   const s = App.session;
   if (!s || !s.circuit || !s.exercises.length) return;
   stopRest();
-  const steps = circuitSteps(s);
-  // Pick up where you left off: skip rounds already ticked for every move.
-  let start = 0;
-  const doneRounds = Math.min(...s.exercises.map(ex => ex.sets.filter(x => x.done).length));
-  if (doneRounds > 0 && doneRounds < s.circuit.rounds) start = steps.findIndex(st => st.kind === 'roundRest' && st.round === doneRounds);
+  if (App.sw) stopStopwatch(true);
+  Notifications.unlock();
+  const q = circuitQueue(s);
+  // Pick up at the first move not done yet.
+  let start = q.findIndex(st => { const set = s.exercises[st.ex].sets[st.round]; return !set || !set.done; });
   if (start < 0) start = 0;
-  const C = App.circuit = { steps, i: start, endAt: 0, left: 0, paused: false, timer: null, wake: null, halfCued: false };
+  const C = App.circuit = { q, i: start, wake: null, sw: null };
 
   let ov = $('#circuit-ov');
   if (!ov) {
@@ -952,105 +996,128 @@ function startCircuit() {
     document.body.appendChild(ov);
   }
   ov.innerHTML = `
-    <div class="co-top"><span id="co-round"></span><button class="icon-btn" id="co-stop" aria-label="Stop circuit">✕</button></div>
+    <div class="co-top"><span id="co-round"></span><button class="icon-btn" id="co-stop" aria-label="Close">✕</button></div>
     <div class="co-phase" id="co-phase"></div>
     <div class="co-art"><span class="art-box" id="co-art"></span></div>
     <div class="co-name" id="co-name"></div>
     <div class="co-cue muted" id="co-cue"></div>
     <div class="co-goal" id="co-goal"></div>
-    <div class="co-time" id="co-time"></div>
-    <div class="co-bar"><div id="co-fill"></div></div>
+    <div class="co-time hidden" id="co-time">0:00</div>
+    <div class="co-log">
+      <span class="co-log-label" id="co-label"></span>
+      <div class="reps-box big">
+        <button id="co-minus" aria-label="Less">−</button>
+        <input type="number" inputmode="numeric" min="0" max="600" id="co-input" />
+        <button id="co-plus" aria-label="More">+</button>
+      </div>
+      <button class="btn soft hidden" id="co-sw">▶ Start stopwatch</button>
+    </div>
     <div class="co-next muted" id="co-next"></div>
-    <div class="co-btns"><button class="btn soft" id="co-pause">Pause</button><button class="btn ghost" id="co-skip">Skip ›</button></div>`;
+    <div class="co-btns"><button class="btn primary" id="co-done">✓ Done, next</button><button class="btn ghost" id="co-skip">Skip ›</button></div>`;
   ov.classList.remove('hidden');
+  ov.dataset.kind = 'work';
   $('#co-stop').onclick = () => stopCircuit(false);
   $('#co-skip').onclick = () => nextCircuitStep(false);
-  $('#co-pause').onclick = () => {
-    C.paused = !C.paused;
-    if (C.paused) C.left = Math.max(0, C.endAt - Date.now());
-    else C.endAt = Date.now() + C.left;
-    $('#co-pause').textContent = C.paused ? 'Resume' : 'Pause';
-    ov.classList.toggle('paused', C.paused);
+  $('#co-done').onclick = () => nextCircuitStep(true);
+  const step = (d) => {
+    const inp = $('#co-input');
+    inp.value = Math.max(0, (Number(inp.value) || 0) + d);
   };
+  $('#co-minus').onclick = () => step(C.timed ? -5 : -1);
+  $('#co-plus').onclick = () => step(C.timed ? 5 : 1);
+  $('#co-sw').onclick = () => toggleCircuitStopwatch();
   if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(w => { C.wake = w; }).catch(() => {});
   beginCircuitStep();
-  C.timer = setInterval(tickCircuit, 200);
 }
 
 function circuitCue() {
-  if (Storage.getState().soundOn) Notifications.playChime();
+  if (Notifications.soundOn()) Notifications.playChime();
   if (navigator.vibrate) navigator.vibrate(150);
+}
+
+function stopCircuitStopwatch(keep) {
+  const C = App.circuit;
+  if (!C || !C.sw) return;
+  clearInterval(C.sw.timer);
+  const secs = Math.floor((Date.now() - C.sw.start) / 1000);
+  C.sw = null;
+  if (keep && secs > 0) $('#co-input').value = Math.min(600, secs);
+  $('#co-sw').textContent = '▶ Start stopwatch';
+  $('#co-sw').classList.remove('primary');
+}
+// Holds: the stopwatch counts up from 0. Stop puts the seconds in the box.
+function toggleCircuitStopwatch() {
+  const C = App.circuit;
+  if (!C) return;
+  if (C.sw) { stopCircuitStopwatch(true); Notifications.tick(); return; }
+  Notifications.unlock();
+  Notifications.go();
+  C.sw = { start: Date.now(), lastBeep: 0, timer: null };
+  const t = $('#co-time');
+  t.classList.remove('hidden');
+  t.textContent = '0:00';
+  $('#co-sw').textContent = '■ Stop';
+  $('#co-sw').classList.add('primary');
+  C.sw.timer = setInterval(() => {
+    if (!App.circuit || !C.sw) return;
+    const secs = Math.floor((Date.now() - C.sw.start) / 1000);
+    t.textContent = fmtClock(secs);
+    if (secs > 0 && secs % 10 === 0 && secs !== C.sw.lastBeep) { C.sw.lastBeep = secs; Notifications.tick(); }
+  }, 200);
 }
 
 function beginCircuitStep() {
   const C = App.circuit, s = App.session;
-  const st = C.steps[C.i];
+  const st = C.q[C.i];
   const ex = s.exercises[st.ex];
+  while (ex.sets.length <= st.round) ex.sets.push(newSet(ex.id, ex.sets.length));
+  const set = ex.sets[st.round];
+  const timed = C.timed = isTimed(ex);
   const total = s.circuit.rounds;
-  C.endAt = Date.now() + st.secs * 1000;
-  C.halfCued = false;
-  const ov = $('#circuit-ov');
-  ov.dataset.kind = st.kind;
-  $('#co-round').textContent = `Round ${st.round + 1} of ${total}`;
-  $('#co-phase').textContent = st.kind === 'work' ? 'Go!' : st.kind === 'ready' ? 'Get ready' : st.kind === 'roundRest' ? 'Round done. Breathe.' : 'Rest. Up next:';
+  $('#co-round').textContent = `Round ${st.round + 1} of ${total} · move ${st.ex + 1} of ${s.exercises.length}`;
+  $('#co-phase').textContent = st.ex === 0 && st.round > 0 ? 'New round. Catch your breath, then go.' : 'At your own pace';
   $('#co-name').textContent = ex.name;
   const info = D.getExercise(ex.id) || {};
   $('#co-cue').textContent = info.cue || '';
-  // Counted moves show a rep target; the countdown is the time you have for it.
-  const goalSet = ex.sets[st.round] || ex.sets[ex.sets.length - 1] || {};
-  $('#co-goal').textContent = isTimed(ex) ? '' : `Aim for ${goalSet.reps !== '' && goalSet.reps != null ? goalSet.reps : goalSet.hint} reps`;
+  $('#co-goal').textContent = timed ? `Hold as long as you can. Aim for ${set.hint}s.` : `Aim for ${set.hint} reps.`;
+  $('#co-label').textContent = timed ? 'Seconds held' : 'Reps done';
+  $('#co-input').value = set.reps !== '' && set.reps != null ? set.reps : (timed ? '' : set.hint);
+  $('#co-input').placeholder = set.hint;
+  $('#co-sw').classList.toggle('hidden', !timed);
+  $('#co-time').classList.add('hidden');
   const art = $('#co-art');
   art.innerHTML = '';
   art.dataset.art = ex.id;
-  if (window.ExerciseArt) ExerciseArt.mount(ov);
-  // What comes after this step. During a rest the picture already shows the next move.
-  const works = C.steps.slice(C.i + 1).filter(x => x.kind === 'work');
-  const nxt = st.kind === 'work' ? works[0] : works[1];
-  $('#co-next').textContent = st.kind === 'work'
-    ? (nxt ? `Next: ${s.exercises[nxt.ex].name}` : 'Last one. Give it everything!')
-    : (nxt ? `Then: ${s.exercises[nxt.ex].name}` : '');
-  tickCircuit();
+  if (window.ExerciseArt) ExerciseArt.mount($('#circuit-ov'));
+  const nxt = C.q[C.i + 1];
+  $('#co-next').textContent = nxt ? `Next: ${s.exercises[nxt.ex].name}${nxt.round !== st.round ? ' (next round)' : ''}` : 'Last one. Give it everything!';
 }
 
-function tickCircuit() {
-  const C = App.circuit;
-  if (!C || C.paused) return;
-  const st = C.steps[C.i];
-  const ms = Math.max(0, C.endAt - Date.now());
-  const secs = Math.ceil(ms / 1000);
-  $('#co-time').textContent = secs;
-  $('#co-fill').style.width = ((1 - ms / (st.secs * 1000)) * 100) + '%';
-  const ex = App.session.exercises[st.ex];
-  if (st.kind === 'work' && ex.id === 'side_plank' && !C.halfCued && ms <= st.secs * 500) {
-    C.halfCued = true;
-    $('#co-phase').textContent = 'Switch sides!';
-    circuitCue();
-  }
-  if (ms <= 0) nextCircuitStep(true);
-}
-
-function nextCircuitStep(finished) {
+function nextCircuitStep(done) {
   const C = App.circuit, s = App.session;
   if (!C) return;
-  const st = C.steps[C.i];
-  if (st.kind === 'work' && finished) {
+  if (C.sw) stopCircuitStopwatch(true);
+  const st = C.q[C.i];
+  if (done) {
     const ex = s.exercises[st.ex];
     while (ex.sets.length <= st.round) ex.sets.push(newSet(ex.id, ex.sets.length));
     const set = ex.sets[st.round];
+    const v = parseInt($('#co-input') ? $('#co-input').value : '', 10);
+    set.reps = v > 0 ? Math.min(600, v) : Number(set.hint) || 0;
     set.done = true;
-    if (set.reps === '' || !(Number(set.reps) > 0)) set.reps = isTimed(ex) ? st.secs : Number(set.hint) || 0;
     saveDraft();
   }
   C.i++;
-  if (C.i >= C.steps.length) { stopCircuit(true); return; }
-  circuitCue();
+  if (C.i >= C.q.length) { circuitCue(); stopCircuit(true); return; }
+  Notifications.go();
+  if (navigator.vibrate) navigator.vibrate(120);
   beginCircuitStep();
 }
 
 function stopCircuit(completed) {
   const C = App.circuit;
   if (C) {
-    clearInterval(C.timer);
+    if (C.sw) clearInterval(C.sw.timer);
     if (C.wake) C.wake.release().catch(() => {});
   }
   App.circuit = null;
@@ -1117,7 +1184,8 @@ function startCooldown() {
 function runGuide({ kind, title, moves, onDone, onStop }) {
   if (!moves || !moves.length) return;
   stopRest();
-  const G = App.guide = { kind, moves, i: -1, endAt: 0, left: 0, secs: 5, paused: false, timer: null, wake: null, halfCued: false };
+  Notifications.unlock();
+  const G = App.guide = { kind, moves, i: -1, endAt: 0, left: 0, secs: 5, paused: false, timer: null, wake: null, halfCued: false, lastBeep: 0 };
   let ov = $('#guide-ov');
   if (!ov) { ov = document.createElement('div'); ov.id = 'guide-ov'; ov.className = 'circuit-ov guide-ov'; document.body.appendChild(ov); }
   ov.dataset.mode = kind;
@@ -1143,7 +1211,10 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
   const tick = () => {
     if (App.guide !== G || G.paused) return;
     const ms = Math.max(0, G.endAt - Date.now());
-    $('#g-time').textContent = Math.ceil(ms / 1000);
+    const left = Math.ceil(ms / 1000);
+    $('#g-time').textContent = left;
+    // Beep on the last 3 seconds of each move.
+    if (left > 0 && left <= 3 && left !== G.lastBeep) { G.lastBeep = left; Notifications.tick(); if (navigator.vibrate) navigator.vibrate(60); }
     $('#g-fill').style.width = ((1 - ms / (G.secs * 1000)) * 100) + '%';
     const m = G.moves[G.i];
     if (m && m.sides && !G.halfCued && ms <= G.secs * 500) { G.halfCued = true; $('#g-phase').textContent = 'Switch sides'; circuitCue(); }
@@ -1156,6 +1227,7 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
     G.secs = ready ? 5 : m.secs;
     G.endAt = Date.now() + G.secs * 1000;
     G.halfCued = false;
+    G.lastBeep = 0;
     ov.dataset.kind = ready ? 'ready' : 'work';
     $('#g-count').textContent = `${title} · ${Math.max(1, G.i + 1)} of ${G.moves.length}`;
     $('#g-phase').textContent = ready ? 'Get ready' : kind === 'warm' ? 'Warm up' : 'Stretch and breathe';
@@ -1171,8 +1243,10 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
   };
   function next() {
     G.i++;
-    circuitCue();
-    if (G.i >= G.moves.length) { finish(true); return; }
+    if (G.i >= G.moves.length) { circuitCue(); finish(true); return; }
+    // A clear double beep as each move starts.
+    Notifications.go();
+    if (navigator.vibrate) navigator.vibrate(150);
     begin();
   }
   $('#g-stop').onclick = () => finish(false);
@@ -1599,7 +1673,7 @@ function renderSettings() {
       <div class="toggle-row"><span>Tomorrow's plan in the evening</span><label class="switch"><input type="checkbox" id="set-plan" ${p.planOn !== false ? 'checked' : ''}><span></span></label></div>
       <div class="field"><label>Plan notification time</label><input type="time" class="input" id="set-plan-time" value="${esc(p.planTime || '19:00')}" /></div>
       <p class="muted small" style="margin:2px 0 12px">From 4 PM, tomorrow's workout shows at the top of Home. You get one notification with it at this time.</p>
-      <div class="toggle-row"><span>Sound and rest-timer chime</span><label class="switch"><input type="checkbox" id="set-sound" ${st.soundOn ? 'checked' : ''}><span></span></label></div>
+      <div class="toggle-row"><span>Timer sounds (countdown beeps)</span><label class="switch"><input type="checkbox" id="set-sound" ${Notifications.soundOn() ? 'checked' : ''}><span></span></label></div>
       <p class="muted small" style="margin:6px 0 10px">Notifications: ${permText} Reminders with the app closed need you signed in below.</p>
       <button class="btn soft full" id="set-notif">${perm !== 'granted' ? 'Allow notifications' : App.auth.signedIn ? 'Send a test push to this phone' : 'Send a test notification'}</button>
     </div>
@@ -1653,7 +1727,7 @@ function renderSettings() {
   $('#set-time').onchange = e => save({ reminderTime: e.target.value || '07:30' }, 'Reminder time saved.');
   $('#set-plan').onchange = e => save({ planOn: e.target.checked }, e.target.checked ? 'Evening plan on.' : 'Evening plan notification off.');
   $('#set-plan-time').onchange = e => save({ planTime: e.target.value || '19:00' }, 'Plan time saved.');
-  $('#set-sound').onchange = e => Storage.setState({ soundOn: e.target.checked });
+  $('#set-sound').onchange = e => { Storage.setState({ timerSound: e.target.checked }); if (e.target.checked) { Notifications.unlock(); Notifications.go(); } };
   $('#set-notif').onclick = () => {
     Storage.setState({ notificationsOn: true });
     Notifications.requestPermission().then(ok => {
