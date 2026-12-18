@@ -236,15 +236,61 @@
 
   // Coach profile choices.
   const GOALS = {
-    strength: { name: 'Build strength', icon: '🏋️', reps: [8, 12],  rest: 75, desc: 'Heavier weight or bands, fewer reps.' },
-    tone:     { name: 'Tone up & lose fat', icon: '🔥', reps: [12, 15], rest: 45, desc: 'Moderate weight, more reps, short rests.' },
+    strength: { name: 'Build strength', icon: '🏋️', reps: [8, 12],  rest: 75, desc: 'Heavier weight, fewer reps, longer rests. Few circuits.' },
+    tone:     { name: 'Tone up & lose fat', icon: '🔥', reps: [12, 15], rest: 45, desc: 'More reps, short rests, and fat-burn circuits from 3 days a week.' },
     active:   { name: 'Stay fit & mobile', icon: '🌿', reps: [10, 15], rest: 60, desc: 'Steady sessions that keep you moving.' },
   };
 
   const LEVELS = {
-    new:       { name: 'New to working out', sets: 2, desc: 'Start light, learn the moves.' },
-    returning: { name: 'Getting back into it', sets: 2, desc: 'Ease back in, build up over a few weeks.' },
-    regular:   { name: 'Already training',   sets: 3, desc: 'Full sessions from day one.' },
+    new:       { name: 'New to working out', sets: 2, desc: 'Easier versions and fewer moves first. Full workouts after about 20 sessions.' },
+    returning: { name: 'Getting back into it', sets: 2, desc: 'Four easy sessions, then a build-up to full workouts.' },
+    regular:   { name: 'Already training',   sets: 3, desc: 'Full workouts at your goal\'s intensity from day one.' },
+  };
+
+  // ---- Training program, like a personal trainer runs it ----
+  // Everyone moves through three phases. Beginners start at Foundation,
+  // people getting back into it start there too but move on faster, and
+  // people already training start at Perform. `after` is how many workouts
+  // (counted from the first) end each phase for each level.
+  const PHASES = {
+    foundation: { name: 'Foundation', icon: '🌱', moves: 5, circuit: 'new',
+                  desc: 'Learn the moves with easier versions, fewer exercises and lighter sets.' },
+    build:      { name: 'Build',      icon: '🧱', moves: 6, circuit: 'returning',
+                  desc: 'Full versions of every move, more sets, and weight or band going up.' },
+    perform:    { name: 'Perform',    icon: '🔥', moves: 99, circuit: 'regular',
+                  desc: 'Full workouts at your goal\'s intensity, with extra sets on the main lifts.' },
+  };
+  const PHASE_AFTER = {
+    new:       { foundation: 8, build: 20 },
+    returning: { foundation: 4, build: 12 },
+    regular:   { foundation: 0, build: 0 },
+  };
+  // Sets, reps and rest for each goal in each phase. The first two moves of
+  // a strength workout get `sets`; the rest get up to `accessorySets`.
+  const PRESCRIPTION = {
+    strength: {
+      foundation: { sets: 2, accessorySets: 2, reps: [10, 12], rest: 60, tempo: '3 seconds down, 1 up', effort: 'Stop with 3 reps left in the tank.' },
+      build:      { sets: 3, accessorySets: 3, reps: [8, 12],  rest: 75, tempo: '2 seconds down, 1 up', effort: 'The last 2 reps should feel hard.' },
+      perform:    { sets: 4, accessorySets: 3, reps: [6, 10],  rest: 90, tempo: 'Controlled down, strong up', effort: 'Finish each set with 1 good rep left.' },
+    },
+    tone: {
+      foundation: { sets: 2, accessorySets: 2, reps: [12, 15], rest: 60, tempo: '2 seconds down, 1 up', effort: 'Stop with 3 reps left in the tank.' },
+      build:      { sets: 3, accessorySets: 3, reps: [12, 15], rest: 45, tempo: 'Steady and smooth', effort: 'The last 3 reps should burn.' },
+      perform:    { sets: 3, accessorySets: 3, reps: [15, 20], rest: 30, tempo: 'Steady and smooth', effort: 'Keep moving. Short rests keep your heart rate up.' },
+    },
+    active: {
+      foundation: { sets: 2, accessorySets: 2, reps: [10, 12], rest: 60, tempo: '2 seconds down, 1 up', effort: 'Stop with 3 reps left in the tank.' },
+      build:      { sets: 2, accessorySets: 2, reps: [10, 15], rest: 60, tempo: 'Steady and smooth', effort: 'Work hard but stay comfortable.' },
+      perform:    { sets: 3, accessorySets: 2, reps: [10, 15], rest: 60, tempo: 'Steady and smooth', effort: 'Finish feeling better than when you started.' },
+    },
+  };
+  // Easier versions a trainer gives in the Foundation phase.
+  const EASIER = {
+    pushup: 'incline_pushup', wide_pushup: 'incline_pushup', diamond_pushup: 'incline_pushup', pike_pushup: 'incline_pushup',
+    burpee: 'mountain_climber_bw', jump_squat: 'bw_squat', star_jump: 'jumping_jack', skater: 'lateral_lunge',
+    plank_jack: 'shoulder_tap', hollow_hold: 'heel_tap', leg_raise: 'reverse_crunch', flutter_kick: 'heel_tap',
+    bb_squat: 'goblet_squat', bulgarian_split: 'leg_press', bb_bench_press: 'db_bench_press', bb_row: 'db_row',
+    skull_crusher: 'db_overhead_ext', close_grip_press: 'db_kickback', arnold_press: 'db_shoulder_press', bb_curl: 'db_curl',
   };
 
   // Circuit timing by level: seconds of work, seconds of rest, rounds.
@@ -400,6 +446,7 @@
   }
 
   const WorkoutData = { BANDS, GROUPS, STYLES, MUSCLES, EQUIP, EXERCISES, PREP, ROUTINES, GOALS, LEVELS, FEELS, AWAY_REASONS, MILESTONES, MESSAGES, CIRCUIT,
+                        PHASES, PHASE_AFTER, PRESCRIPTION, EASIER,
                         getExercise, getRoutine, getBand, message, isTimed, isBodyweight, isWeights, styleOf, unitOf, targetReps, holdSecs,
                         muscleOf, detailOf, variationsOf, routineStyle, circuitFor };
 

@@ -211,13 +211,70 @@
     const s = profile && profile.strength;
     return s === 'gym' || s === 'mix' ? s : 'band';
   }
+  // The goal shapes the week: fat loss gets circuits from 3 days a week,
+  // strength keeps nearly every day for lifting, staying fit sits between.
+  const ROTATIONS = {
+    tone: {
+      3: ['full', 'circuit', 'full'],
+      4: ['upper', 'circuit', 'lower', 'full'],
+      5: ['upper', 'circuit', 'lower', 'full', 'circuit'],
+      6: ['upper', 'circuit', 'lower', 'circuit', 'full', 'circuit'],
+      7: ['upper', 'circuit', 'lower', 'circuit', 'full', 'circuit', 'full'],
+    },
+    strength: {
+      5: ['upper', 'lower', 'full', 'upper', 'lower'],
+      6: ['upper', 'lower', 'full', 'upper', 'lower', 'circuit'],
+      7: ['upper', 'lower', 'circuit', 'full', 'upper', 'lower', 'circuit'],
+    },
+  };
   function rotationFor(profile) {
     const days = (profile.trainingDays || []).length || 3;
     const circuits = profile.circuits !== false;
+    const byGoal = ROTATIONS[profile.goal];
+    const pick = byGoal && byGoal[Math.min(days, 7)];
+    if (pick) return circuits ? pick.slice() : pick.map(x => x === 'circuit' ? 'full' : x);
     if (days >= 7 && circuits) return ['upper', 'circuit', 'lower', 'circuit', 'full', 'circuit', 'full'];
     if (days === 6 && circuits) return ['upper', 'lower', 'circuit', 'full', 'full', 'circuit'];
     if (days === 5 && circuits) return ['upper', 'lower', 'circuit', 'full', 'full'];
     return days >= 4 ? ['upper', 'lower', 'full', 'full'] : ['full'];
+  }
+
+  // ---- Training program: phase, sets, reps and moves ----
+  // Workouts that count toward the program: any with at least one logged set.
+  function trainedCount(workouts) {
+    return (workouts || []).filter(w => (w.exercises || []).some(e => (e.sets || []).some(s => Number(s.reps) > 0))).length;
+  }
+  // Where someone is in their program. `data` is WorkoutData.
+  function programFor(profile, workouts, data) {
+    const level = data.PHASE_AFTER[profile.level] ? profile.level : 'returning';
+    const goal = data.PRESCRIPTION[profile.goal] ? profile.goal : 'tone';
+    const after = data.PHASE_AFTER[level];
+    const n = trainedCount(workouts);
+    let phase = 'perform', next = null;
+    if (n < after.foundation) { phase = 'foundation'; next = { phase: 'build', left: after.foundation - n, at: after.foundation }; }
+    else if (n < after.build) { phase = 'build'; next = { phase: 'perform', left: after.build - n, at: after.build }; }
+    const start = phase === 'foundation' ? 0 : phase === 'build' ? after.foundation : after.build;
+    const rx = data.PRESCRIPTION[goal][phase];
+    return Object.assign({ phase, goal, level, done: n, start, next, circuitLevel: data.PHASES[phase].circuit, moves: data.PHASES[phase].moves }, rx);
+  }
+  // The moves for a routine in someone's current phase: easier versions in
+  // Foundation, and fewer moves until Perform. Strength moves only; a
+  // routine with its own set count (Quick 10) stays as it is.
+  function programMoves(routine, prog, data) {
+    if (!routine) return [];
+    let ids = routine.exercises.slice();
+    if (prog.phase === 'foundation') {
+      const out = [];
+      ids.forEach(id => { const e = data.EASIER[id] || id; if (!out.includes(e)) out.push(e); });
+      ids = out;
+    }
+    if (!routine.sets && ids.length > prog.moves) ids = ids.slice(0, prog.moves);
+    return ids;
+  }
+  // Sets for the move at position `i`: the first two get the full count.
+  function programSets(routine, prog, i) {
+    if (routine && routine.sets) return routine.sets;
+    return i < 2 ? prog.sets : Math.min(prog.sets, prog.accessorySets);
   }
   // Number of circuit sessions in a normal week of this plan.
   function circuitsPerWeek(profile) {
@@ -561,7 +618,7 @@
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
     personalBests, newBests, lastSetsFor, progressionTip,
-    rotationFor, circuitsPerWeek, nextRoutineId, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
+    rotationFor, circuitsPerWeek, nextRoutineId, trainedCount, programFor, programMoves, programSets, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
     duoWeek, duoCompare, stepsWeek,
     weightSummary, strengthOf, isGymRoutine, pickForSlot, nextKgStep,
     prepFor, prepSeconds,

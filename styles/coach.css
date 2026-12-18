@@ -716,3 +716,20 @@ body.theme-light .sheet { background: var(--bg); }
 .install-body strong { font-size: 16px; }
 .install-body > span { font-size: 14px; color: var(--text-2); line-height: 1.4; }
 .install-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+/* Training program card and coach note (Dec 18) */
+.program-card .prog-head { display: flex; align-items: center; gap: 12px; }
+.program-card .prog-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; background: color-mix(in srgb, var(--brand) 14%, transparent); flex: none; }
+.program-card .prog-title { flex: 1; display: flex; flex-direction: column; }
+.program-card .prog-title small { color: var(--text-2); font-size: 12px; }
+.program-card .prog-title strong { font-size: 17px; }
+.program-card .prog-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--text-2) 18%, transparent); margin: 12px 0 4px; overflow: hidden; }
+.program-card .prog-bar i { display: block; height: 100%; background: var(--brand); border-radius: 99px; }
+.program-card .prog-desc { color: var(--text-2); font-size: 13px; margin: 10px 0; }
+.program-card .prog-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.program-card .prog-stats div { text-align: center; padding: 8px 4px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 8%, transparent); }
+.program-card .prog-stats b { display: block; font-size: 18px; }
+.program-card .prog-stats small { color: var(--text-2); font-size: 12px; }
+.program-card .prog-next { font-size: 13px; margin: 12px 0 0; }
+.coach-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin: 12px 0; border-radius: 14px; font-size: 14px; line-height: 1.4;
+  background: color-mix(in srgb, var(--brand) 10%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent); }
