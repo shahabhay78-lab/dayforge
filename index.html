@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles/coach.css?v=40" />
+  <link rel="stylesheet" href="styles/coach.css?v=41" />
 </head>
 <body>
 
@@ -21,10 +21,17 @@
 <!-- SPLASH -->
 <section id="screen-splash" class="screen active">
   <div class="splash">
-    <div class="logo-ring"><span>💪</span></div>
-    <h1>DayForge</h1>
+    <svg class="splash-mark" viewBox="0 0 512 512" aria-hidden="true">
+      <circle class="sm-track" cx="256" cy="256" r="168"/>
+      <circle class="sm-ring" cx="256" cy="256" r="168" transform="rotate(-30 256 256)"/>
+      <g transform="translate(256 256) scale(.78) translate(-258 -256)">
+        <path class="sm-bolt" d="M280 120 L172 288 L240 288 L228 392 L344 216 L272 216 Z"/>
+      </g>
+    </svg>
+    <h1 class="splash-word" aria-label="DayForge"><span style="--i:0">D</span><span style="--i:1">a</span><span style="--i:2">y</span><span style="--i:3">F</span><span style="--i:4">o</span><span style="--i:5">r</span><span style="--i:6">g</span><span style="--i:7">e</span></h1>
     <p class="byline">by Abhay</p>
     <p class="tagline">Your home, gym and HIIT coach.</p>
+    <div class="splash-bar"><div></div></div>
   </div>
 </section>
 
@@ -162,12 +169,12 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script type="module" src="js/firebase.js?v=40"></script>
-<script src="js/storage.js?v=40"></script>
-<script src="js/workout-data.js?v=40"></script>
-<script src="js/coach-logic.js?v=40"></script>
-<script src="js/notifications.js?v=40"></script>
-<script src="js/exercise-art.js?v=40"></script>
-<script src="js/coach.js?v=40"></script>
+<script type="module" src="js/firebase.js?v=41"></script>
+<script src="js/storage.js?v=41"></script>
+<script src="js/workout-data.js?v=41"></script>
+<script src="js/coach-logic.js?v=41"></script>
+<script src="js/notifications.js?v=41"></script>
+<script src="js/exercise-art.js?v=41"></script>
+<script src="js/coach.js?v=41"></script>
 </body>
 </html>

@@ -277,7 +277,7 @@ async function init() {
   initSession();
   initFirebase();
 
-  await new Promise(r => setTimeout(r, 1100));
+  await new Promise(r => setTimeout(r, 1700));
 
   if (!profile().setupDone) startSetup();
   else show('home');
