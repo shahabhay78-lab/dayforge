@@ -680,7 +680,7 @@ function renderHome() {
   if (draft) $('#home-resume-btn').onclick = () => resumeSession();
 
   // Today card
-  const nextId  = L.nextRoutineId(p, ws);
+  const nextId  = L.suggestRoutine(t, p, ws, D);
   const routine = D.getRoutine(nextId);
   const gap     = L.homeDaysSinceLast(t, ws, aw);
   const vars    = { name: st.name || 'friend', routine: routine.name, minutes: routine.minutes, left: Math.max(0, wk.target - wk.daysWorked), days: (gap || 0) + 1 };
@@ -821,7 +821,7 @@ function workoutLine(w) {
    Choosing a workout
 ================================================ */
 function openRoutinePicker(past) {
-  const next = L.nextRoutineId(profile(), workouts());
+  const next = L.suggestRoutine(today(), profile(), workouts(), D);
   const order = profile().strength === 'gym' ? ['gym', 'hiit', 'band'] : ['band', 'gym', 'hiit'];
   const html = `
     ${past ? '<p class="muted small" style="margin-bottom:10px">Pick what you did. You can change the date on the next screen.</p>' : ''}
@@ -2046,7 +2046,7 @@ function reminderText() {
   const now = new Date();
   const due = L.reminderDue(t, now.getHours() * 60 + now.getMinutes(), profile(), workouts(), away(), 2);
   if (!due) return null;
-  const routine = D.getRoutine(L.nextRoutineId(profile(), workouts()));
+  const routine = D.getRoutine(L.suggestRoutine(t, profile(), workouts(), D));
   return {
     title: due.status === 'catchup' ? '💪 Catch-up workout?' : `💪 Time for ${routine.name}`,
     body: `${due.done} of ${due.target} this week. ${D.routineStyle(routine) === 'gym' ? 'Gym time, about' : isCircuit(routine) ? 'No equipment needed, about' : 'Bands out, about'} ${routine.minutes} minutes.`,

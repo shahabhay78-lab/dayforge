@@ -225,7 +225,9 @@
     { id: 'circuit_a', style: 'hiit', name: 'Fat-burn circuit A', icon: '⚡', minutes: 20, type: 'circuit', desc: 'Classic moves, rounds at your own pace.',
       exercises: ['jumping_jack', 'bw_squat', 'pushup', 'mountain_climber_bw', 'bw_lunge', 'plank', 'bicycle_crunch'] },
     { id: 'circuit_b', style: 'hiit', name: 'Fat-burn circuit B', icon: '🏃', minutes: 20, type: 'circuit', desc: 'Harder moves, rounds at your own pace.',
-      exercises: ['high_knees', 'jump_squat', 'burpee', 'skater', 'side_plank', 'wide_pushup'] },
+      exercises: ['high_knees', 'jump_squat', 'burpee', 'skater', 'side_plank', 'wide_pushup'],
+      // Its own easier versions, so it doesn't repeat circuit A's moves.
+      easier: { jump_squat: 'wall_sit', burpee: 'step_jack' } },
     { id: 'circuit_c', style: 'hiit', name: 'Fat-burn circuit C', icon: '🌀', minutes: 25, type: 'circuit', desc: 'Legs, core and push-up variations.',
       exercises: ['butt_kicks', 'bw_sumo_squat', 'incline_pushup', 'lateral_lunge', 'russian_twist', 'star_jump', 'bw_glute_bridge', 'wall_sit'] },
     { id: 'hiit_upper', style: 'hiit', name: 'No-equipment upper body', icon: '💥', minutes: 20, type: 'circuit', desc: 'Push-up variations, dips and pike push-ups.',
