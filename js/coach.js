@@ -1233,6 +1233,7 @@ function startCircuitRest(secs) {
   const phase = $('#co-phase');
   phase.textContent = newRound ? `Round ${st.round} done. Rest, then round ${st.round + 1}` : 'Rest · up next';
   phase.classList.add('rest');
+  const nx = $('#co-next'); if (nx.textContent.startsWith('Next: ')) nx.textContent = 'Then: ' + nx.textContent.slice(6);
   $('#co-skip').textContent = '+10s';
   $('#co-done').textContent = 'Skip rest ›';
   C.rest = { total: secs, endAt: Date.now() + secs * 1000, lastBeep: 0, timer: null };
