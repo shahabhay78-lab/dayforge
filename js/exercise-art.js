@@ -198,6 +198,11 @@
     high_knees: { speed: 500, frames: [
       P(STAND, { hip: [50, 51], arm1: { u: 215, f: 160 }, arm2: { u: 150, f: 30 }, leg1: { u: 95, f: 180, foot: 100 }, leg2: { to: [48, 89] } }),
       P(STAND, { hip: [50, 51], arm1: { u: 150, f: 30 }, arm2: { u: 215, f: 160 }, leg1: { to: [52, 89] }, leg2: { u: 95, f: 180, foot: 100 } }) ] },
+    step_jack: { speed: 650, frames: [
+      P(FSTAND, { leg1: { to: [53, 90] }, leg2: { to: [47, 90] } }),
+      P(FSTAND, { arm1: { u: 30, f: 15 }, arm2: { u: -30, f: -15 }, leg1: { to: [64, 89] }, leg2: { to: [47, 90] } }),
+      P(FSTAND, { leg1: { to: [53, 90] }, leg2: { to: [47, 90] } }),
+      P(FSTAND, { arm1: { u: 30, f: 15 }, arm2: { u: -30, f: -15 }, leg1: { to: [53, 90] }, leg2: { to: [36, 89] } }) ] },
     pushup: { frames: [PLANK_UP, PLANK_DOWN] },
     bw_squat: { frames: [
       STAND,
@@ -547,6 +552,8 @@
       P(STAND, { hip: [52, 56], t: 22, arm1: { to: [79, 36] }, arm2: { to: [79, 38] }, leg1: { to: [64, 90], bend: -1 }, leg2: { to: [28, 90] } }),
       P(STAND, { hip: [55, 57], t: 26, arm1: { to: [79, 36] }, arm2: { to: [79, 38] }, leg1: { to: [64, 90], bend: -1 }, leg2: { to: [28, 90] } }) ] },
   });
+  // Power march uses the march picture, a little quicker.
+  ART.power_march = Object.assign({}, ART.march, { speed: 520 });
   ART.warm_squat = Object.assign({}, ART.bw_squat, { speed: 1500 });
   ART.easy_jacks = Object.assign({}, ART.jumping_jack, { speed: 950 });
 

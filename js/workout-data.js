@@ -123,6 +123,8 @@
     { id: 'bw_glute_bridge', group: 'cardio', kind: 'bodyweight', target: [15, 18, 22], name: 'Glute bridge (no band)', cue: 'Lie on your back, feet flat. Drive hips up, squeeze, lower slowly.' },
     { id: 'star_jump',     group: 'cardio', kind: 'bodyweight', target: [8, 10, 14],  name: 'Star jumps',      cue: 'Crouch a little, then jump up spreading arms and legs into a star. Land soft with knees bent.' },
     { id: 'burpee',        group: 'cardio', kind: 'bodyweight', target: [5, 7, 10],   name: 'Burpees',         cue: 'Squat, hands down, jump feet back to a plank, jump them in, jump up. Step back instead of jumping if needed.' },
+    { id: 'step_jack',     group: 'cardio', kind: 'bodyweight', target: [16, 24, 30], name: 'Step-out jacks',  cue: 'No jumping. Step one foot out as your arms go up, step back in, then the other side. Count each step.' },
+    { id: 'power_march',   group: 'cardio', kind: 'bodyweight', target: [30, 40, 50], name: 'Power march',     cue: 'March on the spot at a brisk pace, knees up, arms pumping. No jumping. Count each step.' },
     { id: 'skater',        group: 'cardio', kind: 'bodyweight', target: [16, 20, 24], name: 'Skater jumps',    cue: 'Leap sideways onto one foot, swing the other leg behind, then leap back. Count both sides.' },
     { id: 'russian_twist', group: 'cardio', kind: 'bodyweight', target: [16, 20, 30], name: 'Russian twists',  cue: 'Sit with knees bent, lean back a little. Turn your hands to one hip, then the other. Count both sides.' },
     { id: 'bicycle_crunch',group: 'cardio', kind: 'bodyweight', target: [16, 20, 30], name: 'Bicycle crunches', cue: 'On your back, hands by your ears. Elbow to the opposite knee, switch. Count both sides.' },
@@ -294,6 +296,14 @@
   };
 
   // Circuit timing by level: seconds of work, seconds of rest, rounds.
+  // Jump-free versions, used for anyone carrying extra weight or aged 55+
+  // so knees and ankles don't take the pounding.
+  const LOW_IMPACT = {
+    jumping_jack: 'step_jack', star_jump: 'step_jack', burpee: 'step_jack',
+    high_knees: 'power_march', butt_kicks: 'power_march',
+    jump_squat: 'bw_squat', skater: 'lateral_lunge', plank_jack: 'shoulder_tap',
+  };
+
   const CIRCUIT = {
     new:       { work: 30, rest: 30, rounds: 2, roundRest: 60 },
     returning: { work: 35, rest: 25, rounds: 3, roundRest: 60 },
@@ -446,7 +456,7 @@
   }
 
   const WorkoutData = { BANDS, GROUPS, STYLES, MUSCLES, EQUIP, EXERCISES, PREP, ROUTINES, GOALS, LEVELS, FEELS, AWAY_REASONS, MILESTONES, MESSAGES, CIRCUIT,
-                        PHASES, PHASE_AFTER, PRESCRIPTION, EASIER,
+                        PHASES, PHASE_AFTER, PRESCRIPTION, EASIER, LOW_IMPACT,
                         getExercise, getRoutine, getBand, message, isTimed, isBodyweight, isWeights, styleOf, unitOf, targetReps, holdSecs,
                         muscleOf, detailOf, variationsOf, routineStyle, circuitFor };
 

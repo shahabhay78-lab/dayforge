@@ -889,3 +889,11 @@ body.theme-light .sheet { background: rgba(244,245,252,.94); }
 body.theme-light .ex-card, body.theme-light .h-item { background: rgba(255,255,255,.86); }
 .ex-card, .h-item { background: rgba(22,28,46,.80); }
 body.theme-light .ex-card, body.theme-light .h-item { background: rgba(255,255,255,.88); }
+
+/* About you fields and the next-workout adjustment line (Dec 18) */
+.body-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.sub-h { margin: 14px 0 6px; font-weight: 700; font-size: 14px; color: var(--text); }
+.sub-h small { font-weight: 500; color: var(--text-3); font-size: 12px; }
+.prog-adjust { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 2px; padding: 10px 12px; border-radius: 14px;
+  background: var(--card-2); border: 1px solid var(--border); font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.prog-adjust b { color: var(--text); }
