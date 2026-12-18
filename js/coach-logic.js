@@ -336,7 +336,7 @@
     routine.exercises.forEach(id => {
       let e = id;
       if (prog.lowImpact && data.LOW_IMPACT) e = data.LOW_IMPACT[e] || e;
-      if (easier) e = data.EASIER[e] || e;
+      if (easier) e = (routine.easier && routine.easier[id]) || data.EASIER[e] || e;
       if (!out.includes(e)) out.push(e);
     });
     let ids = out;
@@ -402,6 +402,83 @@
     return pickForSlot(rot[nextSlotIndex(rot, sorted)], sorted, profile);
   }
 
+  // ---- Variety and recovery: don't repeat the last two days ----
+  // A move and its easier or jump-free version count as the same move.
+  function moveKeys(id, data) {
+    const keys = [id];
+    if (data && data.EASIER && data.EASIER[id]) keys.push(data.EASIER[id]);
+    if (data && data.LOW_IMPACT && data.LOW_IMPACT[id]) keys.push(data.LOW_IMPACT[id]);
+    return keys;
+  }
+  function trainedIn(list) {
+    return list.filter(w => (w.exercises || []).some(e => (e.sets || []).some(s => Number(s.reps) > 0)));
+  }
+  // Workouts trained in the two days before `date` (not counting `date`).
+  function recentBefore(date, sorted) {
+    const from = addDays(date, -2);
+    return trainedIn(sorted.filter(w => w.date >= from && w.date < date));
+  }
+  // Share of a routine's moves already done in `recent` workouts.
+  function moveShare(routineId, recent, data, prog) {
+    const r = data && data.getRoutine(routineId);
+    if (!r || !r.exercises.length) return 0;
+    // Compare the moves this person would actually be given.
+    const ids = prog ? programMoves(r, prog, data) : r.exercises;
+    if (!ids.length) return 0;
+    const seen = new Set();
+    recent.forEach(w => (w.exercises || []).forEach(e => {
+      if ((e.sets || []).some(s => Number(s.reps) > 0)) moveKeys(e.id, data).forEach(k => seen.add(k));
+    }));
+    return ids.filter(id => moveKeys(id, data).some(k => seen.has(k))).length / ids.length;
+  }
+  // Muscle groups worked hard (2+ moves) in these workouts.
+  function loadedMuscles(list, data) {
+    const worked = data ? workoutMuscles(list, data) : {};
+    return Object.keys(worked).filter(m => ['legs', 'push', 'pull'].includes(m) && worked[m] >= 2);
+  }
+  // The routine for a training day on `date`: next in the rotation, unless
+  // it repeats the moves or the hard-worked muscles of the last two days.
+  // Then the plan's other options are tried and the freshest one wins.
+  function pickRoutine(date, profile, workouts, data) {
+    const sorted = sortedWorkouts(workouts).filter(w => w.date < date);
+    const base = nextRoutineId(profile, sorted);
+    const out = { id: base, swapped: false, why: null, loaded: [], recent: [] };
+    if (!data) return out;
+    const recent = recentBefore(date, sorted);
+    out.recent = recent;
+    if (!recent.length) return out;
+    // Muscles count for recovery only from the day before.
+    const dayBefore = recent.filter(w => w.date === addDays(date, -1));
+    const loaded = loadedMuscles(dayBefore, data);
+    out.loaded = loaded;
+    const prog = data.PRESCRIPTION ? programFor(profile, sorted, data) : null;
+    const score = id => moveShare(id, recent, data, prog) + (loaded.length ? overlap(id, loaded, data) * 0.6 : 0);
+    const baseShare = moveShare(base, recent, data, prog);
+    const baseOver = loaded.length ? overlap(base, loaded, data) : 0;
+    if (baseShare < 0.34 && baseOver <= 0.4) return out;
+    const rot = rotationFor(profile);
+    const strength = strengthOf(profile);
+    const pools = strength === 'gym' ? [GYM_FAMILIES] : strength === 'mix' ? [BAND_FAMILIES, GYM_FAMILIES] : [BAND_FAMILIES];
+    const options = [];
+    rot.forEach(slot => pools.forEach(f => (f[slot] || []).forEach(id => {
+      if (id !== base && !options.includes(id) && data.getRoutine(id)) options.push(id);
+    })));
+    const baseScore = score(base);
+    const best = options.map((id, i) => ({ id, sc: score(id), i })).sort((a, b) => a.sc - b.sc || a.i - b.i)[0];
+    if (best && best.sc < baseScore - 0.15) {
+      out.id = best.id; out.swapped = true;
+      out.why = baseShare >= 0.34 ? 'moves' : 'muscles';
+    }
+    return out;
+  }
+
+  // The workout to suggest now: today's, or the next one if today is done.
+  function suggestRoutine(today, profile, workouts, data) {
+    const sorted = sortedWorkouts(workouts);
+    const doneToday = trainedIn(sorted.filter(w => w.date === today)).length > 0;
+    return pickRoutine(doneToday ? addDays(today, 1) : today, profile, sorted, data).id;
+  }
+
   // ---- Tomorrow's plan, predicted from today ----
   // Looks at what today's workout worked, picks tomorrow's routine from the
   // rotation, and swaps it for another in the plan if it would hit the same
@@ -447,25 +524,12 @@
     }
 
     const sorted = sortedWorkouts(workouts).filter(w => w.date <= today);
-    const rot = rotationFor(profile);
-    let routineId = nextRoutineId(profile, sorted);
+    const pick = pickRoutine(tmr, profile, sorted, data);
+    const routineId = pick.id;
+    const swapped = pick.swapped;
+    const loaded = pick.loaded;
     const todays = sorted.filter(w => w.date === today);
-    const done = todays.filter(w => (w.exercises || []).length);
-    const worked = data ? workoutMuscles(done, data) : {};
-    // A muscle group counts as worked hard with 2+ moves on it today.
-    const loaded = Object.keys(worked).filter(m => ['legs', 'push', 'pull'].includes(m) && worked[m] >= 2);
-    let swapped = false;
-
-    if (data && loaded.length && overlap(routineId, loaded, data) > 0.4) {
-      const options = [];
-      rot.forEach(slot => {
-        const id = pickForSlot(slot, sorted, profile);
-        if (id !== routineId && !options.includes(id)) options.push(id);
-      });
-      const best = options.map(id => ({ id, o: overlap(id, loaded, data) })).sort((a, b) => a.o - b.o)[0];
-      if (best && best.o < overlap(routineId, loaded, data) - 0.15) { routineId = best.id; swapped = true; }
-    }
-
+    const done = trainedIn(todays);
     let reason = '';
     if (data) {
       const r = data.getRoutine(routineId) || {};
@@ -476,8 +540,12 @@
       const workedNames = loaded.map(m => MUSCLE_NAMES[m]);
       const fresh = Object.keys(routineMuscles(routineId, data))
         .filter(m => MUSCLE_NAMES[m] && m !== 'core' && !loaded.includes(m)).map(m => MUSCLE_NAMES[m]);
-      if (lastToday) {
-        if (swapped) reason = `${todayLabel} worked your ${joinNames(workedNames)}, so tomorrow switches to ${r.name} while they recover.`;
+      const lastRecent = pick.recent[pick.recent.length - 1];
+      const recentLabel = lastRecent ? `${lastRecent.date === today ? 'Today' : 'Yesterday'}'s ${lastRecent.name || 'workout'}` : '';
+      if (swapped && pick.why === 'moves') reason = `${recentLabel} used many of the same moves, so tomorrow is ${r.name} for variety.`;
+      else if (swapped) reason = `${recentLabel} worked your ${joinNames(workedNames)}, so tomorrow switches to ${r.name} while they recover.`;
+      else if (lastToday) {
+        if (false) reason = '';
         else if (isCirc && !todayCirc) reason = isGymRoutine(lastToday.routineId)
           ? `You lifted weights today, so tomorrow is a no-equipment HIIT circuit to keep the fat burn going.`
           : `You trained with bands today, so tomorrow is a no-band circuit to keep the fat burn going.`;
@@ -489,7 +557,7 @@
       } else {
         const todaySt = dayStatus(today, profile, workouts, set);
         if (todaySt === 'planned' || todaySt === 'catchup') reason = `${r.name} isn't logged yet today, so it moves to tomorrow. Do it tonight and tomorrow moves on to the next one.`;
-        else reason = `Next in your plan, with fresh muscles after a rest.`;
+        else reason = pick.recent.length ? `Next in your plan, and different from ${recentLabel.charAt(0).toLowerCase() + recentLabel.slice(1)}.` : `Next in your plan, with fresh muscles after a rest.`;
       }
     }
 
@@ -690,7 +758,7 @@
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
     personalBests, newBests, lastSetsFor, progressionTip,
-    rotationFor, circuitsPerWeek, nextRoutineId, trainedCount, programFor, programMoves, programSets, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
+    rotationFor, circuitsPerWeek, nextRoutineId, pickRoutine, suggestRoutine, moveShare, trainedCount, programFor, programMoves, programSets, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
     duoWeek, duoCompare, stepsWeek,
     weightSummary, strengthOf, isGymRoutine, pickForSlot, nextKgStep,
     prepFor, prepSeconds,
