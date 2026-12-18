@@ -696,7 +696,7 @@ function renderSession() {
   const [lo, hi] = repRange();
   $('#session-tip').classList.toggle('hidden', !!s.tipSeen);
   $('#session-tip').innerHTML = s.circuit
-    ? `<b>${plural(s.circuit.rounds, 'round')}, at your own pace.</b> Tap <b>Follow along</b> to go move by move, or tick sets here. Type the reps you did; the grey number is your target. For planks and other holds, tap <b>⏱</b> to start a stopwatch from 0. Tap a picture to see a move big. <button class="link-btn" id="tip-ok">Got it</button>`
+    ? `<b>${plural(s.circuit.rounds, 'round')}, at your own pace.</b> Tap <b>Follow along</b> to go move by move with ${Number(s.circuit.rest) || 20}s rests and ${Number(s.circuit.roundRest) || 60}s between rounds, or tick sets here. Type the reps you did; the grey number is your target. For planks and other holds, tap <b>⏱</b> to start a stopwatch from 0. Tap a picture to see a move big. <button class="link-btn" id="tip-ok">Got it</button>`
     : `Aim for <b>${lo}–${hi} reps</b>. Tap ✓ when a set is done; an empty box takes the grey number (your last time). For dumbbell and gym moves, type the weight in kg. Rest ${restSecs()}s between sets. Tap ⇄ to swap a move for a variation, or a picture to see it big. <button class="link-btn" id="tip-ok">Got it</button>`;
   const tipOk = $('#tip-ok');
   if (tipOk) tipOk.onclick = () => { s.tipSeen = true; saveDraft(); $('#session-tip').classList.add('hidden'); };
@@ -808,7 +808,7 @@ function renderSession() {
     if (set.done && (set.reps === '' || set.reps === 0)) set.reps = Number(set.hint) || 0;
     saveDraft();
     renderSession();
-    if (set.done && !s.circuit) startRest();
+    if (set.done) startRest(s.circuit ? circuitRest(s, Number(btn.dataset.e)) : undefined);
   });
   $$('[data-add-set]', root).forEach(btn => btn.onclick = () => {
     const ex = s.exercises[Number(btn.dataset.addSet)];
@@ -980,7 +980,7 @@ function stopStopwatch(save) {
   saveDraft();
   renderSession();
   toast(`${fmtClock(set.reps)} saved.`);
-  if (!s.circuit) startRest();
+  startRest(s.circuit ? circuitRest(s, W.ei) : undefined);
 }
 
 /* ---- Circuit: self-paced, one move at a time, round by round ---- */
@@ -988,6 +988,11 @@ function circuitQueue(s) {
   const q = [];
   for (let r = 0; r < s.circuit.rounds; r++) for (let i = 0; i < s.exercises.length; i++) q.push({ ex: i, round: r });
   return q;
+}
+function circuitRest(s, ei) {
+  const c = (s && s.circuit) || circuitCfg();
+  const endOfRound = s && ei === s.exercises.length - 1;
+  return endOfRound ? (Number(c.roundRest) || 60) : (Number(c.rest) || 20);
 }
 function circuitMinutes(s) {
   const r = D.getRoutine(s.routineId);
@@ -1022,6 +1027,10 @@ function startCircuit() {
       <div class="fa-name" id="co-name"></div>
       <div class="fa-cue" id="co-cue"></div>
       <div class="fa-goal" id="co-goal"></div>
+      <div class="fa-rest" id="co-rest">
+        <div class="fa-rest-time" id="co-rest-time">0</div>
+        <div class="fa-bar"><div id="co-rest-fill"></div></div>
+      </div>
       <div class="fa-log">
         <div class="fa-label" id="co-label"></div>
         <div class="fa-time hidden" id="co-time">0:00</div>
@@ -1039,8 +1048,8 @@ function startCircuit() {
   ov.classList.add('fa-ov');
   ov.dataset.kind = 'work';
   $('#co-stop').onclick = () => stopCircuit(false);
-  $('#co-skip').onclick = () => nextCircuitStep(false);
-  $('#co-done').onclick = () => nextCircuitStep(true);
+  $('#co-skip').onclick = () => (App.circuit && App.circuit.rest) ? addCircuitRest(10) : nextCircuitStep(false);
+  $('#co-done').onclick = () => (App.circuit && App.circuit.rest) ? endCircuitRest(false) : nextCircuitStep(true);
   const step = (d) => {
     const inp = $('#co-input');
     inp.value = Math.max(0, (Number(inp.value) || 0) + d);
@@ -1142,8 +1151,56 @@ function nextCircuitStep(done) {
   }
   C.i++;
   if (C.i >= C.q.length) { circuitCue(); stopCircuit(true); return; }
+  if (done) { startCircuitRest(circuitRest(s, st.ex)); return; }
   Notifications.go();
   if (navigator.vibrate) navigator.vibrate(120);
+  beginCircuitStep();
+}
+
+// Rest between moves: countdown with beeps, the next move on screen, +10s or skip.
+function startCircuitRest(secs) {
+  const C = App.circuit, s = App.session;
+  if (!C) return;
+  beginCircuitStep();             // shows the next move's picture, name and goal
+  const ov = $('#circuit-ov');
+  ov.dataset.kind = 'rest';
+  const st = C.q[C.i];
+  const newRound = st.ex === 0 && st.round > 0;
+  const phase = $('#co-phase');
+  phase.textContent = newRound ? `Round ${st.round} done. Rest, then round ${st.round + 1}` : 'Rest · up next';
+  phase.classList.add('rest');
+  $('#co-skip').textContent = '+10s';
+  $('#co-done').textContent = 'Skip rest ›';
+  C.rest = { total: secs, endAt: Date.now() + secs * 1000, lastBeep: 0, timer: null };
+  const draw = () => {
+    const R = C.rest;
+    if (!R) return;
+    const left = Math.max(0, Math.ceil((R.endAt - Date.now()) / 1000));
+    $('#co-rest-time').textContent = fmtClock(left);
+    $('#co-rest-fill').style.width = Math.min(100, (1 - left / R.total) * 100) + '%';
+    if (left > 0 && left <= 3 && left !== R.lastBeep) { R.lastBeep = left; Notifications.tick(); }
+    if (left <= 0) endCircuitRest(true);
+  };
+  draw();
+  C.rest.timer = setInterval(draw, 200);
+}
+function addCircuitRest(secs) {
+  const C = App.circuit;
+  if (!C || !C.rest) return;
+  C.rest.endAt += secs * 1000;
+  C.rest.total += secs;
+  C.rest.lastBeep = 0;
+}
+function endCircuitRest(auto) {
+  const C = App.circuit;
+  if (!C || !C.rest) return;
+  clearInterval(C.rest.timer);
+  C.rest = null;
+  $('#circuit-ov').dataset.kind = 'work';
+  $('#co-skip').textContent = 'Skip';
+  $('#co-done').textContent = '✓ Done, next';
+  Notifications.go();
+  if (navigator.vibrate) navigator.vibrate(auto ? 200 : 80);
   beginCircuitStep();
 }
 
@@ -1151,6 +1208,7 @@ function stopCircuit(completed) {
   const C = App.circuit;
   if (C) {
     if (C.sw) clearInterval(C.sw.timer);
+    if (C.rest) clearInterval(C.rest.timer);
     if (C.wake) C.wake.release().catch(() => {});
   }
   App.circuit = null;
