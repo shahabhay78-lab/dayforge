@@ -30,6 +30,7 @@
     band: { name: 'Bands',           icon: '🟢', desc: 'Resistance loop bands at home.' },
     gym:  { name: 'Gym & dumbbells', icon: '🏋️', desc: 'Dumbbells, barbell, cables and machines.' },
     hiit: { name: 'HIIT & core',     icon: '⚡', desc: 'No equipment. Rounds at your own pace, good when short on time.' },
+    cardio: { name: 'Cardio',        icon: '🫀', desc: 'Steady cardio in minutes: walks, runs, cycling, or gym machines like the treadmill.' },
   };
 
   // Muscles, for browsing variations and swapping one move for another.
@@ -183,6 +184,20 @@
     { id: 'db_step_up',      group: 'legs', muscle: 'legs',   kind: 'weights', equip: 'dumbbell', name: 'Dumbbell step-up',      cue: 'Step onto a bench or box, drive through the top foot, step down slowly. Reps per leg.' },
     { id: 'db_calf_raise',   group: 'legs', muscle: 'legs',   kind: 'weights', equip: 'dumbbell', name: 'Dumbbell calf raise',   cue: 'Dumbbells at your sides. Rise onto your toes, pause, lower slowly.' },
     { id: 'hip_thrust',      group: 'legs', muscle: 'glutes', kind: 'weights', equip: 'barbell',  name: 'Hip thrust',            cue: 'Upper back on a bench, weight across your hips. Drive your hips up until flat, squeeze the glutes.', prop: 'box' },
+    // Cardio, logged in minutes. `where` says gym machine or home/outdoors;
+    // `impact` high means running or jumping (swapped out for joint care).
+    { id: 'treadmill_walk', group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'gym',  name: 'Incline treadmill walk', cue: 'Set an incline of 6 to 12 and a pace you can talk at. Don\'t hold the rails.' },
+    { id: 'treadmill_run',  group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'gym',  impact: 'high', name: 'Treadmill jog or run', cue: 'Warm up walking for 2 minutes, then jog at a pace you can keep. Slow down if you can\'t speak in short sentences.' },
+    { id: 'bike',           group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'gym',  name: 'Stationary bike', cue: 'Seat at hip height, a slight bend in the knee at the bottom. Steady pace, add resistance as you go.' },
+    { id: 'cross_trainer',  group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'gym',  name: 'Cross-trainer', cue: 'Stand tall, push and pull the handles, keep the whole foot on the pedals. Easy on the knees.' },
+    { id: 'rower',          group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'gym',  name: 'Rowing machine', cue: 'Push with the legs first, then lean back a little and pull to your ribs. Return arms, body, then legs.' },
+    { id: 'stair_climber',  group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'gym',  name: 'Stair climber', cue: 'Upright, light touch on the rails, full steps. Pick a speed you can hold.' },
+    { id: 'brisk_walk',     group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'home', name: 'Brisk walk', cue: 'Walk fast enough to breathe harder but still talk. Swing your arms.' },
+    { id: 'jog',            group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'home', impact: 'high', name: 'Jog or run', cue: 'Short, light steps at a pace you can keep. Walk a minute whenever you need to.' },
+    { id: 'cycling',        group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'home', name: 'Cycling', cue: 'Outdoors or an exercise bike at home. Steady pace, a little out of breath.' },
+    { id: 'skipping',       group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'home', impact: 'high', name: 'Skipping rope', cue: 'Small hops on the balls of your feet, wrists turn the rope. Rest 30 seconds whenever you trip.' },
+    { id: 'stair_climb',    group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'home', name: 'Stair climbing', cue: 'Walk up the stairs steadily, use the rail to come down. Every step counts.' },
+    { id: 'home_march',     group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'home', name: 'Marching in place', cue: 'Knees up, arms pumping, at a pace that gets you breathing harder. Good indoors or in the rain.' },
   ];
 
   // Ready-made routines, by style.
@@ -232,6 +247,10 @@
       exercises: ['butt_kicks', 'bw_sumo_squat', 'incline_pushup', 'lateral_lunge', 'russian_twist', 'star_jump', 'bw_glute_bridge', 'wall_sit'] },
     { id: 'hiit_upper', style: 'hiit', name: 'No-equipment upper body', icon: '💥', minutes: 20, type: 'circuit', desc: 'Push-up variations, dips and pike push-ups.',
       exercises: ['pike_pushup', 'chair_dip', 'diamond_pushup', 'shoulder_tap', 'wide_pushup', 'superman', 'plank_jack'] },
+    { id: 'cardio_home', style: 'cardio', name: 'Cardio at home', icon: '🚶', minutes: 30, type: 'cardio', desc: 'A steady walk, jog, cycle or stairs, in minutes. Swap to what you have.',
+      exercises: ['brisk_walk'] },
+    { id: 'cardio_gym', style: 'cardio', name: 'Gym cardio', icon: '🫀', minutes: 30, type: 'cardio', desc: 'Treadmill, bike, cross-trainer or rower, in minutes.',
+      exercises: ['treadmill_walk'] },
     { id: 'hiit_quick', style: 'hiit', name: 'Quick HIIT 12', icon: '⏱️', minutes: 12, type: 'circuit', desc: 'Short on time? Six hard moves, sweat fast.',
       exercises: ['jumping_jack', 'burpee', 'mountain_climber_bw', 'jump_squat', 'high_knees', 'plank_jack'] },
     { id: 'core_blast', style: 'hiit', name: 'Core blast', icon: '🧱', minutes: 15, type: 'circuit', desc: 'Abs and core only, rounds at your own pace.',
@@ -393,8 +412,14 @@
   function isBodyweight(id){ const e = getExercise(id); return !!(e && e.kind === 'bodyweight'); }
   // Gym moves are logged with a weight in kilograms instead of a band.
   function isWeights(id)   { const e = getExercise(id); return !!(e && e.kind === 'weights'); }
-  function styleOf(id)     { const e = getExercise(id); return !e ? 'band' : e.kind === 'weights' ? 'gym' : e.kind === 'bodyweight' ? 'hiit' : 'band'; }
-  function unitOf(id)      { return isTimed(id) ? 'sec' : 'reps'; }
+  function isCardio(id)    { const e = getExercise(id); return !!(e && e.kind === 'cardio'); }
+  function styleOf(id)     { const e = getExercise(id); return !e ? 'band' : e.kind === 'weights' ? 'gym' : e.kind === 'bodyweight' ? 'hiit' : e.kind === 'cardio' ? 'cardio' : 'band'; }
+  function unitOf(id)      { return isTimed(id) ? 'sec' : isCardio(id) ? 'min' : 'reps'; }
+  // Cardio moves to offer: gym machines or home, jump-free first when the
+  // body needs care.
+  function cardioOptions(where, lowImpact) {
+    return EXERCISES.filter(e => e.kind === 'cardio' && (!where || e.where === where) && !(lowImpact && e.impact === 'high')).map(e => e.id);
+  }
   // Which muscles a move mainly works. Band moves use their group;
   // no-band moves are mapped here so tomorrow's plan can avoid them.
   const WORKS = {
@@ -450,9 +475,10 @@
   Object.keys(PATTERNS).forEach(k => PATTERNS[k].forEach(id => { PATTERN_OF[id] = k; }));
   function patternOf(id) { return PATTERN_OF[id] || null; }
   function variationsOf(id) {
-    const m = detailOf(id), st = styleOf(id);
+    const m = detailOf(id), st = styleOf(id), wh = (getExercise(id) || {}).where;
+    const rank = e => (styleOf(e.id) === st ? 0 : 2) + (e.where === wh ? 0 : 1);
     return EXERCISES.filter(e => e.id !== id && detailOf(e.id) === m)
-      .sort((a, b) => (styleOf(a.id) === st ? 0 : 1) - (styleOf(b.id) === st ? 0 : 1)).map(e => e.id);
+      .sort((a, b) => rank(a) - rank(b)).map(e => e.id);
   }
   function routineStyle(r) { return (r && r.style) || 'band'; }
   // Reps to aim for in one round, by level.
@@ -482,7 +508,7 @@
 
   const WorkoutData = { BANDS, GROUPS, STYLES, MUSCLES, EQUIP, EXERCISES, PREP, ROUTINES, GOALS, LEVELS, FEELS, AWAY_REASONS, MILESTONES, MESSAGES, CIRCUIT,
                         PHASES, PHASE_AFTER, PRESCRIPTION, EASIER, LOW_IMPACT,
-                        getExercise, getRoutine, getBand, patternOf, message, isTimed, isBodyweight, isWeights, styleOf, unitOf, targetReps, holdSecs,
+                        getExercise, getRoutine, getBand, patternOf, message, isTimed, isBodyweight, isWeights, isCardio, cardioOptions, styleOf, unitOf, targetReps, holdSecs,
                         muscleOf, detailOf, variationsOf, routineStyle, circuitFor };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = WorkoutData;

@@ -52,7 +52,9 @@ const days3 = [1, 3, 5], days5 = [1, 2, 3, 4, 5];
 assert.deepStrictEqual(L.rotationFor({ goal: 'tone', trainingDays: days3 }), ['full', 'circuit', 'full']);
 assert.deepStrictEqual(L.rotationFor({ goal: 'tone', trainingDays: days3, circuits: false }), ['full', 'full', 'full']);
 assert.strictEqual(L.circuitsPerWeek({ goal: 'strength', trainingDays: days5 }), 0);
-assert.strictEqual(L.circuitsPerWeek({ goal: 'tone', trainingDays: days5 }), 2);
+assert.strictEqual(L.circuitsPerWeek({ goal: 'tone', trainingDays: days5 }), 1);
+assert.deepStrictEqual(L.rotationFor({ goal: 'tone', trainingDays: days5 }), ['upper', 'circuit', 'lower', 'full', 'cardio']);
+assert.strictEqual(L.circuitsPerWeek({ goal: 'tone', trainingDays: days5, cardioDay: false }), 2);
 assert.deepStrictEqual(L.rotationFor({ goal: 'active', trainingDays: days5 }), ['upper', 'lower', 'circuit', 'full', 'full']);
 
 // How it felt changes the next workout.

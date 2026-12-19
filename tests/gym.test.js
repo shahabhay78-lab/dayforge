@@ -39,10 +39,11 @@ assert.ok(D.isWeights('db_curl') && !D.isWeights('band_curl' in {} ? 'x' : 'squa
 // Gym plan: 4 days = push/pull, legs, full body, taking turns.
 const gym4 = walk({ trainingDays: [1, 2, 4, 5], strength: 'gym' }, 8);
 assert.deepEqual(gym4, ['gym_push', 'gym_legs_a', 'gym_full_a', 'gym_full_b', 'gym_pull', 'gym_legs_b', 'gym_full_a', 'gym_full_b']);
-// Gym plan with 6 days keeps the HIIT circuits.
+// Gym plan with 6 days keeps a HIIT circuit and makes the other one a gym cardio day.
 const gym6 = walk({ trainingDays: [1, 2, 3, 4, 5, 6], strength: 'gym' }, 6);
-assert.equal(gym6.filter(id => L.familyOf(id) === 'circuit').length, 2);
-assert.ok(gym6.filter(id => L.familyOf(id) !== 'circuit').every(L.isGymRoutine));
+assert.equal(gym6.filter(id => L.familyOf(id) === 'circuit').length, 1);
+assert.deepEqual(gym6.filter(id => L.familyOf(id) === 'cardio'), ['cardio_gym']);
+assert.ok(gym6.filter(id => !['circuit', 'cardio'].includes(L.familyOf(id))).every(L.isGymRoutine));
 // Mix: each slot alternates bands and gym.
 const mix = walk({ trainingDays: [1, 2, 4, 5], strength: 'mix' }, 8);
 assert.deepEqual(mix.slice(0, 4).map(L.isGymRoutine), [false, false, false, true]);
@@ -87,7 +88,7 @@ console.log('gym, variation and weigh-in tests passed');
   const six = { df_app_state: j({ timezone: 'Asia/Kolkata' }), df_coach: j({ setupDone: true, trainingDays: [1, 2, 3, 4, 5, 6], planTime: '19:30' }) };
   const a = planStatus(six, now, ['tomorrow-plan']);
   assert.equal(a.today, '2026-12-16'); assert.equal(a.tomorrow, 'train'); assert.equal(a.sentToday, true); assert.equal(a.planTime, '19:30');
-  const b = planStatus({ df_app_state: j({ timezone: 'Asia/Kolkata' }), df_coach: j({ setupDone: true, trainingDays: [1, 3] }) }, now, []);
-  assert.equal(b.tomorrow, 'catchup'); assert.equal(b.sentToday, false); // behind on the week, so Thursday is a catch-up day
+  const b = planStatus({ df_app_state: j({ timezone: 'Asia/Kolkata' }), df_coach: j({ setupDone: true, trainingDays: [1, 3], catchUp: true }) }, now, []);
+  assert.equal(b.tomorrow, 'catchup'); assert.equal(b.sentToday, false); // catch-up on: behind on the week, so Thursday is a catch-up day
   console.log('push test status passed');
 }

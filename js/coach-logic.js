@@ -49,6 +49,13 @@
   // ---- Weekly goal, adjusted for away days ----
   // A week with 2 away days and a goal of 3 needs round(3 × 5/7) = 2.
   // A week that is fully away needs 0 and neither extends nor breaks the streak.
+  function firstTrainedDate(workouts) {
+    let first = null;
+    (workouts || []).forEach(w => {
+      if (w && w.date && (!first || w.date < first)) first = w.date;
+    });
+    return first;
+  }
   function weekTarget(startStr, goal, away) {
     const set = away instanceof Set ? away : awaySet(away);
     const homeDays = weekDates(startStr).filter(d => !set.has(d)).length;
@@ -57,12 +64,18 @@
   }
 
   function weekSummary(startStr, goal, workouts, away) {
-    const set    = away instanceof Set ? away : awaySet(away);
+    let set      = away instanceof Set ? away : awaySet(away);
+    // The week someone started only counts from their first workout.
+    const first = firstTrainedDate(workouts);
+    if (first && first > startStr && first <= addDays(startStr, 6)) {
+      set = new Set(set);
+      weekDates(startStr).filter(d => d < first).forEach(d => set.add(d));
+    }
     const counts = countByDate(workouts);
     const dates  = weekDates(startStr);
     const done   = dates.reduce((n, d) => n + (counts[d] || 0), 0);
     const daysWorked = dates.filter(d => counts[d]).length;
-    const awayDays   = dates.filter(d => set.has(d)).length;
+    const awayDays   = dates.filter(d => set.has(d) && (!first || d >= first)).length;
     const target     = weekTarget(startStr, goal, set);
     return { start: startStr, done, daysWorked, awayDays, target, hit: target > 0 && daysWorked >= target };
   }
@@ -163,16 +176,24 @@
     const top  = repRange[1];
     // Dumbbells and barbells: add a little weight once every set hits the top.
     const kg = Math.max(...last.sets.map(s => Number(s.kg) || 0));
+    const low = repRange[0];
+    // Most sets short of the bottom of the range: too heavy, go back down.
+    const short = sets => sets.length >= 2 && sets.filter(s => s.reps < low - 1).length * 2 > sets.length;
     if (kg > 0) {
       const onKg = last.sets.filter(s => (Number(s.kg) || 0) === kg);
+      if (short(onKg) && kg > nextKgStep(kg)) {
+        const back = Math.round((kg - nextKgStep(kg - 0.01)) * 10) / 10;
+        return { kind: 'kg', dir: 'down', kg: back, text: 'Most sets fell short of ' + low + ' reps at ' + kg + ' kg last time. Try ' + back + ' kg and own the reps.' };
+      }
       if (!onKg.every(s => s.reps >= top)) return null;
       const next = Math.round((kg + nextKgStep(kg)) * 10) / 10;
-      return { kind: 'kg', kg: next, text: 'You hit ' + top + '+ reps on every set at ' + kg + ' kg last time. Try ' + next + ' kg.' };
+      return { kind: 'kg', dir: 'up', kg: next, text: 'You hit ' + top + '+ reps on every set at ' + kg + ' kg last time. Try ' + next + ' kg.' };
     }
     const band = Math.max(...last.sets.map(s => Number(s.band) || 0));
     const onBand = last.sets.filter(s => (Number(s.band) || 0) === band);
+    if (band > 1 && short(onBand)) return { kind: 'band', dir: 'down', band: band - 1, text: 'Most sets fell short of ' + low + ' reps last time. Try one band lighter and own the reps.' };
     if (onBand.length && onBand.every(s => s.reps >= top)) {
-      if (band < (maxBand || 5)) return { kind: 'band', band: band + 1, text: 'You hit ' + top + '+ reps on every set last time. Try the next band up.' };
+      if (band < (maxBand || 5)) return { kind: 'band', dir: 'up', band: band + 1, text: 'You hit ' + top + '+ reps on every set last time. Try the next band up.' };
       return { kind: 'tempo', text: 'Top band and top reps last time. Slow the lowering to 3 seconds to make it harder.' };
     }
     return null;
@@ -188,12 +209,13 @@
   // both, from profile.strength). From 5 days on, the extra days become
   // no-equipment HIIT circuits (unless turned off).
   const CIRCUITS = ['circuit_a', 'circuit_b', 'circuit_c', 'hiit_upper'];
-  const BAND_FAMILIES = { upper: ['upper'], lower: ['lower'], full: ['full_a', 'full_b', 'full_c'], circuit: CIRCUITS };
+  const BAND_FAMILIES = { upper: ['upper'], lower: ['lower'], full: ['full_a', 'full_b', 'full_c'], circuit: CIRCUITS, cardio: ['cardio_home'] };
   const GYM_FAMILIES = {
     upper: ['gym_push', 'gym_pull', 'gym_push_b', 'gym_pull_b'],
     lower: ['gym_legs_a', 'gym_legs_b'],
     full: ['gym_full_a', 'gym_full_b'],
     circuit: CIRCUITS,
+    cardio: ['cardio_gym'],
   };
   const FAMILIES = { full: BAND_FAMILIES.full.concat(GYM_FAMILIES.full), circuit: CIRCUITS };
   const SLOT_OF = {};
@@ -227,7 +249,15 @@
       7: ['upper', 'lower', 'circuit', 'full', 'upper', 'lower', 'circuit'],
     },
   };
+  // With two or more circuits in the week, the last one becomes a steady
+  // cardio day (walk, run, bike, treadmill), unless turned off.
   function rotationFor(profile) {
+    const rot = baseRotation(profile);
+    if (profile.cardioDay === false || rot.filter(x => x === 'circuit').length < 2) return rot;
+    rot[rot.lastIndexOf('circuit')] = 'cardio';
+    return rot;
+  }
+  function baseRotation(profile) {
     const days = (profile.trainingDays || []).length || 3;
     const circuits = profile.circuits !== false;
     const byGoal = ROTATIONS[profile.goal];
@@ -305,7 +335,62 @@
       } else out.notes.push('Jump-free moves to go easy on your knees and ankles.');
     }
     out.circuitLevel = steps[ci];
+    out.cardio = cardioPlan(out, profile, opts || {});
     return out;
+  }
+  // Minutes of cardio: a finisher after strength days and a full cardio day.
+  // Goal weight against today's weight sets how much, then the phase (level),
+  // how the last workouts felt, the body (jump-free) and whether weigh-ins
+  // have stalled adjust it.
+  function cardioPlan(prog, profile, opts) {
+    const base = { foundation: 10, build: 15, perform: 20 }[prog.phase] || 10;
+    const now = Number(opts.weight) || null, goalKg = Number(opts.goalKg) || null;
+    let aim = 'none', gap = 0;
+    if (now && goalKg) {
+      gap = Math.round((now - goalKg) * 10) / 10;
+      aim = gap > 0.5 ? 'lose' : gap < -0.5 ? 'gain' : 'keep';
+    }
+    let finisher, why;
+    if (aim === 'lose') {
+      finisher = gap >= 3 ? base : Math.max(5, base - 5);
+      if (profile.goal === 'strength') finisher = Math.max(5, finisher - 5);
+      why = gap >= 3 ? `${gap} kg to your goal, so strength days end with ${finisher} minutes of cardio.`
+        : `Close to your goal weight, so a shorter ${finisher}-minute finisher.`;
+    } else if (aim === 'gain') {
+      finisher = 0;
+      why = 'You want to gain weight, so cardio stays light and strength comes first.';
+    } else if (aim === 'keep') {
+      finisher = profile.goal === 'strength' ? 0 : 5;
+      why = 'At your goal weight, so a short finisher keeps your fitness up.';
+    } else {
+      finisher = profile.goal === 'tone' ? Math.max(5, base - 5) : profile.goal === 'strength' ? 0 : 5;
+      why = finisher ? `A ${finisher}-minute cardio finisher for your goal. Set a goal weight to tailor it.` : '';
+    }
+    let session = { foundation: 20, build: 30, perform: 40 }[prog.phase] || 20;
+    if (aim === 'gain') session = Math.min(session, 20);
+    // How it felt.
+    if (prog.feel === 'tough') { finisher = finisher ? Math.max(5, finisher - 5) : 0; session = Math.max(15, session - 10); }
+    else if (prog.feel === 'easy' && aim !== 'gain') { finisher = finisher ? Math.min(30, finisher + 5) : 0; session = Math.min(50, session + 5); }
+    // Weigh-ins flat for 3 weeks while trying to lose: a little more.
+    let stalled = false;
+    if (aim === 'lose' && Array.isArray(opts.weights) && opts.today) {
+      const from = addDays(opts.today, -21);
+      const recent = opts.weights.filter(w => w && w.date >= from && Number(w.kg) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
+      if (recent.length >= 3 && recent[0].date <= addDays(opts.today, -14)) {
+        stalled = Number(recent[0].kg) - Number(recent[recent.length - 1].kg) < 0.3;
+      }
+      if (stalled && finisher) { finisher = Math.min(30, finisher + 5); session = Math.min(50, session + 5); why += ' Your weight has held for 3 weeks, so 5 minutes more.'; }
+    }
+    if (prog.care === 'gentle') { finisher = Math.min(finisher, 15); session = Math.min(session, 30); }
+    return { finisher, session, aim, gap, stalled, lowImpact: !!prog.lowImpact, why };
+  }
+  // Which cardio move to do: the option done longest ago, at the gym or at
+  // home, and jump-free when the body needs it.
+  function cardioPick(where, prog, workouts, data) {
+    const opts = data.cardioOptions(where, prog && prog.lowImpact);
+    const lastDone = {};
+    sortedWorkouts(workouts).forEach(w => (w.exercises || []).forEach(e => { if (opts.includes(e.id)) lastDone[e.id] = w.date; }));
+    return opts.slice().sort((a, b) => (lastDone[a] || '') < (lastDone[b] || '') ? -1 : (lastDone[a] || '') > (lastDone[b] || '') ? 1 : 0)[0] || opts[0];
   }
   // The feel of the last trained workout, and whether the one before matched it.
   function lastFeel(workouts) {
@@ -455,7 +540,11 @@
     const loaded = loadedMuscles(dayBefore, data);
     out.loaded = loaded;
     const prog = data.PRESCRIPTION ? programFor(profile, sorted, data) : null;
-    const score = id => moveShare(id, recent, data, prog) + (loaded.length ? overlap(id, loaded, data) * 0.6 : 0);
+    // Two conditioning days (circuit or cardio) in a row only when nothing else fits.
+    const cond = f => f === 'circuit' || f === 'cardio';
+    const backToBack = dayBefore.some(w => cond(familyOf(w.routineId)));
+    const score = id => moveShare(id, recent, data, prog) + (loaded.length ? overlap(id, loaded, data) * 0.6 : 0)
+      + (backToBack && cond(familyOf(id)) ? 0.3 : 0);
     const baseShare = moveShare(base, recent, data, prog);
     const baseOver = loaded.length ? overlap(base, loaded, data) : 0;
     if (baseShare < 0.34 && baseOver <= 0.4) return out;
@@ -607,6 +696,8 @@
     if (countByDate(workouts)[today]) return 'done';
     const days = profile.trainingDays || [];
     if (days.includes(dayOfWeek(today))) return 'planned';
+    // Rest days stay rest unless catch-up workouts are turned on.
+    if (!profile.catchUp) return 'rest';
     // Not a planned day: still nudge if the week's goal can't be met otherwise.
     const wk = weekSummary(weekStart(today), days.length || 3, workouts, set);
     const left = Math.max(0, wk.target - wk.daysWorked);
@@ -643,7 +734,9 @@
       (w.exercises || []).forEach(e => (e.sets || []).forEach(s => {
         if (!(s.reps > 0)) return;
         sets++;
-        if (e.unit === 'sec') seconds += Number(s.reps); else reps += Number(s.reps);
+        if (e.unit === 'sec') seconds += Number(s.reps);
+        else if (e.unit === 'min') seconds += Number(s.reps) * 60;
+        else reps += Number(s.reps);
       }));
     });
     return { workouts: (workouts || []).length, reps, sets, minutes, seconds };
@@ -781,7 +874,7 @@
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
     personalBests, newBests, lastSetsFor, progressionTip,
-    rotationFor, circuitsPerWeek, nextRoutineId, pickRoutine, suggestRoutine, moveShare, trainedCount, programFor, programMoves, programSets, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
+    rotationFor, circuitsPerWeek, nextRoutineId, pickRoutine, suggestRoutine, moveShare, cardioPlan, cardioPick, firstTrainedDate, trainedCount, programFor, programMoves, programSets, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
     duoWeek, duoCompare, stepsWeek,
     weightSummary, strengthOf, isGymRoutine, pickForSlot, nextKgStep,
     prepFor, prepSeconds,
