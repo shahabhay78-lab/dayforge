@@ -49,7 +49,7 @@ function latestKg() {
   const list = Storage.getWeights().filter(w => Number(w.kg) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
   return list.length ? Number(list[list.length - 1].kg) : null;
 }
-function prog() { return L.programFor(profile(), workouts(), D, { weight: latestKg() }); }
+function prog() { return L.programFor(profile(), workouts(), D, { weight: latestKg(), goalKg: weightGoal(), weights: Storage.getWeights(), today: today() }); }
 // A workout in progress keeps the reps and rest it started with.
 function sessionRx() { return (App.session && App.session.rx) || null; }
 function repRange() { const r = sessionRx(); return r && r.reps ? r.reps : prog().reps; }
@@ -59,10 +59,14 @@ function setsFor(routine) {
   return (routine && routine.sets) || prog().sets;
 }
 // The moves a routine has in your current phase.
-function movesOf(routine) { return L.programMoves(routine, prog(), D); }
+function movesOf(routine) {
+  if (isCardioDay(routine)) return [L.cardioPick(routine.id === 'cardio_gym' ? 'gym' : 'home', prog(), workouts(), D)];
+  return L.programMoves(routine, prog(), D);
+}
 // "3 sets", or "3 to 4 sets" when the main lifts get extra.
 function setsText(routine) {
   if (isCircuit(routine)) return plural(circuitCfg().rounds, 'round');
+  if (isCardioDay(routine)) return `${prog().cardio.session} min steady`;
   if (routine && routine.sets) return plural(routine.sets, 'set');
   const p = prog();
   const lo = Math.min(p.sets, p.accessorySets);
@@ -84,19 +88,23 @@ function defaultBand(exId) {
 }
 function bandLabel(level) { const b = D.getBand(level); return b.name; }
 function isTimed(ex) { return !!ex && (ex.unit === 'sec' || D.isTimed(ex.id || ex)); }
+// Cardio is logged in minutes.
+function isMins(ex) { return !!ex && (ex.unit === 'min' || D.isCardio(ex.id || ex)); }
 // Dumbbell, barbell, cable and machine moves are logged in kg.
 function isKg(ex) { return !!ex && D.isWeights(ex.id || ex); }
 // No band: bodyweight moves (timed or counted), gym moves, and anything logged without a band.
-function noBand(ex) { return !!ex && (isTimed(ex) || D.isBodyweight(ex.id || ex) || isKg(ex)); }
+function noBand(ex) { return !!ex && (isTimed(ex) || isMins(ex) || D.isBodyweight(ex.id || ex) || isKg(ex)); }
 function fmtKg(kg) { return Number(kg) ? `${Math.round(Number(kg) * 10) / 10} kg` : ''; }
 function setText(ex, x) {
   if (isTimed(ex)) return `${x.reps}s`;
+  if (isMins(ex)) return `${x.reps} min`;
   if (isKg(ex) || x.kg) return Number(x.kg) ? `${Math.round(Number(x.kg) * 10) / 10}kg × ${x.reps}` : `${x.reps}`;
   return (noBand(ex) || !x.band) ? `${x.reps}` : `${bandDot(x.band)}${x.reps}`;
 }
 // What to get ready for a routine, in a few words.
 function gearText(r) {
   const st = D.routineStyle(r);
+  if (st === 'cardio') return r.id === 'cardio_gym' ? 'gym machine' : 'shoes on';
   if (st === 'gym') return 'dumbbells or gym';
   if (st === 'hiit' || isCircuit(r)) return 'no equipment';
   return 'bands';
@@ -104,6 +112,20 @@ function gearText(r) {
 function styleOfRoutine(r) { return D.STYLES[D.routineStyle(r)] || D.STYLES.band; }
 function circuitCfg() { return D.circuitFor(prog().circuitLevel); }
 function isCircuit(routine) { return !!routine && routine.type === 'circuit'; }
+function isCardioDay(routine) { return !!routine && routine.type === 'cardio'; }
+function cardioDayText(p) {
+  if (p.cardioDay === false) return 'Off: no separate cardio day. Strength days can still end with a short cardio finisher.';
+  const rot = L.rotationFor(p);
+  if (!rot.includes('cardio')) return 'Comes in once your week has two or more circuit days (5 days a week for tone up and lose fat).';
+  const c = prog().cardio;
+  return `One day a week is about ${c.session} minutes of steady cardio: ${p.strength === 'gym' ? 'treadmill, bike, cross-trainer or rower' : 'a brisk walk, jog, cycle or stairs'}.`;
+}
+// What a strength day adds at the end, in a few words.
+function finisherText(routine) {
+  if (!routine || isCircuit(routine) || isCardioDay(routine)) return '';
+  const m = prog().cardio.finisher;
+  return m > 0 ? ` · + ${m} min cardio` : '';
+}
 // Animated picture of how to do an exercise. Tap it to see it big.
 function artThumb(id, band, cls) {
   if (!window.ExerciseArt || !ExerciseArt.has(id)) return '';
@@ -188,7 +210,7 @@ function infoText(key) {
     you: ['Goal and level', `<p>DayForge runs your training like a personal trainer, in three phases. You're in <b>${D.PHASES[pr.phase].name}</b>: ${pr.sets} sets on the main moves, ${pr.reps[0]} to ${pr.reps[1]} reps, ${pr.rest}s rest.</p>${li([
       '<b>Foundation:</b> easier versions (like incline push-ups), up to 5 moves, 2 sets. Learn the form.',
       '<b>Build:</b> full versions, up to 6 moves, 3 sets, weight or band going up.',
-      '<b>Perform:</b> every move, extra sets on the first two, at your goal\'s intensity.'])}<p>Your <b>level</b> sets where you start. New to working out moves on after 8 and 20 workouts, getting back into it after 4 and 12, already training starts at Perform.</p><p>Your <b>goal</b> sets reps, rest and your week: strength keeps more lifting days, tone up and lose fat adds circuits from 3 days a week.</p><p><b>How it felt</b> changes the next workout. Tough: fewer sets, fewer reps, more rest, and easier versions after two tough ones in a row. Easy: more reps and less rest, and an extra set after two easy ones.</p><p><b>About you</b> (height, age, sex) is optional. With your latest weigh-in it keeps cardio jump-free if your BMI is 30 or more or you're 55 or older, and adds easier moves and longer rest from a BMI of 35 or age 65. It's never shown to your partner.</p>`],
+      '<b>Perform:</b> every move, extra sets on the first two, at your goal\'s intensity.'])}<p>Your <b>level</b> sets where you start. New to working out moves on after 8 and 20 workouts, getting back into it after 4 and 12, already training starts at Perform.</p><p>Your <b>goal</b> sets reps, rest and your week: strength keeps more lifting days, tone up and lose fat adds circuits from 3 days a week.</p><p><b>How it felt</b> changes the next workout. Tough: fewer sets, fewer reps, more rest, and easier versions after two tough ones in a row. Easy: more reps and less rest, and an extra set after two easy ones.</p><p><b>About you</b> (height, age, sex) is optional. With your latest weigh-in it keeps cardio jump-free if your BMI is 30 or more or you're 55 or older, and adds easier moves and longer rest from a BMI of 35 or age 65. It's never shown to your partner.</p><p><b>Cardio</b> follows your goal weight. With more than 3 kg to lose, strength days end with a cardio finisher of 10 minutes in Foundation, 15 in Build and 20 in Perform. It gets shorter close to your goal, and stays light if you want to gain. Tough and Easy ratings shorten or lengthen it, and if your weekly weigh-ins hold still for 3 weeks it adds 5 minutes. It's jump-free when your body needs care.</p><p><b>Weights and reps</b> come from what you logged. Each set starts from last time. Hit the top of the rep range on every set and the coach moves you up a band or a little weight; fall short on most sets and it suggests going back down.</p>`],
     week: ['Your week', li([
       '<b>Training days</b> set your weekly goal. Your streak counts the weeks in a row where you hit it.',
       '<b>Strength workouts</b> picks bands, gym or a mix for strength days.',
@@ -715,7 +737,8 @@ function renderHome() {
       <div class="today-title">${routine.icon} ${esc(routine.name)}</div>
       <div class="muted small">${isCircuit(routine)
         ? `${movesOf(routine).length} moves · ${sets} rounds · at your own pace · no equipment`
-        : `${movesOf(routine).length} exercises · ${setsText(routine)} · about ${routine.minutes} min · ${gearText(routine)}`}</div>
+        : isCardioDay(routine) ? `Steady cardio · ${setsText(routine)} · ${gearText(routine)}`
+        : `${movesOf(routine).length} exercises · ${setsText(routine)} · about ${routine.minutes} min · ${gearText(routine)}${finisherText(routine)}`}</div>
       <p class="today-msg">${esc(D.message(style(), msgKind, vars))}</p>
       <div class="move-strip">${movesOf(routine).map(id => `<div class="move">${artThumb(id, null, 'sm')}<small>${esc((D.getExercise(id) || {}).name || id)}</small></div>`).join('')}</div>
       <button class="btn primary big full" id="today-start">Start workout</button>
@@ -727,6 +750,8 @@ function renderHome() {
       <div class="today-label">Rest day</div>
       <div class="today-title">Recover 😌</div>
       <p class="today-msg">${esc(D.message(style(), wk.hit ? 'goalHit' : 'rest', vars))}</p>
+      ${!p.catchUp && ws.length && L.dayStatus(t, Object.assign({}, p, { catchUp: true }), ws, aw) === 'catchup'
+        ? `<p class="muted small">You're ${plural(Math.max(0, wk.target - wk.daysWorked), 'workout')} short this week. Resting is fine; tap Train anyway if you'd like to catch up.</p>` : ''}
       <button class="btn soft full" id="today-anyway">Train anyway</button>
     </div>`;
   }
@@ -801,7 +826,7 @@ function renderPlan(t, p, ws, aw) {
     const st = Storage.getState();
     html = `<div class="today-label">🗓️ ${plan.kind === 'catchup' ? 'Catch-up tomorrow' : 'Tomorrow'} · ${dayName}</div>
       <div class="plan-title">${r.icon} ${esc(r.name)}</div>
-      <div class="muted small">${movesOf(r).length} ${isCircuit(r) ? 'moves' : 'exercises'} · ${setsText(r)} · about ${r.minutes} min · ${gearText(r)}</div>
+      <div class="muted small">${isCardioDay(r) ? `Steady cardio · ${setsText(r)} · ${gearText(r)}` : `${movesOf(r).length} ${isCircuit(r) ? 'moves' : 'exercises'} · ${setsText(r)} · about ${r.minutes} min · ${gearText(r)}${finisherText(r)}`}</div>
       <p class="plan-why">${esc(plan.reason)}</p>
       <div class="move-strip">${movesOf(r).map(id => `<div class="move">${artThumb(id, null, 'sm')}<small>${esc((D.getExercise(id) || {}).name || id)}</small></div>`).join('')}</div>
       <p class="plan-cheer">${esc(D.message(style(), 'tomorrow', { name: st.name || 'friend' }, (Number(plan.date.slice(8)) % 7) / 7))}</p>`;
@@ -822,7 +847,7 @@ function workoutLine(w) {
 ================================================ */
 function openRoutinePicker(past) {
   const next = L.suggestRoutine(today(), profile(), workouts(), D);
-  const order = profile().strength === 'gym' ? ['gym', 'hiit', 'band'] : ['band', 'gym', 'hiit'];
+  const order = profile().strength === 'gym' ? ['gym', 'hiit', 'cardio', 'band'] : ['band', 'gym', 'hiit', 'cardio'];
   const html = `
     ${past ? '<p class="muted small" style="margin-bottom:10px">Pick what you did. You can change the date on the next screen.</p>' : ''}
     ${order.map(st => `
@@ -831,7 +856,7 @@ function openRoutinePicker(past) {
     ${D.ROUTINES.filter(r => D.routineStyle(r) === st).map(r => `
       <button class="pick-item" data-routine="${r.id}">
         <div class="mini-icon">${r.icon}</div>
-        <div class="mini-body"><strong>${esc(r.name)}${r.id === next ? ' · up next' : ''}</strong><small>${esc(r.desc)} ${movesOf(r).length} moves, ~${r.minutes} min.</small>
+        <div class="mini-body"><strong>${esc(r.name)}${r.id === next ? ' · up next' : ''}</strong><small>${esc(r.desc)} ${isCardioDay(r) ? `About ${prog().cardio.session} min.` : `${movesOf(r).length} moves, ~${r.minutes} min.`}</small>
           <div class="pick-arts">${movesOf(r).map(id => `<span class="art-box xs" data-art="${id}"></span>`).join('')}</div></div>
       </button>`).join('')}`).join('')}
     <button class="pick-item" data-routine="">
@@ -856,26 +881,40 @@ function newSet(exId, index) {
   const shift = prog().hintShift || 0;
   const step = D.isTimed(exId) ? 5 : 2;
   const ref  = raw && shift && Number(raw.reps) > 0 ? Object.assign({}, raw, { reps: Math.max(1, Number(raw.reps) + shift * step) }) : raw;
+  if (D.isCardio(exId)) {
+    // Cardio: the coach's minutes for today (set by the caller), or last time's.
+    return { reps: '', hint: raw ? raw.reps : (prog().cardio.session || 20), band: 0, done: false };
+  }
   if (D.isTimed(exId)) {
     // Holds: aim for last time's seconds, or the coach's target for your level.
     return { reps: '', hint: ref ? ref.reps : D.holdSecs(exId, prog().circuitLevel), band: 0, done: false };
   }
   if (D.isBodyweight(exId)) {
-    // Counted no-band move: aim for last time's reps, or the coach's target for your level.
+    // Counted no-band move: one more rep than last time (unless the coach
+    // shifted it after a tough or easy session), or the target for your level.
     const target = D.targetReps(exId, prog().circuitLevel);
-    return { reps: '', hint: ref ? ref.reps : (target || repRange()[0]), band: 0, done: false };
+    const beat = ref && !shift ? Math.min(Number(ref.reps) + 1, 100) : ref ? ref.reps : null;
+    return { reps: '', hint: beat != null ? beat : (target || repRange()[0]), band: 0, done: false };
   }
+  // Weights and bands: last time's load, moved up or down when the coach
+  // says so (top of the range on every set, or most sets short).
+  const tip = last ? L.progressionTip(exId, workouts(), repRange(), Math.max(...(profile().bands || [5]), 1)) : null;
   if (D.isWeights(exId)) {
-    // Gym move: start from last time's weight and reps.
+    if (tip && tip.kind === 'kg') return { reps: '', hint: repRange()[0], kg: tip.kg, band: 0, done: false };
     return { reps: '', hint: ref ? ref.reps : repRange()[0], kg: ref && Number(ref.kg) ? Number(ref.kg) : '', band: 0, done: false };
   }
+  if (tip && tip.kind === 'band') return { reps: '', hint: repRange()[0], band: tip.band, done: false };
   return { reps: '', hint: ref ? ref.reps : repRange()[0], band: ref ? Number(ref.band) || defaultBand(exId) : defaultBand(exId), done: false };
 }
 
-function newExercise(exId, setCount) {
+function newExercise(exId, setCount, minutes) {
   const ex = D.getExercise(exId);
   const out = { id: exId, name: ex ? ex.name : exId, sets: Array.from({ length: setCount }, (_, i) => newSet(exId, i)) };
   if (ex && ex.unit === 'sec') out.unit = 'sec';
+  if (ex && ex.unit === 'min') {
+    out.unit = 'min';
+    if (minutes) out.sets.forEach(x => { x.hint = minutes; });
+  }
   return out;
 }
 
@@ -895,8 +934,23 @@ function startSession(routineId, pastDate) {
   };
   const p = prog();
   App.session.rx = { reps: p.reps.slice(), rest: p.rest, phase: p.phase, note: coachNote(p), why: (p.notes || []).join(' ') };
-  if (routine) App.session.exercises = movesOf(routine).map((id, i) =>
-    newExercise(id, isCircuit(routine) ? sets : L.programSets(routine, p, i)));
+  if (routine && isCardioDay(routine)) {
+    App.session.exercises = [newExercise(movesOf(routine)[0], 1, p.cardio.session)];
+    App.session.rx.note = '';
+    App.session.rx.why = `About ${p.cardio.session} minutes at a pace where you can still talk.` +
+      (p.cardio.aim === 'lose' ? ` Steady cardio like this helps close the ${p.cardio.gap} kg to your goal.` : '') +
+      (p.cardio.lowImpact ? ' Jump-free options only.' : '');
+  } else if (routine) {
+    App.session.exercises = movesOf(routine).map((id, i) =>
+      newExercise(id, isCircuit(routine) ? sets : L.programSets(routine, p, i)));
+    // Strength days end with a cardio finisher when the plan has one.
+    if (!isCircuit(routine) && !pastDate && p.cardio.finisher > 0) {
+      const where = D.routineStyle(routine) === 'gym' ? 'gym' : 'home';
+      const fin = newExercise(L.cardioPick(where, p, workouts(), D), 1, p.cardio.finisher);
+      fin.finisher = true;
+      App.session.exercises.push(fin);
+    }
+  }
   saveDraft();
   openSessionScreen();
   if (!routine) openExercisePicker();
@@ -909,9 +963,9 @@ function fixDraftUnits(s) {
   let changed = false;
   s.exercises.forEach(ex => {
     if (!ex || !D.getExercise(ex.id)) return;
-    const timedNow = D.isTimed(ex.id);
-    if (timedNow === (ex.unit === 'sec')) return;
-    if (timedNow) ex.unit = 'sec'; else delete ex.unit;
+    const unitNow = D.unitOf(ex.id);
+    if (unitNow === (ex.unit || 'reps')) return;
+    if (unitNow === 'reps') delete ex.unit; else ex.unit = unitNow;
     (ex.sets || []).forEach((set, i) => { if (!set.done) set.hint = newSet(ex.id, i).hint; });
     changed = true;
   });
@@ -999,16 +1053,18 @@ function renderSession() {
   const nEx = s.exercises.length;
   const listTitle = nEx ? `<h2 class="sec-title">${s.circuit ? 'Moves' : 'Exercises'} <span class="sec-count">${nEx}</span></h2>` : '';
   const note = s.past || !s.rx ? '' : !s.circuit && s.rx.note ? `<div class="coach-note">🧑‍🏫 <span><b>Coach:</b> ${esc(s.rx.note)} Rest ${s.rx.rest}s between sets.</span></div>`
-    : s.circuit && s.rx.why ? `<div class="coach-note">🧑‍🏫 <span><b>Coach:</b> ${esc(s.rx.why)}</span></div>` : '';
+    : (s.circuit || isCardioDay(D.getRoutine(s.routineId))) && s.rx.why ? `<div class="coach-note">🧑‍🏫 <span><b>Coach:</b> ${esc(s.rx.why)}</span></div>` : '';
   $('#session-exercises').innerHTML = warmupCardHtml(s) + circuitBtn + note + listTitle + (s.exercises.length ? s.exercises.map((ex, ei) => {
     const info = D.getExercise(ex.id) || {};
     const timed = isTimed(ex);
+    const mins = isMins(ex);
     const nb = noBand(ex);
     const kgMove = isKg(ex);
     const last = L.lastSetsFor(ex.id, ws, null, D.unitOf);
     const tip  = nb && !kgMove ? null : L.progressionTip(ex.id, ws, repRange(), Math.max(...owned, 1));
-    const lastTxt = !last ? 'First time doing this one.'
+    const lastTxt = !last ? (mins ? 'First time doing this one. Go at a pace where you can still talk.' : 'First time doing this one.')
       : timed ? `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}s`).join(', ')
+      : mins ? `Last time (${relDay(last.date)}): ${last.sets.map(x => x.reps).join(' + ')} min`
       : kgMove ? `Last time (${relDay(last.date)}): ` + last.sets.map(x => setText(ex, x)).join(', ')
       : nb ? `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}`).join(', ') + ' reps'
       : `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}`).join(', ') + ' reps on ' + bandLabel(Math.max(...last.sets.map(x => Number(x.band) || 0)));
@@ -1023,24 +1079,25 @@ function renderSession() {
           <h3>${esc(ex.name)}</h3>
           ${info.cue ? `<div class="ex-cue">${esc(info.cue)}${info.anchor === 'pole' ? ' Needs an anchor point.' : ''}</div>` : ''}
           <div class="ex-last">${esc(lastTxt)}</div>
-          ${tip ? `<div class="ex-coach">⬆️ ${esc(tip.text)}</div>` : ''}
+          ${tip ? `<div class="ex-coach">${tip.dir === 'down' ? '⬇️' : '⬆️'} ${esc(tip.text)}</div>` : ''}
         </div>
         <div class="ex-btns">
           ${D.variationsOf(ex.id).length ? `<button class="ex-menu" data-swap-ex="${ei}" aria-label="Swap for a variation" title="Swap for a variation">⇄</button>` : ''}
           <button class="ex-menu" data-remove-ex="${ei}" aria-label="Remove exercise">✕</button>
         </div>
       </div>
-      <div class="set-head"><span>Set</span><span>${timed ? 'Seconds' : 'Reps'}</span><span>${kgMove ? 'Weight (kg)' : nb ? '' : 'Band'}</span><span></span></div>
+      ${ex.finisher ? `<div class="ex-coach">🫀 Cardio finisher: ${esc(String(ex.sets[0] ? ex.sets[0].hint : ''))} minutes to end the workout.</div>` : ''}
+      <div class="set-head"><span>${mins ? '' : 'Set'}</span><span>${timed ? 'Seconds' : mins ? 'Minutes' : 'Reps'}</span><span>${kgMove ? 'Weight (kg)' : nb ? '' : 'Band'}</span><span></span></div>
       ${ex.sets.map((set, si) => `
         <div class="set-row ${set.done ? 'done' : ''}">
           <span class="set-num">${si + 1}</span>
           <div class="reps-box">
-            <button data-step="${timed ? -5 : -1}" data-e="${ei}" data-s="${si}" aria-label="${timed ? 'Fewer seconds' : 'Fewer reps'}">−</button>
-            <input type="number" inputmode="numeric" min="0" max="${timed ? 600 : 200}" placeholder="${esc(set.hint)}" value="${esc(set.reps)}" data-reps data-e="${ei}" data-s="${si}" />
-            <button data-step="${timed ? 5 : 1}" data-e="${ei}" data-s="${si}" aria-label="${timed ? 'More seconds' : 'More reps'}">+</button>
+            <button data-step="${timed ? -5 : -1}" data-e="${ei}" data-s="${si}" aria-label="${timed ? 'Fewer seconds' : mins ? 'Fewer minutes' : 'Fewer reps'}">−</button>
+            <input type="number" inputmode="numeric" min="0" max="${timed ? 600 : mins ? 300 : 200}" placeholder="${esc(set.hint)}" value="${esc(set.reps)}" data-reps data-e="${ei}" data-s="${si}" />
+            <button data-step="${timed ? 5 : 1}" data-e="${ei}" data-s="${si}" aria-label="${timed ? 'More seconds' : mins ? 'More minutes' : 'More reps'}">+</button>
           </div>
           ${timed ? `<button type="button" class="sw-btn" data-sw data-e="${ei}" data-s="${si}" aria-label="Start a stopwatch from 0">⏱ Time it</button>` : kgMove ? `<input type="number" class="kg-input" inputmode="decimal" min="0" max="500" step="0.5" placeholder="kg" value="${esc(set.kg != null ? set.kg : '')}" data-kg data-e="${ei}" data-s="${si}" aria-label="Weight in kg" />`
-            : nb ? '<span class="no-band">No band</span>' : `<select class="band-select" data-band data-e="${ei}" data-s="${si}">${bandOptions(set.band)}</select>`}
+            : mins ? '<span class="no-band">min</span>' : nb ? '<span class="no-band">No band</span>' : `<select class="band-select" data-band data-e="${ei}" data-s="${si}">${bandOptions(set.band)}</select>`}
           <button class="check ${set.done ? 'on' : ''}" data-check data-e="${ei}" data-s="${si}" aria-label="Set done">✓</button>
         </div>`).join('')}
       <div class="set-actions">
@@ -1659,6 +1716,8 @@ function cleanedExercises(s) {
         kg ? (Number(x.kg) > 0 ? { reps: Number(x.reps), kg: Number(x.kg) } : { reps: Number(x.reps) })
         : nb ? { reps: Number(x.reps) } : { reps: Number(x.reps), band: Number(x.band) }) };
       if (timed) out.unit = 'sec';
+      if (isMins(ex)) out.unit = 'min';
+      if (ex.finisher) out.finisher = true;
       return out;
     })
     .filter(ex => ex.sets.length);
@@ -1721,7 +1780,9 @@ function saveSession({ feel, minutes, notes }) {
   else if (!weekBefore.hit && weekAfter.hit) { icon = '🎯'; title = 'Weekly goal hit!'; msg = streak > 1 ? `That's ${streak} weeks in a row. 🔥` : msg; }
   else if (pbs.length) { icon = '🏆'; title = pbs.length === 1 ? 'New personal best!' : `${pbs.length} new personal bests!`; }
 
-  const extra = pbs.map(pb => pb.unit === 'sec'
+  const extra = pbs.map(pb => pb.unit === 'min'
+    ? `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps} min (was ${pb.prev.reps} min)</div>`
+    : pb.unit === 'sec'
     ? `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps}s (was ${pb.prev.reps}s)</div>`
     : pb.kg ? `<div class="pb-pill">🏆 ${esc(pb.name)}: ${fmtKg(pb.kg)} × ${pb.reps} (was ${pb.prev.kg ? fmtKg(pb.prev.kg) + ' × ' : ''}${pb.prev.reps})</div>`
     : !pb.band ? `<div class="pb-pill">🏆 ${esc(pb.name)}: ${pb.reps} reps (was ${pb.prev.reps})</div>`
@@ -1860,7 +1921,7 @@ function renderProgress() {
   const pbs = L.personalBests(ws, D.unitOf);
   const rows = Object.values(pbs).sort((a, b) => a.name.localeCompare(b.name));
   $('#progress-pbs').innerHTML = rows.length
-    ? rows.map(pb => `<div class="pb-row"><span>${esc(pb.name)}</span><span>${pb.unit === 'sec' ? `${pb.reps}s` : pb.kg ? `${fmtKg(pb.kg)} × ${pb.reps}` : !pb.band ? `${pb.reps} reps` : `${bandDot(pb.band)}${bandLabel(pb.band)} × ${pb.reps}`}</span></div>`).join('')
+    ? rows.map(pb => `<div class="pb-row"><span>${esc(pb.name)}</span><span>${pb.unit === 'sec' ? `${pb.reps}s` : pb.unit === 'min' ? `${pb.reps} min` : pb.kg ? `${fmtKg(pb.kg)} × ${pb.reps}` : !pb.band ? `${pb.reps} reps` : `${bandDot(pb.band)}${bandLabel(pb.band)} × ${pb.reps}`}</span></div>`).join('')
     : '<p class="muted small">Your best weight, band and reps for each exercise will appear here.</p>';
 
   // Body weight
@@ -2049,7 +2110,7 @@ function reminderText() {
   const routine = D.getRoutine(L.suggestRoutine(t, profile(), workouts(), D));
   return {
     title: due.status === 'catchup' ? '💪 Catch-up workout?' : `💪 Time for ${routine.name}`,
-    body: `${due.done} of ${due.target} this week. ${D.routineStyle(routine) === 'gym' ? 'Gym time, about' : isCircuit(routine) ? 'No equipment needed, about' : 'Bands out, about'} ${routine.minutes} minutes.`,
+    body: `${due.done} of ${due.target} this week. ${isCardioDay(routine) ? `Steady cardio, about ${prog().cardio.session}` : `${D.routineStyle(routine) === 'gym' ? 'Gym time, about' : isCircuit(routine) ? 'No equipment needed, about' : 'Bands out, about'} ${routine.minutes}`} minutes.`,
   };
 }
 function scheduleReminder() {
@@ -2104,6 +2165,10 @@ function renderSettings() {
         : L.circuitsPerWeek(Object.assign({}, p, { circuits: true })) === 0
           ? `With ${p.trainingDays.length} days and your goal, every session is a strength workout. ${p.goal === 'strength' ? 'Circuits start at 6 days for strength.' : p.goal === 'tone' ? '' : 'Circuits start at 5 days.'}`
           : `With ${p.trainingDays.length} days and your goal, ${L.circuitsPerWeek(p) === 1 ? '1 day a week is a no-equipment HIIT circuit' : L.circuitsPerWeek(p) + ' days a week are no-equipment HIIT circuits'} (push-ups, jumping jacks, planks) and the rest are strength workouts.`}</p>
+      <div class="toggle-row"><span>A cardio day in my week</span><label class="switch"><input type="checkbox" id="set-cardio-day" ${p.cardioDay !== false ? 'checked' : ''}><span></span></label></div>
+      <p class="muted small" style="margin:2px 0 12px">${cardioDayText(p)}</p>
+      <div class="toggle-row"><span>Catch up missed workouts on rest days</span><label class="switch"><input type="checkbox" id="set-catchup" ${p.catchUp ? 'checked' : ''}><span></span></label></div>
+      <p class="muted small" style="margin:2px 0 12px">${p.catchUp ? 'On: if you fall behind, a rest day can become a catch-up workout.' : 'Off: rest days stay rest, even after a missed or away day.'}</p>
       <div class="field" style="margin-top:4px"><label>Daily steps goal</label><input class="input" id="set-steps" type="number" inputmode="numeric" min="1000" max="50000" step="500" value="${esc(p.stepGoal || 10000)}" /></div>
       <button class="btn soft full" id="set-away">✈️ Away days</button>
     </div>
@@ -2214,6 +2279,8 @@ function renderSettings() {
     save({ strength: c.id }, `Strength days: ${c.name.toLowerCase()}.`);
     renderSettings();
   });
+  $('#set-cardio-day').onchange = e => { save({ cardioDay: e.target.checked }, e.target.checked ? 'Cardio day on.' : 'Cardio day off.'); renderSettings(); };
+  $('#set-catchup').onchange = e => { save({ catchUp: e.target.checked }, e.target.checked ? 'Catch-up workouts on rest days on.' : 'Rest days stay rest.'); renderSettings(); };
   $('#set-circuits').onchange = e => { save({ circuits: e.target.checked }, e.target.checked ? 'Circuits on for extra days.' : 'Circuits off.'); renderSettings(); };
   $('#set-theme').onclick = () => {
     const theme = Storage.getState().theme === 'light' ? 'dark' : 'light';

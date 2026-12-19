@@ -5,15 +5,15 @@ const Art = require('../js/exercise-art.js');
 const w = (date, routineId) => ({ id: date + routineId, date, routineId, minutes: 20, exercises: [] });
 
 // Up to 4 days: band workouts only.
-assert.deepEqual(L.rotationFor({ trainingDays: [1, 3, 5] }), ['full']);
-assert.deepEqual(L.rotationFor({ trainingDays: [1, 2, 4, 5] }), ['upper', 'lower', 'full', 'full']);
-assert.equal(L.circuitsPerWeek({ trainingDays: [1, 2, 4, 5] }), 0);
+assert.deepEqual(L.rotationFor({ cardioDay: false, trainingDays: [1, 3, 5] }), ['full']);
+assert.deepEqual(L.rotationFor({ cardioDay: false, trainingDays: [1, 2, 4, 5] }), ['upper', 'lower', 'full', 'full']);
+assert.equal(L.circuitsPerWeek({ cardioDay: false, trainingDays: [1, 2, 4, 5] }), 0);
 // 5, 6, 7 days: 1, 2, 3 circuit days.
-assert.equal(L.circuitsPerWeek({ trainingDays: [1, 2, 3, 4, 5] }), 1);
-assert.equal(L.circuitsPerWeek({ trainingDays: [1, 2, 3, 4, 5, 6] }), 2);
-assert.equal(L.circuitsPerWeek({ trainingDays: [0, 1, 2, 3, 4, 5, 6] }), 3);
+assert.equal(L.circuitsPerWeek({ cardioDay: false, trainingDays: [1, 2, 3, 4, 5] }), 1);
+assert.equal(L.circuitsPerWeek({ cardioDay: false, trainingDays: [1, 2, 3, 4, 5, 6] }), 2);
+assert.equal(L.circuitsPerWeek({ cardioDay: false, trainingDays: [0, 1, 2, 3, 4, 5, 6] }), 3);
 // Can be turned off.
-assert.equal(L.circuitsPerWeek({ trainingDays: [1, 2, 3, 4, 5, 6], circuits: false }), 0);
+assert.equal(L.circuitsPerWeek({ cardioDay: false, trainingDays: [1, 2, 3, 4, 5, 6], circuits: false }), 0);
 
 const walk = (prof, n) => {
   let hist = []; const order = [];
@@ -26,12 +26,12 @@ const walk = (prof, n) => {
 };
 
 // 6-day plan: slot order repeats, and the full-body and circuit variants rotate.
-const order = walk({ trainingDays: [1, 2, 3, 4, 5, 6] }, 12);
+const order = walk({ cardioDay: false, trainingDays: [1, 2, 3, 4, 5, 6] }, 12);
 assert.deepEqual(order, ['upper', 'lower', 'circuit_a', 'full_a', 'full_b', 'circuit_b',
                          'upper', 'lower', 'circuit_c', 'full_c', 'full_a', 'hiit_upper']);
 
 // 7-day plan follows its slots every week.
-const seven = { trainingDays: [0, 1, 2, 3, 4, 5, 6] };
+const seven = { cardioDay: false, trainingDays: [0, 1, 2, 3, 4, 5, 6] };
 const rot7 = L.rotationFor(seven);
 const order7 = walk(seven, 14);
 order7.forEach((id, i) => assert.equal(L.familyOf(id), rot7[i % 7], i + ': ' + id));
@@ -96,7 +96,7 @@ D.EXERCISES.forEach(e => {
 console.log('all circuit and picture tests passed');
 
 // ---- Tomorrow's plan ----
-const sixP = { trainingDays: [1, 2, 3, 4, 5, 6], setupDone: true };
+const sixP = { cardioDay: false, trainingDays: [1, 2, 3, 4, 5, 6], setupDone: true };
 const legs = { date: '2026-12-16', routineId: 'lower', exercises: [
   { id: 'squat', sets: [{ reps: 12, band: 3 }] }, { id: 'rdl', sets: [{ reps: 12, band: 3 }] }] };
 let plan = L.planTomorrow('2026-12-16', sixP, [w('2026-12-15', 'upper'), legs], [], D);
@@ -113,7 +113,7 @@ assert.notEqual(plan.routineId, 'lower');
 plan = L.planTomorrow('2026-12-16', sixP, [legs], ['2026-12-17'], D);
 assert.equal(plan.kind, 'away');
 // Rest day tomorrow on a 3-day plan (Mon, Wed, Fri): Thursday is rest.
-plan = L.planTomorrow('2026-12-16', { trainingDays: [1, 3, 5], setupDone: true }, [legs], [], D);
+plan = L.planTomorrow('2026-12-16', { cardioDay: false, trainingDays: [1, 3, 5], setupDone: true }, [legs], [], D);
 assert.ok(plan.kind === 'rest' || plan.kind === 'catchup', plan.kind);
 // planDue only inside its window.
 assert.ok(L.planDue('2026-12-16', 18 * 60 + 58, sixP, [legs], [], 5, D));

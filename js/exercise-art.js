@@ -556,6 +556,25 @@
   ART.power_march = Object.assign({}, ART.march, { speed: 520 });
   ART.warm_squat = Object.assign({}, ART.bw_squat, { speed: 1500 });
   ART.easy_jacks = Object.assign({}, ART.jumping_jack, { speed: 950 });
+  // Cardio: walks and machines reuse the march, runs the high knees,
+  // stairs the step-up without dumbbells, the rower the seated row without a band.
+  ART.brisk_walk = Object.assign({}, ART.march, { speed: 650 });
+  ART.treadmill_walk = Object.assign({}, ART.march, { speed: 750 });
+  ART.home_march = Object.assign({}, ART.march, { speed: 600 });
+  ART.cross_trainer = Object.assign({}, ART.march, { speed: 800 });
+  ART.jog = Object.assign({}, ART.high_knees, { speed: 450 });
+  ART.treadmill_run = Object.assign({}, ART.high_knees, { speed: 450 });
+  ART.skipping = Object.assign({}, ART.high_knees, { speed: 320 });
+  ART.stair_climb = Object.assign({}, ART.db_step_up, { kit: undefined });
+  ART.stair_climber = Object.assign({}, ART.db_step_up, { kit: undefined });
+  ART.rower = Object.assign({}, ART.seated_row, { band: [] });
+  // Seated cycling: hips on a saddle, hands on the bars, pedals turning.
+  const BIKE = { view: 'side', hip: [44, 60], t: 18, arm1: { to: [68, 50] }, arm2: { to: [67, 51] } };
+  ART.bike = { speed: 900, frames: [
+    P(BIKE, { leg1: { to: [58, 86], bend: -1 }, leg2: { to: [46, 74], bend: -1 } }),
+    P(BIKE, { leg1: { to: [62, 78], bend: -1 }, leg2: { to: [44, 84], bend: -1 } }),
+    P(BIKE, { leg1: { to: [52, 72], bend: -1 }, leg2: { to: [56, 86], bend: -1 } }) ] };
+  ART.cycling = Object.assign({}, ART.bike, { speed: 800 });
 
   (function fixGymCurl() {
     // The concentration curl uses the band version's body without the band.

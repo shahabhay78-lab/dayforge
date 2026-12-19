@@ -112,6 +112,7 @@ function buildReminder(data, now) {
 // What to get ready for a routine.
 function gearLine(routine) {
   const style = WorkoutData.routineStyle(routine);
+  if (style === 'cardio') return routine.id === 'cardio_gym' ? 'Cardio at the gym' : 'Shoes on for cardio';
   if (style === 'gym') return 'Gym time';
   if (style === 'hiit' || routine.type === 'circuit') return 'No equipment needed';
   return 'Bands out';

@@ -57,10 +57,11 @@ assert.equal(L.nextRoutineId(prof, [w('2026-12-14','full_a'), w('2026-12-15','qu
 assert.equal(L.dayStatus('2026-12-16', prof, [], []), 'planned');
 assert.equal(L.dayStatus('2026-12-16', prof, [w('2026-12-16')], []), 'done');
 assert.equal(L.dayStatus('2026-12-16', prof, [], ['2026-12-16']), 'away');
-// Thu Dec 17 not planned; done 0 of 3, only Fri left planned -> catchup
-assert.equal(L.dayStatus('2026-12-17', prof, [], []), 'catchup');
+// Thu Dec 17 not planned: rest by default, catch-up only when turned on (0 of 3 done, only Fri left)
+assert.equal(L.dayStatus('2026-12-17', prof, [], []), 'rest');
+assert.equal(L.dayStatus('2026-12-17', Object.assign({}, prof, { catchUp: true }), [], []), 'catchup');
 // Thu with Mon+Wed done -> Fri covers it -> rest
-assert.equal(L.dayStatus('2026-12-17', prof, [w('2026-12-14'), w('2026-12-16')], []), 'rest');
+assert.equal(L.dayStatus('2026-12-17', Object.assign({}, prof, { catchUp: true }), [w('2026-12-14'), w('2026-12-16')], []), 'rest');
 
 // reminder
 assert.ok(L.reminderDue('2026-12-16', 7*60+28, prof, [], [], 5));
