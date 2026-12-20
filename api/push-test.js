@@ -7,7 +7,8 @@
    will do today, so "why didn't I get it?" has an answer.
 
    POST JSON with header  Authorization: Bearer <Firebase ID token>
-     { token }  -> { sent: true, plan } | { sent: false, code, error, plan }
+     { token, kind? }  -> { sent: true, plan } | { sent: false, code, error, plan }
+   kind 'offer' sends a test offer notice instead (still to this phone only).
    ============================================ */
 
 const admin = require('firebase-admin');
@@ -64,10 +65,11 @@ async function handler(req, res) {
   const token = body.token || state.fcmToken;
   if (!token) { res.json({ sent: false, code: 'no-token', error: 'This phone has no push token yet.', plan }); return; }
   try {
-    await admin.messaging(app).send({
-      token,
-      webpush: { notification: { title: '✅ DayForge test', body: 'Push notifications reach this phone, even with the app closed.', icon: '/icon.svg', tag: 'dayforge-test' } },
-    });
+    // kind 'offer': a test of an offer-style notice, sent to this phone only.
+    const note = body.kind === 'offer'
+      ? { title: '🎁 December offer: 25% off', body: 'Test offer from DayForge. Open the app to see it on Home.', icon: '/icon.svg', tag: 'dayforge-offer-test' }
+      : { title: '✅ DayForge test', body: 'Push notifications reach this phone, even with the app closed.', icon: '/icon.svg', tag: 'dayforge-test' };
+    await admin.messaging(app).send({ token, webpush: { notification: note } });
     // Make sure the reminders use this same phone.
     if (body.token && body.token !== state.fcmToken) {
       await db.collection('users').doc(uid).set({ df_app_state: JSON.stringify({ ...state, fcmToken: body.token, pushStale: false, _ts: Date.now() }) }, { merge: true });
