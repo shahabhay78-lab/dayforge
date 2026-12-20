@@ -697,6 +697,15 @@ function renderHome() {
 
   // Resume an unfinished session
   const draft = Storage.getDraft();
+  // Test offer banner: only on a phone that sent itself the test offer.
+  const offerBox = $('#home-offer');
+  if (offerBox) {
+    offerBox.innerHTML = offerTestOn() ? `
+      <div class="offer-banner"><div class="offer-txt"><strong>🎁 December offer · 25% off</strong><small>Test offer, only shown on this phone. Ends 31 December.</small></div>
+      <button class="offer-x" id="offer-close" aria-label="Close offer">✕</button></div>` : '';
+    const ox = $('#offer-close');
+    if (ox) ox.onclick = () => { localStorage.removeItem(OFFER_TEST_KEY); renderHome(); };
+  }
   $('#home-resume').innerHTML = draft ? `
     <div class="resume"><span>⏸️ ${esc(draft.name)} is still open</span><button class="btn small primary" id="home-resume-btn">Resume</button></div>` : '';
   if (draft) $('#home-resume-btn').onclick = () => resumeSession();
@@ -2182,6 +2191,7 @@ function renderSettings() {
       <div class="toggle-row"><span>Timer sounds (countdown beeps)</span><label class="switch"><input type="checkbox" id="set-sound" ${Notifications.soundOn() ? 'checked' : ''}><span></span></label></div>
       <p class="muted small" style="margin:6px 0 10px">Notifications: ${permText} Reminders with the app closed need you signed in under App, Cloud sync.</p>
       <button class="btn soft full" id="set-notif">${perm !== 'granted' ? 'Allow notifications' : App.auth.signedIn ? 'Send a test push to this phone' : 'Send a test notification'}</button>
+      ${perm === 'granted' && App.auth.signedIn ? '<button class="btn soft full" id="set-offer-test" style="margin-top:8px">🎁 Send a test offer to this phone</button>' : ''}
     </div>
     <div class="settings-section" data-tab="you">
       <h3 class="info-h"><span class="sec-ico">💬</span>Coach ${infoBtn('coach')}</h3>
@@ -2257,6 +2267,8 @@ function renderSettings() {
       renderSettings();
     });
   };
+  const offerBtn = $('#set-offer-test');
+  if (offerBtn) offerBtn.onclick = () => testOfferPush();
   $('#set-away').onclick = () => openAwaySheet();
   renderInstallSettings();
   const body = { height: p.height, age: p.age, sex: p.sex || '' };
@@ -2308,14 +2320,39 @@ function renderSettings() {
    Push test: one real push through the same route as the reminders,
    plus what tomorrow's plan notice will do today.
 ================================================ */
-async function callPushTest(fs, token) {
+async function callPushTest(fs, token, kind) {
   const idToken = await fs.getIdToken();
   const r = await fetch('/api/push-test', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
-    body: JSON.stringify({ token }),
+    body: JSON.stringify(kind ? { token, kind } : { token }),
   });
   return r.json();
+}
+// Test offer: one offer-style push to this phone only, plus the Home banner
+// on this phone. Nothing reaches anyone else.
+const OFFER_TEST_KEY = 'df_offer_test';
+function offerTestOn() {
+  try { const v = JSON.parse(localStorage.getItem(OFFER_TEST_KEY) || 'null'); return !!v && v.until >= today(); } catch (e) { return false; }
+}
+async function testOfferPush() {
+  const fs = window.FirebaseSync;
+  toast('Sending a test offer…');
+  try {
+    let token = await fs.registerPushToken();
+    let res = await callPushTest(fs, token, 'offer');
+    if (!res.sent && /registration-token|invalid-argument|no-token/.test(res.code || '')) {
+      token = await fs.registerPushToken(true);
+      res = await callPushTest(fs, token, 'offer');
+    }
+    if (res.sent) localStorage.setItem(OFFER_TEST_KEY, JSON.stringify({ until: '2026-12-31' }));
+    openSheet('Test offer', res.sent
+      ? '<p>✅ Sent to this phone only. The offer notice should show within a few seconds, and the offer banner is now on Home.</p>'
+      : `<p>❌ The test offer didn't send (${esc(res.error || res.code || 'unknown error')}). Close and reopen DayForge, then try again.</p>`);
+    renderHome();
+  } catch (e) {
+    toast("Couldn't send the test offer. Check your connection and that you're signed in.");
+  }
 }
 function planStatusText(p) {
   if (!p) return '';
