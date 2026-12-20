@@ -64,3 +64,18 @@ const bands = [{ date: '2026-12-18', exercises: [{ id: 'squat', sets: [{ reps: 6
 assert.deepStrictEqual([L.progressionTip('squat', bands, [12, 15], 5).dir, L.progressionTip('squat', bands, [12, 15], 5).band], ['down', 2]);
 
 console.log('cardio and goal-weight tests passed');
+
+// One-time offer demo goes only to the owner's account, only on Dec 20-21.
+{
+  const Module = require('module');
+  const orig = Module._load;
+  Module._load = function (req, ...a) { if (req === 'firebase-admin') return { apps: [] }; return orig.call(this, req, ...a); };
+  const { buildOfferDemo } = require('../api/send-due-notifications.js');
+  Module._load = orig;
+  const st = name => ({ df_app_state: JSON.stringify({ name, timezone: 'Asia/Kolkata', fcmToken: 'tok' }) });
+  const now = new Date('2026-12-20T08:40:00Z');
+  const a = buildOfferDemo(st('Abhay'), now);
+  assert.strictEqual(a.token, 'tok'); assert.ok(/25% off/.test(a.title)); assert.strictEqual(a.offerBanner, '2026-12-31');
+  assert.strictEqual(buildOfferDemo(st('Priya'), now).skip, 'not-demo-account');
+  assert.strictEqual(buildOfferDemo(st('Abhay'), new Date('2026-12-23T08:00:00Z')).skip, 'demo-over');
+}
