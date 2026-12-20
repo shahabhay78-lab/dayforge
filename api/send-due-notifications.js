@@ -79,6 +79,18 @@ function workoutsForWeek(data, today) {
 }
 
 // Decide what (if anything) to send this user right now. Exported for tests.
+// One-time demo of an offer notice (Dec 20-21, 2026), for the app owner's
+// own account only (profile name Abhay). Sent once, then the banner shows on Home.
+function buildOfferDemo(data, now) {
+  const state = parse(data.df_app_state, null);
+  if (!state || !state.fcmToken) return { skip: 'no-push-token' };
+  if (String(state.name || '').trim().toLowerCase() !== 'abhay') return { skip: 'not-demo-account' };
+  const today = localDateStrInTz(state.timezone || 'Asia/Kolkata', now);
+  if (today < '2026-12-20' || today > '2026-12-21') return { skip: 'demo-over' };
+  return { today, token: state.fcmToken, state, offerBanner: '2026-12-31',
+    title: '🎁 December offer: 25% off', body: 'Test offer from DayForge. Open the app to see it on Home.', tag: 'dayforge-offer-test' };
+}
+
 function buildReminder(data, now) {
   const state = parse(data.df_app_state, null);
   if (!state) return { skip: 'no-app-state' };
@@ -169,7 +181,7 @@ async function handler(req, res) {
     const uid = userDoc.id;
     try {
       const data = userDoc.data();
-      const notices = [['workout-reminder', buildReminder(data, now)], ['tomorrow-plan', buildPlanNotice(data, now)]];
+      const notices = [['workout-reminder', buildReminder(data, now)], ['tomorrow-plan', buildPlanNotice(data, now)], ['offer-demo-dec20', buildOfferDemo(data, now)]];
       if (debug) notices.forEach(([id, r]) =>
         summary.debug.push({ uid: uid.slice(0, 6) + '…', notice: id, skip: r.skip || null, today: r.today, nowMin: r.nowMin }));
 
@@ -189,6 +201,11 @@ async function handler(req, res) {
         });
         sent.add(blockId);
         await notifiedRef.set({ blockIds: Array.from(sent) });
+        if (r.offerBanner) {
+          // Show the offer banner on Home once the phone syncs.
+          await db.collection('users').doc(uid).set(
+            { df_app_state: JSON.stringify({ ...r.state, offerBanner: r.offerBanner, _ts: Date.now() }) }, { merge: true });
+        }
         summary.usersNotified++;
       } catch (sendErr) {
         if (sendErr.code === 'messaging/registration-token-not-registered' ||
@@ -213,5 +230,6 @@ async function handler(req, res) {
 
 module.exports = handler;
 module.exports.buildReminder = buildReminder;
+module.exports.buildOfferDemo = buildOfferDemo;
 module.exports.buildPlanNotice = buildPlanNotice;
 module.exports.helpers = { getApp, parse, localDateStrInTz };

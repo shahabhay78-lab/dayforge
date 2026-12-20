@@ -701,10 +701,10 @@ function renderHome() {
   const offerBox = $('#home-offer');
   if (offerBox) {
     offerBox.innerHTML = offerTestOn() ? `
-      <div class="offer-banner"><div class="offer-txt"><strong>🎁 December offer · 25% off</strong><small>Test offer, only shown on this phone. Ends 31 December.</small></div>
+      <div class="offer-banner"><div class="offer-txt"><strong>🎁 December offer · 25% off</strong><small>Test offer, only shown to you. Ends 31 December.</small></div>
       <button class="offer-x" id="offer-close" aria-label="Close offer">✕</button></div>` : '';
     const ox = $('#offer-close');
-    if (ox) ox.onclick = () => { localStorage.removeItem(OFFER_TEST_KEY); renderHome(); };
+    if (ox) ox.onclick = () => { localStorage.removeItem(OFFER_TEST_KEY); Storage.setState({ offerBanner: null }); renderHome(); };
   }
   $('#home-resume').innerHTML = draft ? `
     <div class="resume"><span>⏸️ ${esc(draft.name)} is still open</span><button class="btn small primary" id="home-resume-btn">Resume</button></div>` : '';
@@ -2333,6 +2333,8 @@ async function callPushTest(fs, token, kind) {
 // on this phone. Nothing reaches anyone else.
 const OFFER_TEST_KEY = 'df_offer_test';
 function offerTestOn() {
+  const synced = Storage.getState().offerBanner;
+  if (synced && synced >= today()) return true;
   try { const v = JSON.parse(localStorage.getItem(OFFER_TEST_KEY) || 'null'); return !!v && v.until >= today(); } catch (e) { return false; }
 }
 async function testOfferPush() {
