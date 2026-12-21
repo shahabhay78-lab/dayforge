@@ -291,22 +291,42 @@
   // Sets, reps and rest for each goal in each phase. The first two moves of
   // a strength workout get `sets`; the rest get up to `accessorySets`.
   const PRESCRIPTION = {
+    // rest: seconds between sets of smaller moves. restMain: seconds between
+    // sets of the big multi-joint lifts (squats, presses, rows). Research:
+    // more than 60s helps muscle growth a little, past about 90s adds little,
+    // and heavy strength work needs about 2 minutes or more.
     strength: {
-      foundation: { sets: 2, accessorySets: 2, reps: [10, 12], rest: 60, tempo: '3 seconds down, 1 up', effort: 'Stop with 3 reps left in the tank.' },
-      build:      { sets: 3, accessorySets: 3, reps: [8, 12],  rest: 75, tempo: '2 seconds down, 1 up', effort: 'The last 2 reps should feel hard.' },
-      perform:    { sets: 4, accessorySets: 3, reps: [6, 10],  rest: 90, tempo: 'Controlled down, strong up', effort: 'Finish each set with 1 good rep left.' },
+      foundation: { sets: 2, accessorySets: 2, reps: [10, 12], rest: 75, restMain: 90,  tempo: '3 seconds down, 1 up', effort: 'Stop with 3 reps left in the tank.' },
+      build:      { sets: 3, accessorySets: 3, reps: [8, 12],  rest: 75, restMain: 120, tempo: '2 seconds down, 1 up', effort: 'The last 2 reps should feel hard.' },
+      perform:    { sets: 4, accessorySets: 3, reps: [6, 10],  rest: 90, restMain: 150, tempo: 'Controlled down, strong up', effort: 'Finish each set with 1 good rep left.' },
     },
     tone: {
-      foundation: { sets: 2, accessorySets: 2, reps: [12, 15], rest: 60, tempo: '2 seconds down, 1 up', effort: 'Stop with 3 reps left in the tank.' },
-      build:      { sets: 3, accessorySets: 3, reps: [12, 15], rest: 45, tempo: 'Steady and smooth', effort: 'The last 3 reps should burn.' },
-      perform:    { sets: 3, accessorySets: 3, reps: [15, 20], rest: 30, tempo: 'Steady and smooth', effort: 'Keep moving. Short rests keep your heart rate up.' },
+      foundation: { sets: 2, accessorySets: 2, reps: [12, 15], rest: 60, restMain: 90, tempo: '2 seconds down, 1 up', effort: 'Stop with 3 reps left in the tank.' },
+      build:      { sets: 3, accessorySets: 3, reps: [12, 15], rest: 60, restMain: 90, tempo: 'Steady and smooth', effort: 'The last 3 reps should burn.' },
+      perform:    { sets: 3, accessorySets: 3, reps: [15, 20], rest: 60, restMain: 90, tempo: 'Steady and smooth', effort: 'Finish each set with 1 or 2 reps left.' },
     },
     active: {
-      foundation: { sets: 2, accessorySets: 2, reps: [10, 12], rest: 60, tempo: '2 seconds down, 1 up', effort: 'Stop with 3 reps left in the tank.' },
-      build:      { sets: 2, accessorySets: 2, reps: [10, 15], rest: 60, tempo: 'Steady and smooth', effort: 'Work hard but stay comfortable.' },
-      perform:    { sets: 3, accessorySets: 2, reps: [10, 15], rest: 60, tempo: 'Steady and smooth', effort: 'Finish feeling better than when you started.' },
+      foundation: { sets: 2, accessorySets: 2, reps: [10, 12], rest: 60, restMain: 90, tempo: '2 seconds down, 1 up', effort: 'Stop with 3 reps left in the tank.' },
+      build:      { sets: 2, accessorySets: 2, reps: [10, 15], rest: 60, restMain: 90, tempo: 'Steady and smooth', effort: 'Work hard but stay comfortable.' },
+      perform:    { sets: 3, accessorySets: 2, reps: [10, 15], rest: 60, restMain: 90, tempo: 'Steady and smooth', effort: 'Finish feeling better than when you started.' },
     },
   };
+  // Training blocks: 4 weeks building, then 1 lighter week.
+  const BLOCK = { weeks: 5, lighterSets: 0.5 };
+  // Hard sets per muscle a week, by phase. The 2026 ACSM review links 10+
+  // a week to muscle growth; beginners start lower and build up.
+  const WEEKLY_SETS = { foundation: 6, build: 8, perform: 10 };
+  // Body cut-offs. Asian Indian: WHO 2004 action points (23, 27.5, 32.5)
+  // and the Indian consensus (overweight 23, obese 25), waist 90 cm men,
+  // 80 cm women. Global: WHO (25, 30, 35), waist 102 and 88 cm.
+  const BODY_STD = {
+    asian:  { name: 'Asian Indian', over: 23, obese: 25, low: 27.5, gentle: 32.5, waist: { m: 90, f: 80 } },
+    global: { name: 'Global (WHO)', over: 25, obese: 30, low: 30, gentle: 35, waist: { m: 102, f: 88 } },
+  };
+  // Weekly minutes of moderate cardio. WHO and ACSM: 150 to 300 for health;
+  // about 225 or more for meaningful weight loss (Donnelly et al. 2009).
+  const CARDIO_WEEK = { health: 150, lose: 225, gain: 60, stepsBase: 5000, stepsPerMin: 100 };
+
   // Easier versions a trainer gives in the Foundation phase.
   const EASIER = {
     pushup: 'incline_pushup', wide_pushup: 'incline_pushup', diamond_pushup: 'incline_pushup', pike_pushup: 'incline_pushup',
@@ -474,6 +494,11 @@
   const PATTERN_OF = {};
   Object.keys(PATTERNS).forEach(k => PATTERNS[k].forEach(id => { PATTERN_OF[id] = k; }));
   function patternOf(id) { return PATTERN_OF[id] || null; }
+  // Big multi-joint lifts get longer rest and stay the same for a whole block.
+  const COMPOUND = new Set(['squat', 'lunge', 'hinge', 'bridge', 'pushup', 'chest_press', 'shoulder_press', 'row', 'pulldown']);
+  function isCompound(id) { const e = getExercise(id); return !!e && e.kind !== 'cardio' && COMPOUND.has(patternOf(id)); }
+  // Harder versions: the reverse of the easier swaps.
+  function harderOf(id) { const k = Object.keys(EASIER).find(x => EASIER[x] === id); return k || null; }
   function variationsOf(id) {
     const m = detailOf(id), st = styleOf(id), wh = (getExercise(id) || {}).where;
     const rank = e => (styleOf(e.id) === st ? 0 : 2) + (e.where === wh ? 0 : 1);
@@ -507,8 +532,8 @@
   }
 
   const WorkoutData = { BANDS, GROUPS, STYLES, MUSCLES, EQUIP, EXERCISES, PREP, ROUTINES, GOALS, LEVELS, FEELS, AWAY_REASONS, MILESTONES, MESSAGES, CIRCUIT,
-                        PHASES, PHASE_AFTER, PRESCRIPTION, EASIER, LOW_IMPACT,
-                        getExercise, getRoutine, getBand, patternOf, message, isTimed, isBodyweight, isWeights, isCardio, cardioOptions, styleOf, unitOf, targetReps, holdSecs,
+                        PHASES, PHASE_AFTER, PRESCRIPTION, EASIER, LOW_IMPACT, BLOCK, WEEKLY_SETS, BODY_STD, CARDIO_WEEK,
+                        getExercise, getRoutine, getBand, patternOf, isCompound, harderOf, message, isTimed, isBodyweight, isWeights, isCardio, cardioOptions, styleOf, unitOf, targetReps, holdSecs,
                         muscleOf, detailOf, variationsOf, routineStyle, circuitFor };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = WorkoutData;

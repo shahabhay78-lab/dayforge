@@ -169,37 +169,83 @@
     }
     return null;
   }
-  // If every set last time reached the top of the rep range, suggest moving up.
-  function progressionTip(exerciseId, workouts, repRange, maxBand) {
+  // The last `n` sessions of one move (oldest first), with logged sets.
+  function lastSessionsFor(exerciseId, workouts, n) {
+    const out = [];
+    const sorted = sortedWorkouts(workouts);
+    for (let i = sorted.length - 1; i >= 0 && out.length < n; i--) {
+      const ex = (sorted[i].exercises || []).find(e => e.id === exerciseId);
+      if (ex && ex.sets && ex.sets.some(s => s.reps > 0)) out.unshift({ date: sorted[i].date, sets: ex.sets.filter(s => s.reps > 0) });
+    }
+    return out;
+  }
+  // Heaviest load in a session (kg, or band level) and the best reps at it.
+  function topOf(sets) {
+    const kg = Math.max(0, ...sets.map(s => Number(s.kg) || 0));
+    const load = kg > 0 ? kg : Math.max(0, ...sets.map(s => Number(s.band) || 0));
+    const at = sets.filter(s => (kg > 0 ? Number(s.kg) || 0 : Number(s.band) || 0) === load);
+    return { kg: kg > 0, load, reps: Math.max(0, ...at.map(s => Number(s.reps) || 0)) };
+  }
+  // Double progression, like a trainer runs it: stay on a weight until every
+  // set reaches the top of the rep range, then add a little. Most sets short:
+  // go back down. Same weight and no more reps for 3 sessions: a stall, so
+  // drop about 10% and build back up. In a lighter week: hold the weight.
+  // opts: { lighter, legs } (legs: lower-body move, bigger kg steps).
+  function progressionTip(exerciseId, workouts, repRange, maxBand, opts) {
+    const o = opts || {};
     const last = lastSetsFor(exerciseId, workouts);
     if (!last) return null;
+    if (o.lighter) return { kind: 'hold', dir: 'hold', text: 'Lighter week: same weight as last time, fewer sets, and leave 2 to 3 reps in the tank.' };
     const top  = repRange[1];
     // Dumbbells and barbells: add a little weight once every set hits the top.
     const kg = Math.max(...last.sets.map(s => Number(s.kg) || 0));
     const low = repRange[0];
     // Most sets short of the bottom of the range: too heavy, go back down.
     const short = sets => sets.length >= 2 && sets.filter(s => s.reps < low - 1).length * 2 > sets.length;
+    // Stall: the last 3 sessions at the same load with no more reps.
+    const three = lastSessionsFor(exerciseId, workouts, 3).map(x => topOf(x.sets));
+    const stalled = three.length === 3 && three.every(t => t.load === three[0].load && t.load > 0)
+      && three[2].reps <= three[0].reps && three[2].reps < top;
     if (kg > 0) {
       const onKg = last.sets.filter(s => (Number(s.kg) || 0) === kg);
-      if (short(onKg) && kg > nextKgStep(kg)) {
-        const back = Math.round((kg - nextKgStep(kg - 0.01)) * 10) / 10;
+      const step = nextKgStep(kg, o.legs);
+      if (stalled && kg > step) {
+        const back = roundKg(kg * 0.9, kg);
+        return { kind: 'kg', dir: 'down', stall: true, kg: back, text: 'Same weight and reps for 3 sessions. Drop to ' + back + ' kg (about 10% lighter) and build back up. Most people pass their old best within 2 to 3 weeks.' };
+      }
+      if (short(onKg) && kg > step) {
+        const back = Math.round((kg - nextKgStep(kg - 0.01, o.legs)) * 10) / 10;
         return { kind: 'kg', dir: 'down', kg: back, text: 'Most sets fell short of ' + low + ' reps at ' + kg + ' kg last time. Try ' + back + ' kg and own the reps.' };
       }
       if (!onKg.every(s => s.reps >= top)) return null;
-      const next = Math.round((kg + nextKgStep(kg)) * 10) / 10;
-      return { kind: 'kg', dir: 'up', kg: next, text: 'You hit ' + top + '+ reps on every set at ' + kg + ' kg last time. Try ' + next + ' kg.' };
+      const next = Math.round((kg + step) * 10) / 10;
+      return { kind: 'kg', dir: 'up', kg: next, text: 'You hit ' + top + '+ reps on every set at ' + kg + ' kg last time. Try ' + next + ' kg and start again at ' + low + ' reps.' };
     }
     const band = Math.max(...last.sets.map(s => Number(s.band) || 0));
     const onBand = last.sets.filter(s => (Number(s.band) || 0) === band);
+    if (stalled && band > 1) return { kind: 'band', dir: 'down', stall: true, band: band - 1, text: 'Same band and reps for 3 sessions. Go one band lighter, slow the lowering to 3 seconds, and build back up.' };
     if (band > 1 && short(onBand)) return { kind: 'band', dir: 'down', band: band - 1, text: 'Most sets fell short of ' + low + ' reps last time. Try one band lighter and own the reps.' };
     if (onBand.length && onBand.every(s => s.reps >= top)) {
-      if (band < (maxBand || 5)) return { kind: 'band', dir: 'up', band: band + 1, text: 'You hit ' + top + '+ reps on every set last time. Try the next band up.' };
+      if (band < (maxBand || 5)) return { kind: 'band', dir: 'up', band: band + 1, text: 'You hit ' + top + '+ reps on every set last time. Try the next band up and start again at ' + low + ' reps.' };
       return { kind: 'tempo', text: 'Top band and top reps last time. Slow the lowering to 3 seconds to make it harder.' };
     }
     return null;
   }
-
-  function nextKgStep(kg) { return kg < 10 ? 1 : 2.5; }
+  // Bodyweight moves: add reps until every set reaches `top`, then the
+  // harder version (if there is one).
+  function bodyweightTip(exerciseId, workouts, top, harderId, harderName, opts) {
+    if (opts && opts.lighter) return null;
+    const last = lastSetsFor(exerciseId, workouts);
+    if (!last || !top || !harderId || last.sets.length < 2) return null;
+    if (!last.sets.every(s => Number(s.reps) >= top)) return null;
+    return { kind: 'harder', dir: 'up', id: harderId, text: 'You hit ' + top + '+ reps on every set last time. Ready for ' + harderName + '? Swap it in with ⇄.' };
+  }
+  function roundKg(x, from) {
+    const step = from < 10 ? 0.5 : from < 40 ? 1 : 2.5;
+    return Math.max(step, Math.round(x / step) * step);
+  }
+  // Smaller steps on light weights; bigger on heavy lower-body lifts.
+  function nextKgStep(kg, legs) { return legs && kg >= 40 ? 5 : kg < 10 ? 1 : 2.5; }
 
   // ---- Plan: which routine is next ----
   // The rotation is a list of slots. A slot is either one routine ('upper')
@@ -288,6 +334,7 @@
     const base = data.PRESCRIPTION[goal][phase];
     const out = Object.assign({ phase, goal, level, done: n, start, next, circuitLevel: data.PHASES[phase].circuit, moves: data.PHASES[phase].moves }, base);
     out.reps = base.reps.slice();
+    out.restMain = base.restMain || base.rest;
     out.notes = [];
     out.hintShift = 0;
     out.easier = false;
@@ -302,6 +349,7 @@
       out.reps = [Math.max(5, out.reps[0] - 2), Math.max(6, out.reps[1] - 2)];
       out.accessorySets = Math.max(2, out.accessorySets - 1);
       out.rest += 15;
+      out.restMain += 15;
       out.hintShift = -1;
       ci = Math.max(0, ci - 1);
       if (f.streak >= 2) {
@@ -311,7 +359,7 @@
       } else out.notes.push('Last session felt tough, so today is a little lighter with more rest.');
     } else if (f.feel === 'easy') {
       out.reps = [out.reps[0] + 2, out.reps[1] + 2];
-      out.rest = Math.max(30, out.rest - 10);
+      out.rest = Math.max(45, out.rest - 10);
       out.hintShift = 1;
       ci = Math.min(2, ci + 1);
       if (f.streak >= 2) {
@@ -330,59 +378,120 @@
       if (b.care === 'gentle') {
         out.easier = true;
         out.rest += 15;
+        out.restMain += 15;
         out.hintShift = Math.min(out.hintShift, 0);
         out.notes.push('Jump-free, easier moves with longer rest to protect your joints. We build up from here.');
       } else out.notes.push('Jump-free moves to go easy on your knees and ankles.');
     }
     out.circuitLevel = steps[ci];
-    out.cardio = cardioPlan(out, profile, opts || {});
+    out.bodyStd = b.std; out.bmiCategory = b.category; out.waist = b.waist; out.waistRisk = b.waistRisk;
+
+    // Training block and lighter weeks (only when today's date is known).
+    const o = opts || {};
+    const blk = o.today ? blockInfo(o.today, workouts) : null;
+    out.block = blk;
+    // Weekly sets per muscle, topped up where a muscle falls short.
+    out.setBonus = {};
+    if (data.detailOf && data.getRoutine) {
+      const vol = weeklyVolume(profile, out, data, blk ? blk.block : 0);
+      out.volume = vol;
+      out.setBonus = vol.bonus;
+    }
+    if (blk && blk.lighter) {
+      const f = (data.BLOCK && data.BLOCK.lighterSets) || 0.5;
+      out.lighter = true;
+      out.sets = Math.max(1, Math.ceil(out.sets * f));
+      out.accessorySets = Math.max(1, Math.ceil(out.accessorySets * f));
+      out.setBonus = {};
+      out.hintShift = Math.min(out.hintShift, 0);
+      out.notes = out.notes.filter(n => !/extra set/.test(n));
+      out.notes.unshift(blk.why === 'planned'
+        ? `Lighter week, the last of block ${blk.block + 1}: half the sets at the same weights so your body catches up. Block ${blk.block + 2} starts next week.`
+        : blk.why === 'tough'
+          ? 'Two tough sessions in a row, so this week is lighter: half the sets at the same weights.'
+          : 'Your reps dropped on several lifts this week, so this week is lighter: half the sets at the same weights.');
+    }
+    out.cardio = cardioPlan(out, profile, o);
     return out;
   }
-  // Minutes of cardio: a finisher after strength days and a full cardio day.
-  // Goal weight against today's weight sets how much, then the phase (level),
-  // how the last workouts felt, the body (jump-free) and whether weigh-ins
-  // have stalled adjust it.
+  // Cardio, planned by the week. WHO and ACSM advise 150 to 300 minutes a
+  // week of moderate cardio; about 225 or more helps meaningful weight loss.
+  // The week's cardio day, circuits and daily steps count first; the
+  // finisher after strength days fills what's left, up to 10 minutes in
+  // Foundation, 15 in Build and 20 in Perform. Weigh-ins are checked for the
+  // rate of loss: a stall or a very fast drop is usually about food.
+  function stepMinutes(steps, today, C) {
+    if (!Array.isArray(steps) || !today) return { perDay: 0, days: 0 };
+    const from = addDays(today, -7);
+    const logged = steps.filter(x => x && x.date > from && x.date <= today && Number(x.steps) > 0);
+    if (logged.length < 3) return { perDay: 0, days: logged.length };
+    const avg = logged.reduce((n, x) => n + Number(x.steps), 0) / logged.length;
+    return { perDay: Math.min(90, Math.max(0, Math.round((avg - C.stepsBase) / C.stepsPerMin))), days: logged.length, avg: Math.round(avg) };
+  }
+  function weightRate(weights, today) {
+    if (!Array.isArray(weights) || !today) return null;
+    const from = addDays(today, -28);
+    const list = weights.filter(w => w && w.date >= from && w.date <= today && Number(w.kg) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
+    if (list.length < 3) return null;
+    const days = daysBetween(list[0].date, list[list.length - 1].date);
+    if (days < 14) return null;
+    const first = Number(list[0].kg), last = Number(list[list.length - 1].kg);
+    return Math.round((first - last) / first * 100 / (days / 7) * 100) / 100; // % of body weight lost per week
+  }
   function cardioPlan(prog, profile, opts) {
-    const base = { foundation: 10, build: 15, perform: 20 }[prog.phase] || 10;
+    const C = { health: 150, lose: 225, gain: 60, stepsBase: 5000, stepsPerMin: 100 };
     const now = Number(opts.weight) || null, goalKg = Number(opts.goalKg) || null;
     let aim = 'none', gap = 0;
     if (now && goalKg) {
       gap = Math.round((now - goalKg) * 10) / 10;
       aim = gap > 0.5 ? 'lose' : gap < -0.5 ? 'gain' : 'keep';
     }
-    let finisher, why;
-    if (aim === 'lose') {
-      finisher = gap >= 3 ? base : Math.max(5, base - 5);
-      if (profile.goal === 'strength') finisher = Math.max(5, finisher - 5);
-      why = gap >= 3 ? `${gap} kg to your goal, so strength days end with ${finisher} minutes of cardio.`
-        : `Close to your goal weight, so a shorter ${finisher}-minute finisher.`;
-    } else if (aim === 'gain') {
-      finisher = 0;
-      why = 'You want to gain weight, so cardio stays light and strength comes first.';
-    } else if (aim === 'keep') {
-      finisher = profile.goal === 'strength' ? 0 : 5;
-      why = 'At your goal weight, so a short finisher keeps your fitness up.';
-    } else {
-      finisher = profile.goal === 'tone' ? Math.max(5, base - 5) : profile.goal === 'strength' ? 0 : 5;
-      why = finisher ? `A ${finisher}-minute cardio finisher for your goal. Set a goal weight to tailor it.` : '';
-    }
+    let target = aim === 'lose' ? (gap >= 3 ? C.lose : C.health) : aim === 'gain' ? C.gain : C.health;
+    if (prog.phase === 'foundation') target = Math.min(target, C.health);
+    if (prog.waistRisk && target < C.health) target = C.health;
+    const rot = rotationFor(profile);
+    const strengthDays = rot.filter(x => x !== 'circuit' && x !== 'cardio').length;
+    const circuits = rot.filter(x => x === 'circuit').length;
+    const cardioDays = rot.filter(x => x === 'cardio').length;
     let session = { foundation: 20, build: 30, perform: 40 }[prog.phase] || 20;
     if (aim === 'gain') session = Math.min(session, 20);
-    // How it felt.
-    if (prog.feel === 'tough') { finisher = finisher ? Math.max(5, finisher - 5) : 0; session = Math.max(15, session - 10); }
-    else if (prog.feel === 'easy' && aim !== 'gain') { finisher = finisher ? Math.min(30, finisher + 5) : 0; session = Math.min(50, session + 5); }
-    // Weigh-ins flat for 3 weeks while trying to lose: a little more.
-    let stalled = false;
-    if (aim === 'lose' && Array.isArray(opts.weights) && opts.today) {
-      const from = addDays(opts.today, -21);
-      const recent = opts.weights.filter(w => w && w.date >= from && Number(w.kg) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
-      if (recent.length >= 3 && recent[0].date <= addDays(opts.today, -14)) {
-        stalled = Number(recent[0].kg) - Number(recent[recent.length - 1].kg) < 0.3;
-      }
-      if (stalled && finisher) { finisher = Math.min(30, finisher + 5); session = Math.min(50, session + 5); why += ' Your weight has held for 3 weeks, so 5 minutes more.'; }
+    if (prog.feel === 'tough') session = Math.max(15, session - 10);
+    else if (prog.feel === 'easy' && aim !== 'gain') session = Math.min(50, session + 5);
+    if (prog.care === 'gentle') session = Math.min(session, 30);
+    const st = stepMinutes(opts.steps, opts.today, C);
+    const planned = cardioDays * session + circuits * 20 + st.perDay * 7;
+    const left = Math.max(0, target - planned);
+    const cap = { foundation: 10, build: 15, perform: 20 }[prog.phase] || 10;
+    let finisher = aim === 'gain' || !strengthDays ? 0 : Math.min(cap, Math.ceil(left / strengthDays / 5) * 5);
+    if (profile.goal === 'strength' && aim !== 'lose') finisher = Math.min(finisher, 5);
+    if (prog.feel === 'tough' && finisher) finisher = Math.max(5, finisher - 5);
+    else if (prog.feel === 'easy' && finisher) finisher = Math.min(cap + 5, finisher + 5);
+    if (prog.care === 'gentle') finisher = Math.min(finisher, 15);
+    const week = planned + finisher * strengthDays;
+    const short = Math.max(0, target - week);
+    // Steps that would cover the rest, as a daily number (rounded to 500).
+    const stepsNeeded = short > 0 ? Math.ceil((C.stepsBase + (st.perDay + short / 7) * C.stepsPerMin) / 500) * 500 : 0;
+    const parts = [];
+    if (cardioDays) parts.push(`a ${session}-minute cardio day`);
+    if (circuits) parts.push(`${circuits} circuit${circuits > 1 ? 's' : ''}`);
+    if (st.perDay) parts.push(`your steps (about ${st.perDay} minutes of walking a day)`);
+    let why = aim === 'lose' ? `${gap} kg to your goal, so the aim is ${target} minutes of cardio a week.`
+      : aim === 'gain' ? 'You want to gain weight, so cardio stays light and strength comes first.'
+      : `The aim is ${target} minutes of cardio a week for your heart and health.`;
+    if (aim !== 'gain') {
+      if (parts.length) why += ` ${parts.join(', ').replace(/^./, c => c.toUpperCase())} cover about ${planned}.`;
+      if (finisher) why += ` Strength days end with ${finisher} minutes to close the gap.`;
+      else if (!short) why += ' That already covers it, so no finisher is needed.';
+      if (short && stepsNeeded) why += ` Walking about ${stepsNeeded.toLocaleString('en-IN')} steps a day covers the rest.`;
     }
-    if (prog.care === 'gentle') { finisher = Math.min(finisher, 15); session = Math.min(session, 30); }
-    return { finisher, session, aim, gap, stalled, lowImpact: !!prog.lowImpact, why };
+    // Rate of loss from weigh-ins over the last 2 to 4 weeks.
+    const rate = aim === 'lose' ? weightRate(opts.weights, opts.today) : null;
+    const stalled = rate != null && rate < 0.25;
+    const fast = rate != null && rate > 1;
+    const foodNote = stalled ? 'Your weight has barely moved for 2 weeks or more. That is usually about food, not exercise: check portions and aim for protein at every meal before adding more cardio.'
+      : fast ? 'You are losing more than 1% of your body weight a week. Eat a little more, mostly protein, so you keep your muscle. Your weights stay where they are.'
+      : '';
+    return { finisher, session, aim, gap, target, planned, week, stepsNeeded, stepMinutes: st.perDay, rate, stalled, fast, foodNote, lowImpact: !!prog.lowImpact, why };
   }
   // Which cardio move to do: the option done longest ago, at the gym or at
   // home, and jump-free when the body needs it.
@@ -399,16 +508,27 @@
     const feel = a && (a.feel === 'tough' || a.feel === 'easy') ? a.feel : null;
     return { feel, streak: feel ? (b && b.feel === feel ? 2 : 1) : 0 };
   }
-  // BMI from height (cm) and weight (kg); 'low' for BMI 30+ or age 55+,
-  // 'gentle' for BMI 35+ or age 65+. Nothing set means no change.
+  // BMI from height (cm) and weight (kg), judged by Asian Indian cut-offs
+  // (default) or global WHO ones (profile.bodyStd 'global'). 'low' means
+  // jump-free moves: BMI 27.5+ (Asian) or 30+ (global), or age 55+.
+  // 'gentle' adds easier moves and more rest: BMI 32.5+ / 35+, or age 65+.
+  // Waist size (cm) with sex flags belly fat: 90/80 cm (Asian), 102/88.
   function bodyCare(profile, weight) {
+    const std = profile && profile.bodyStd === 'global' ? 'global' : 'asian';
+    const S = std === 'global' ? { over: 25, obese: 30, low: 30, gentle: 35, waist: { m: 102, f: 88 } }
+      : { over: 23, obese: 25, low: 27.5, gentle: 32.5, waist: { m: 90, f: 80 } };
     const h = Number(profile && profile.height), w = Number(weight), a = Number(profile && profile.age);
     const bmi = h >= 120 && h <= 230 && w >= 30 && w <= 300 ? Math.round(w / Math.pow(h / 100, 2) * 10) / 10 : null;
     const age = a >= 13 && a <= 100 ? a : null;
     let care = null;
-    if ((bmi && bmi >= 35) || (age && age >= 65)) care = 'gentle';
-    else if ((bmi && bmi >= 30) || (age && age >= 55)) care = 'low';
-    return { bmi, age, care };
+    if ((bmi && bmi >= S.gentle) || (age && age >= 65)) care = 'gentle';
+    else if ((bmi && bmi >= S.low) || (age && age >= 55)) care = 'low';
+    const category = bmi == null ? null : bmi < 18.5 ? 'under' : bmi < S.over ? 'normal' : bmi < S.obese ? 'over' : 'obese';
+    const wc = Number(profile && profile.waist);
+    const waist = wc >= 50 && wc <= 200 ? wc : null;
+    const sex = profile && (profile.sex === 'f' || profile.sex === 'm') ? profile.sex : null;
+    const waistRisk = waist && sex ? waist >= S.waist[sex] : null;
+    return { bmi, age, care, category, waist, waistRisk, waistLimit: sex ? S.waist[sex] : null, std };
   }
   // The moves for a routine in someone's current phase: easier versions in
   // Foundation (or after tough sessions), jump-free versions when the body
@@ -429,9 +549,17 @@
     return ids;
   }
   // Sets for the move at position `i`: the first two get the full count.
-  function programSets(routine, prog, i) {
+  // Weekly volume can add a set to a muscle that falls short (up to 4 sets).
+  function programSets(routine, prog, i, id, data) {
     if (routine && routine.sets) return routine.sets;
-    return i < 2 ? prog.sets : Math.min(prog.sets, prog.accessorySets);
+    const base = i < 2 ? prog.sets : Math.min(prog.sets, prog.accessorySets);
+    const k = id && data && prog.setBonus ? volKey(id, data) : null;
+    const extra = k ? prog.setBonus[k] || 0 : 0;
+    return extra ? Math.max(base, Math.min(4, base + extra)) : base;
+  }
+  // Rest between sets: longer on the big lifts.
+  function restFor(id, prog, data) {
+    return data && data.isCompound && data.isCompound(id) && prog.restMain ? prog.restMain : prog.rest;
   }
   // Number of circuit sessions in a normal week of this plan.
   function circuitsPerWeek(profile) {
@@ -471,7 +599,16 @@
   }
   // The routine for one slot of the plan. 'mix' takes turns: if the last
   // workout in this slot was at the gym, this one uses bands, and back again.
-  function pickForSlot(slot, sorted, profile) {
+  // Main lifts stay the same for a whole training block: each block uses one
+  // or two of a slot's variants (A and B, then C and A, and so on), so the
+  // same lifts come back each week and can progress. A two-variant family
+  // (leg day A and B) keeps both. Circuits keep rotating.
+  function blockWindow(members, block, slot) {
+    if (!members || members.length <= 1 || slot === 'circuit' || slot === 'cardio') return members;
+    const n = members.length, w = n >= 3 ? 2 : n, start = ((block || 0) * w) % n;
+    return Array.from({ length: w }, (_, k) => members[(start + k) % n]);
+  }
+  function pickForSlot(slot, sorted, profile, block) {
     const strength = strengthOf(profile);
     let fams = strength === 'gym' ? GYM_FAMILIES : BAND_FAMILIES;
     if (strength === 'mix' && slot !== 'circuit') {
@@ -479,12 +616,113 @@
       for (let i = sorted.length - 1; i >= 0; i--) if (familyOf(sorted[i].routineId) === slot) { last = sorted[i].routineId; break; }
       fams = last && !isGymRoutine(last) ? GYM_FAMILIES : (last ? BAND_FAMILIES : BAND_FAMILIES);
     }
-    return leastRecentIn(fams[slot], sorted, slot);
+    return leastRecentIn(blockWindow(fams[slot], block, slot), sorted, slot);
   }
-  function nextRoutineId(profile, workouts) {
+  function nextRoutineId(profile, workouts, date) {
     const rot = rotationFor(profile);
     const sorted = sortedWorkouts(workouts);
-    return pickForSlot(rot[nextSlotIndex(rot, sorted)], sorted, profile);
+    const block = date ? blockInfo(date, sorted).block : 0;
+    return pickForSlot(rot[nextSlotIndex(rot, sorted)], sorted, profile, block);
+  }
+
+  // ---- Training blocks: 4 weeks building, then a lighter week ----
+  // Weeks count from the first trained week. A week with no training counts
+  // only when it falls on the lighter week (resting is a lighter week).
+  // A lighter week also comes early after two Tough ratings in a row, or
+  // when reps drop on 2 or more lifts within a week, and the planned one is
+  // skipped if an early one came in the last 2 weeks.
+  const BLOCK_WEEKS = 5;
+  function blockInfo(date, workouts) {
+    const done = trainedIn(sortedWorkouts(workouts)).filter(w => w.date <= date);
+    const thisWeek = weekStart(date);
+    let idx = 0;
+    if (done.length) {
+      const trainedWeeks = new Set(done.map(w => weekStart(w.date)));
+      for (let ws = weekStart(done[0].date), i = 0; ws < thisWeek && i < 520; ws = addDays(ws, 7), i++) {
+        if (trainedWeeks.has(ws) || idx % BLOCK_WEEKS === BLOCK_WEEKS - 1) idx++;
+      }
+    }
+    const block = Math.floor(idx / BLOCK_WEEKS), week = idx % BLOCK_WEEKS + 1;
+    let toughAt = null;
+    for (let i = done.length - 1; i > 0; i--) if (done[i].feel === 'tough' && done[i - 1].feel === 'tough') { toughAt = done[i].date; break; }
+    const fallAt = fallingLiftsAt(done, date);
+    const since = d => d ? daysBetween(d, date) : Infinity;
+    let lighter = false, why = null, until = null;
+    if (since(toughAt) <= 6) { lighter = true; why = 'tough'; until = addDays(toughAt, 7); }
+    else if (since(fallAt) <= 6) { lighter = true; why = 'falling'; until = addDays(fallAt, 7); }
+    else if (week === BLOCK_WEEKS) {
+      if (Math.min(since(toughAt), since(fallAt)) <= 14) why = 'recent';
+      else { lighter = true; why = 'planned'; until = addDays(thisWeek, 7); }
+    }
+    return { block, week, weeks: BLOCK_WEEKS, lighter, why, until, started: done.length > 0 };
+  }
+  // The latest date in the last 7 days on which reps had dropped (2+ fewer at
+  // the same or lighter load than the session before) on 2 or more lifts.
+  function fallingLiftsAt(done, date) {
+    const from = addDays(date, -6);
+    const prevOf = {}, falls = {};
+    done.forEach(w => (w.exercises || []).forEach(e => {
+      const sets = (e.sets || []).filter(x => Number(x.reps) > 0);
+      if (!sets.length || e.unit === 'sec' || e.unit === 'min') return;
+      const t = topOf(sets), p = prevOf[e.id];
+      if (p && w.date >= from && t.load > 0 && t.load <= p.load && t.reps <= p.reps - 2) falls[e.id] = w.date;
+      prevOf[e.id] = t;
+    }));
+    const dates = Object.values(falls).sort();
+    return dates.length >= 2 ? dates[dates.length - 1] : null;
+  }
+
+  // ---- Weekly hard sets per muscle ----
+  // Counts the sets a normal week of the plan gives chest, back, shoulders
+  // and legs (glutes count with legs), from the strength days only, and adds
+  // a set to that muscle's moves when it falls short of the phase target.
+  // Back gets topped up to at least 80% of chest so pulling keeps up with
+  // pushing.
+  function volKey(id, data) {
+    const m = data.detailOf ? data.detailOf(id) : null;
+    return m === 'glutes' ? 'legs' : ['chest', 'back', 'shoulders', 'legs'].includes(m) ? m : null;
+  }
+  function weekPlanSets(profile, prog, data, block, bonus) {
+    const sets = { chest: 0, back: 0, shoulders: 0, legs: 0 }, moves = { chest: 0, back: 0, shoulders: 0, legs: 0 };
+    const strength = strengthOf(profile);
+    const pools = strength === 'gym' ? [GYM_FAMILIES] : strength === 'mix' ? [BAND_FAMILIES, GYM_FAMILIES] : [BAND_FAMILIES];
+    // The rotation is a cycle: scale it to the days trained in a week.
+    const rot = rotationFor(profile);
+    const perWeek = ((profile.trainingDays || []).length || 3) / rot.length;
+    const count = {};
+    rot.forEach(slot => { if (slot !== 'circuit' && slot !== 'cardio') count[slot] = (count[slot] || 0) + perWeek; });
+    Object.keys(count).forEach(slot => pools.forEach(f => {
+      const win = blockWindow(f[slot] || [], block, slot);
+      win.forEach(id => {
+        const r = data.getRoutine(id);
+        if (!r) return;
+        const wt = count[slot] / pools.length / win.length;
+        programMoves(r, prog, data).forEach((mv, i) => {
+          const k = volKey(mv, data);
+          if (!k) return;
+          sets[k] += programSets(r, Object.assign({}, prog, { setBonus: bonus || {} }), i, mv, data) * wt;
+          moves[k] += wt;
+        });
+      });
+    }));
+    return { sets, moves };
+  }
+  function weeklyVolume(profile, prog, data, block) {
+    const target = (data.WEEKLY_SETS || {})[prog.phase] || 10;
+    const before = weekPlanSets(profile, prog, data, block);
+    const bonus = {};
+    const cap = prog.phase === 'foundation' ? 1 : 2;
+    Object.keys(before.sets).forEach(k => {
+      const need = target - before.sets[k];
+      if (need > 0.5 && before.moves[k] > 0) bonus[k] = Math.min(cap, Math.ceil(need / before.moves[k]));
+    });
+    let after = weekPlanSets(profile, prog, data, block, bonus);
+    if (after.moves.back > 0 && after.sets.back < 0.8 * after.sets.chest) {
+      bonus.back = Math.min(cap, (bonus.back || 0) + Math.ceil((0.8 * after.sets.chest - after.sets.back) / after.moves.back));
+      after = weekPlanSets(profile, prog, data, block, bonus);
+    }
+    const r = o => { const x = {}; Object.keys(o).forEach(k => { x[k] = Math.round(o[k]); }); return x; };
+    return { target, before: r(before.sets), sets: r(after.sets), bonus };
   }
 
   // ---- Variety and recovery: don't repeat the last two days ----
@@ -529,7 +767,8 @@
   // Then the plan's other options are tried and the freshest one wins.
   function pickRoutine(date, profile, workouts, data) {
     const sorted = sortedWorkouts(workouts).filter(w => w.date < date);
-    const base = nextRoutineId(profile, sorted);
+    const block = blockInfo(date, sorted).block;
+    const base = nextRoutineId(profile, sorted, date);
     const out = { id: base, swapped: false, why: null, loaded: [], recent: [] };
     if (!data) return out;
     const recent = recentBefore(date, sorted);
@@ -552,7 +791,7 @@
     const strength = strengthOf(profile);
     const pools = strength === 'gym' ? [GYM_FAMILIES] : strength === 'mix' ? [BAND_FAMILIES, GYM_FAMILIES] : [BAND_FAMILIES];
     const options = [];
-    rot.forEach(slot => pools.forEach(f => (f[slot] || []).forEach(id => {
+    rot.forEach(slot => pools.forEach(f => (blockWindow(f[slot] || [], block, slot) || []).forEach(id => {
       if (id !== base && !options.includes(id) && data.getRoutine(id)) options.push(id);
     })));
     const baseScore = score(base);
@@ -873,7 +1112,7 @@
     addDays, dayOfWeek, weekStart, daysBetween, weekDates, monthKey,
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
-    personalBests, newBests, lastSetsFor, progressionTip,
+    personalBests, newBests, lastSetsFor, lastSessionsFor, progressionTip, bodyweightTip, blockInfo, blockWindow, weeklyVolume, restFor, weightRate,
     rotationFor, circuitsPerWeek, nextRoutineId, pickRoutine, suggestRoutine, moveShare, cardioPlan, cardioPick, firstTrainedDate, trainedCount, programFor, programMoves, programSets, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
     duoWeek, duoCompare, stepsWeek,
     weightSummary, strengthOf, isGymRoutine, pickForSlot, nextKgStep,

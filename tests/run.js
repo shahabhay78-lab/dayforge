@@ -8,3 +8,4 @@ require('./prep.test.js');
 require('./program.test.js');
 require('./variety.test.js');
 require('./cardio.test.js');
+require('./engine.test.js');
