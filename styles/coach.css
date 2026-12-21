@@ -993,3 +993,9 @@ body.theme-light .splash-mark { background: var(--ink); border-radius: 26px; pad
 .vol-note { color: var(--text-2); font-size: 12px; margin: 2px 0 0; }
 .prog-line { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: 13px; color: var(--text-2); }
 .prog-line b { color: var(--text); }
+.learn-card .learn-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid color-mix(in srgb, var(--text-2) 15%, transparent); }
+.learn-card .learn-item:first-of-type { border-top: none; padding-top: 2px; }
+.learn-card .learn-ico { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--card-2); font-size: 16px; }
+.learn-card .learn-item p { margin: 0; font-size: 14px; }
+.learn-card .learn-item small { display: block; color: var(--text-2); font-size: 12px; margin-top: 2px; }
+.learn-card .learn-item .btn.small { margin-top: 8px; padding: 6px 12px; font-size: 13px; }

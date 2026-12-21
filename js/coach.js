@@ -157,8 +157,15 @@ function artThumb(id, band, cls) {
   return `<button type="button" class="art-thumb ${cls || ''}" data-art-open="${id}" aria-label="See how to do it">` +
          `<span class="art-box" data-art="${id}"${color ? ` data-art-band="${color}"` : ''}></span></button>`;
 }
+// The exercise figures match you: a man or a woman, build from BMI, age.
+function syncArtBody() {
+  if (!window.ExerciseArt || !ExerciseArt.setBody) return;
+  const p = profile(), h = Number(p.height), kg = latestKg();
+  ExerciseArt.setBody({ sex: p.sex, age: p.age, bmi: h >= 120 && kg ? kg / Math.pow(h / 100, 2) : null });
+}
 function mountArt(root) {
   if (!window.ExerciseArt) return;
+  syncArtBody();
   ExerciseArt.mount(root || document);
   $$('[data-art-open]', root || document).forEach(b => b.onclick = (e) => { e.stopPropagation(); openArtSheet(b.dataset.artOpen); });
 }
@@ -231,6 +238,12 @@ function infoText(key) {
   const pr = prog();
   const li = (items) => `<ul class="info-list">${items.map(x => `<li>${x}</li>`).join('')}</ul>`;
   const T = {
+    learn: ['How the coach learns', `<p>The coach reads your own logs and looks for patterns that should change your plan. It uses learning methods that work with a small amount of data, because one person's history is tens of workouts, not thousands:</p>${li([
+      '<b>Your real week:</b> how often each planned day actually happens, with a starting assumption so one missed day isn\'t read as never. Away days don\'t count as misses.',
+      '<b>Your usual time:</b> the middle of your recent start times, to put the reminder just before you train.',
+      '<b>Your strength:</b> an estimated max for each weighted lift (from sets of 12 reps or fewer, where the estimate holds up), with a trend line that counts recent sessions more.',
+      '<b>Your weight:</b> a trend line through your weigh-ins and the date it points to for your goal.',
+      '<b>What tires you:</b> whether sessions the day after another feel Tough much more often than after a rest day.'])}<p>Nothing shows until there is enough data, every line says what it's based on, and nothing changes in your plan unless you tap to accept it. It learns from your logs on this phone and your account only; it doesn't compare you with other people.</p>`],
     you: ['Goal and level', `<p>DayForge runs your training like a personal trainer, in three phases. You're in <b>${D.PHASES[pr.phase].name}</b>: ${pr.sets} sets on the main moves, ${pr.reps[0]} to ${pr.reps[1]} reps, ${pr.rest}s rest.</p>${li([
       '<b>Foundation:</b> easier versions (like incline push-ups), up to 5 moves, 2 sets. Learn the form.',
       '<b>Build:</b> full versions, up to 6 moves, 3 sets, weight or band going up.',
@@ -379,7 +392,8 @@ function bodyFieldsHtml(d, px) {
       </div>
       <div class="field"><label>Sex</label><div class="chips">${SEXES.map(([k, n]) => `<button class="chip ${(d.sex || '') === k ? 'on' : ''}" data-${px}-sex="${k}">${n}</button>`).join('')}</div></div>
       <div class="field"><label>Body cut-offs</label><div class="chips">${[['asian', 'Asian Indian'], ['global', 'Global (WHO)']].map(([k, n]) => `<button class="chip ${(d.bodyStd || 'asian') === k ? 'on' : ''}" data-${px}-std="${k}">${n}</button>`).join('')}</div>
-        <small class="muted">Asian Indian bodies carry more risk at a lower BMI: overweight from 23, a healthy waist under 90 cm for men and 80 cm for women.</small></div>`;
+        <small class="muted">Asian Indian bodies carry more risk at a lower BMI: overweight from 23, a healthy waist under 90 cm for men and 80 cm for women.</small></div>
+      <p class="muted small">The exercise pictures match you: a man or a woman from what you pick here, a build from your BMI, and grey hair from 50.</p>`;
 }
 function bodyFieldsMount(d, px) {
   $$(`[data-${px}-sex]`).forEach(b => b.onclick = () => {
@@ -733,9 +747,43 @@ function bodyLineHtml(p) {
 function renderProgram() {
   const box = $('#home-program');
   if (box) box.innerHTML = programCardHtml(prog());
+  renderLearn();
+}
+// What the coach has learned from your own logs.
+function learnedNow() {
+  if (!window.CoachLearn) return { insights: [], learning: 6, workouts: 0 };
+  return CoachLearn.insights({ profile: profile(), workouts: workouts(), away: away(), weights: Storage.getWeights(), goalKg: weightGoal(), today: today(),
+    names: id => (D.getExercise(id) || {}).name });
+}
+function renderLearn() {
+  const box = $('#home-learn');
+  if (!box) return;
+  const r = learnedNow();
+  const list = r.insights;
+  const body = list.length ? list.map((x, i) => `<div class="learn-item"><span class="learn-ico">${x.icon}</span><div><p>${esc(x.text)}</p>
+      <small>Based on ${esc(x.basis.charAt(0).toLowerCase() + x.basis.slice(1))}.</small>
+      ${x.action ? `<button class="btn small" data-learn-act="${i}">${esc(x.action.label)}</button>` : ''}</div></div>`).join('')
+    : `<p class="muted small">${r.learning ? `Log ${plural(r.learning, 'more workout')} and the coach starts reading your patterns: which days really happen, when you usually train, how fast each lift is going up, and when you'll reach your goal weight.` : 'Nothing stands out yet. The coach keeps watching as you log, and shows a pattern here once there is enough to go on.'}</p>`;
+  box.innerHTML = `<div class="card learn-card"><h2 class="sec-title">🧠 Learned from you ${infoBtn('learn')}</h2>${body}</div>`;
+  $$('[data-learn-act]', box).forEach(b => b.onclick = () => {
+    const a = list[Number(b.dataset.learnAct)].action;
+    const p = profile();
+    if (a.kind === 'reminder') {
+      Storage.setCoach({ reminderTime: a.time });
+      scheduleReminder();
+      toast('Reminder time saved.');
+    } else if (a.kind === 'swapDay') {
+      const days = (p.trainingDays || []).filter(d => d !== a.from).concat([a.to]).sort();
+      Storage.setCoach({ trainingDays: days });
+      scheduleReminder();
+      toast('Training day moved.');
+    }
+    renderHome();
+  });
 }
 
 function renderHome() {
+  syncArtBody();
   App._day = today();
   const t     = today();
   const st    = Storage.getState();

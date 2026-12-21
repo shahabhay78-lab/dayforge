@@ -1,5 +1,10 @@
 /* ============================================
-   exercise-art.js — Animated stick-figure pictures for every exercise.
+   exercise-art.js — Animated exercise figures for every exercise.
+
+   The figure is a man or a woman in sports kit, drawn as shaded vector
+   shapes. setBody({ sex, age, bmi }) matches it to the person: build and
+   belly follow BMI, hair goes grey with age, and a woman's figure has
+   narrower shoulders, wider hips and a ponytail.
 
    Each exercise has two or more key poses. The figure moves between them
    in a loop so you can see the whole movement, with the loop band drawn
@@ -19,7 +24,27 @@
 
   const LEN = { torso: 26, neck: 3, head: 6.5, ua: 14, fa: 13, th: 19, sh: 19, ft: 6 };
   const FLOOR = 92;
-  const SHOULDER_W = 7, HIP_W = 4;   // half widths in front view
+  let SHOULDER_W = 7, HIP_W = 4;   // half widths in front view (set by the body)
+
+  // ---- Body: sex, build and age ----
+  const BODY = { sex: 'm', size: 1, age: null };
+  const PAL = {
+    skin: '#C68A63', skinFar: '#A06E4D', hair: '#2A211E',
+    m: { top: '#3F6390', topFar: '#304C6E', pants: '#4A505E', pantsFar: '#383D48' },
+    f: { top: '#2E9A8C', topFar: '#23766B', pants: '#5B4F78', pantsFar: '#463D5D' },
+    shoe: '#E9EBEE', shoeFar: '#C9CDD3', sole: '#7B818C',
+  };
+  function setBody(o) {
+    o = o || {};
+    BODY.sex = o.sex === 'f' ? 'f' : 'm';
+    const bmi = Number(o.bmi);
+    BODY.size = bmi >= 14 && bmi <= 60 ? Math.max(0.9, Math.min(1.55, 1 + (bmi - 22) * 0.045)) : 1;
+    const age = Number(o.age);
+    BODY.age = age >= 13 && age <= 100 ? age : null;
+    SHOULDER_W = BODY.sex === 'f' ? 6.3 : 7.4;
+    HIP_W = (BODY.sex === 'f' ? 4.6 : 4) * (0.85 + 0.15 * BODY.size);
+  }
+  function hairColor() { const a = BODY.age; return a >= 62 ? '#C9C9C9' : a >= 50 ? '#7D7873' : PAL.hair; }
   const VIEWBOX = '0 -10 100 106';
   const BAND = '#ef4444';
   const CABLE = '#8a8f98';
@@ -643,20 +668,7 @@
     if (art.bench) { const b = art.bench; parts.push(`<polyline class="bench" fill="none" points="${b[0] + 3},${FLOOR + 1} ${b[0] + 3},${b[2]} ${b[0]},${b[2]} ${b[1]},${b[2]} ${b[1] - 3},${b[2]} ${b[1] - 3},${FLOOR + 1}" />`); }
     if (art.slope) { const b = art.slope; parts.push(`<line class="bench" x1="${b[0]}" y1="${b[1]}" x2="${b[2]}" y2="${b[3]}" />`, `<line class="bench" x1="${b[4]}" y1="${FLOOR + 1}" x2="${b[4]}" y2="${b[5]}" />`); }
     (art.poles || []).forEach(x => parts.push(`<line class="pole" x1="${x}" y1="-6" x2="${x}" y2="${FLOOR + 1}" />`));
-    // Far limbs first
-    const limbs = (side, op) => {
-      const s = side === 1 ? [J.S1, J.E1, J.W1, J.H1, J.K1, J.A1, J.F1] : [J.S2, J.E2, J.W2, J.H2, J.K2, J.A2, J.F2];
-      return `<g opacity="${op}"><polyline class="lb" points="${s.slice(0, 3).map(q => r1(q[0]) + ',' + r1(q[1])).join(' ')}" />` +
-             `<polyline class="lb" points="${[s[3], s[4], s[5], s[6]].map(q => r1(q[0]) + ',' + r1(q[1])).join(' ')}" /></g>`;
-    };
-    parts.push(limbs(2, far));
-    // Torso, neck and head
-    const torso = J.front ? [J.S1, J.S2, J.H2, J.H1] : null;
-    if (torso) parts.push(`<polygon class="tor" points="${torso.map(q => r1(q[0]) + ',' + r1(q[1])).join(' ')}" />`);
-    else parts.push(`<line class="lb" ${lineAttrs(J.H, J.S)} />`);
-    parts.push(`<line class="lb" ${lineAttrs(J.S, J.N)} />`);
-    parts.push(`<circle class="hd" cx="${r1(J.C[0])}" cy="${r1(J.C[1])}" r="${LEN.head}" />`);
-    parts.push(limbs(1, 1));
+    parts.push(bodyParts(J));
     // Band (or cable) on top
     if (art.cable) bandColor = CABLE;
     (art.band || []).forEach(b => {
@@ -676,6 +688,100 @@
         parts.push(`<g class="kit"><circle cx="${r1(q[0])}" cy="${r1(q[1])}" r="2.2" /></g>`); }
     });
     return parts.join('');
+  }
+
+  // ---- The figure ----
+  const pt = q => r1(q[0]) + ',' + r1(q[1]);
+  const seg = (p, q, w, c) => `<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" stroke="${c}" stroke-width="${r1(w)}" stroke-linecap="round" />`;
+  const part = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+  // Smooth closed shape through points (Catmull-Rom as cubic curves).
+  function blob(pts, fill) {
+    const n = pts.length;
+    let d = `M${pt(pts[0])}`;
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += ` C${pt(c1)} ${pt(c2)} ${pt(p2)}`;
+    }
+    return `<path d="${d}Z" fill="${fill}" />`;
+  }
+  function ellipse(c, rx, ry, angle, fill) {
+    return `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="${r1(rx)}" ry="${r1(ry)}" transform="rotate(${r1(angle)} ${r1(c[0])} ${r1(c[1])})" fill="${fill}" />`;
+  }
+  function bodyParts(J) {
+    const f = BODY.sex === 'f', z = BODY.size, K = f ? PAL.f : PAL.m;
+    const wt = 0.55 + 0.45 * z;                       // limbs thicken less than the trunk
+    const W = { ua: (f ? 3.9 : 4.5) * wt, fa: (f ? 3.2 : 3.7) * wt, th: (f ? 6.6 : 6.6) * z, sh: (f ? 4.4 : 4.8) * wt, neck: f ? 3 : 3.6 };
+    const out = [];
+    const angleOf = (p, q) => Math.atan2(q[0] - p[0], -(q[1] - p[1])) * 180 / Math.PI;
+    const t = angleOf(J.H, J.S);
+    const fwd = dir(t + 90);
+    const leg = (H, Kn, A, F, far) => {
+      const pants = far ? K.pantsFar : K.pants, skin = far ? PAL.skinFar : PAL.skin;
+      if (f) out.push(seg(Kn, A, W.sh, pants));       // leggings
+      else out.push(seg(Kn, A, W.sh, skin));
+      out.push(seg(H, Kn, W.th, pants));
+      if (!f) out.push(seg(part(H, Kn, 0.55), part(Kn, A, 0.06), W.th * 0.92, pants)); // shorts to the knee
+      out.push(seg(part(A, F, -0.15), F, 3.6, far ? PAL.shoeFar : PAL.shoe));         // shoe
+    };
+    const arm = (S, E, Wr, far) => {
+      const skin = far ? PAL.skinFar : PAL.skin;
+      out.push(seg(E, Wr, W.fa, skin));
+      out.push(seg(S, E, W.ua, skin));
+      out.push(`<circle cx="${r1(Wr[0])}" cy="${r1(Wr[1])}" r="${r1(W.fa / 2 + 0.5)}" fill="${skin}" />`);
+      out.push(seg(S, part(S, E, f ? 0.3 : 0.42), W.ua + 1.1, far ? K.topFar : K.top)); // sleeve
+    };
+    // Torso outline: back and front edges along the spine, wider with build.
+    const tw = 0.62 + 0.38 * z, belly = Math.max(0, z - 1) * (f ? 5 : 8);
+    function torsoSide() {
+      const at = (k, off) => add(add(J.H, dir(t), LEN.torso * k), fwd, off);
+      const front = [[0, 4.1], [0.42, 3.6 + belly], [0.72, f ? 4.9 : 4.4], [0.94, 3.2]];
+      const back = [[1.0, -2.6], [0.8, -4.2], [0.45, -3.5], [0.08, -4.6]];
+      return front.concat(back).map(([k, o]) => at(k, o * tw));
+    }
+    function torsoFront() {
+      const up = dir(t), side = dir(t + 90);
+      const at = (k, x) => add(add(J.H, up, LEN.torso * k), side, x);
+      const sw = SHOULDER_W + 1.2, ww = (f ? 4.3 : 5.3) * tw + belly * 0.45, hw = (f ? 6.1 : 5.4) * tw;
+      return [at(1.02, sw - 1.6), at(0.92, sw), at(0.5, ww), at(0.06, hw), at(-0.04, hw - 1.6),
+              at(-0.04, -hw + 1.6), at(0.06, -hw), at(0.5, -ww), at(0.92, -sw), at(1.02, -sw + 1.6)];
+    }
+    // Head: hair behind, face in front, a ponytail for women.
+    function head() {
+      const hd = angleOf(J.N, J.C), up = dir(hd), hf = dir(hd + 90);
+      const hair = hairColor();
+      if (J.front) {
+        if (f) out.push(ellipse(add(J.C, up, -2.2), 6.4, 6.8, hd, hair));
+        out.push(ellipse(add(J.C, up, 0.6), 6.1, 6.6, hd, hair));
+        out.push(ellipse(add(J.C, up, -0.7), 5.1, 5.9, hd, PAL.skin));
+        if (f) out.push(ellipse(add(J.C, up, 6.6), 2.6, 2.2, hd, hair));   // bun
+        else out.push(ellipse(add(J.C, up, 3.6), 5.0, 2.4, hd, hair));
+      } else {
+        if (f) out.push(ellipse(add(add(J.C, hf, -6.4), up, 0.6), 2.1, 4.4, hd + 25, hair)); // ponytail
+        out.push(ellipse(add(add(J.C, hf, -1.2), up, 1.0), 6.2, 6.6, hd, hair));
+        out.push(ellipse(add(add(J.C, hf, 1.3), up, -1.1), 5.0, 5.5, hd, PAL.skin));
+        out.push(`<circle cx="${r1(J.C[0])}" cy="${r1(J.C[1])}" r="1.3" fill="${PAL.skinFar}" />`);  // ear
+      }
+    }
+    if (J.front) {
+      leg(J.H2, J.K2, J.A2, J.F2, false); leg(J.H1, J.K1, J.A1, J.F1, false);
+      out.push(seg(J.H1, J.H2, W.th + 1.5, K.pants));
+      out.push(blob(torsoFront(), K.top));
+      out.push(seg(J.S, J.N, W.neck, PAL.skin));
+      head();
+      arm(J.S2, J.E2, J.W2, false); arm(J.S1, J.E1, J.W1, false);
+    } else {
+      arm(J.S2, J.E2, J.W2, true);
+      leg(J.H2, J.K2, J.A2, J.F2, true);
+      out.push(seg(J.S, J.N, W.neck, PAL.skin));
+      head();
+      out.push(blob(torsoSide(), K.top));
+      out.push(`<circle cx="${r1(J.H[0])}" cy="${r1(J.H[1])}" r="${r1(W.th / 2 + 0.6)}" fill="${K.pants}" />`);
+      leg(J.H1, J.K1, J.A1, J.F1, false);
+      arm(J.S1, J.E1, J.W1, false);
+    }
+    return out.join('');
   }
 
   function svgFor(id, ms, opts) {
@@ -703,7 +809,7 @@
 
   function loop(now) {
     raf = null;
-    if (now - last >= 33) {       // ~30 fps is plenty for a stick figure
+    if (now - last >= 33) {       // ~30 fps is plenty
       last = now;
       live.forEach(el => {
         if (!el.isConnected) { live.delete(el); return; }
@@ -734,7 +840,7 @@
 
   function has(id) { return !!ART[id]; }
 
-  const ExerciseArt = { ART, joints, poseAt, svg, svgFor, mount, has, frameCount, FLOOR, VIEWBOX };
+  const ExerciseArt = { ART, joints, poseAt, svg, svgFor, mount, has, frameCount, setBody, BODY, FLOOR, VIEWBOX };
   if (typeof module !== 'undefined' && module.exports) module.exports = ExerciseArt;
   else root.ExerciseArt = ExerciseArt;
 })(typeof window !== 'undefined' ? window : globalThis);
