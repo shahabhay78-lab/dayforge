@@ -49,11 +49,35 @@ function latestKg() {
   const list = Storage.getWeights().filter(w => Number(w.kg) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
   return list.length ? Number(list[list.length - 1].kg) : null;
 }
-function prog() { return L.programFor(profile(), workouts(), D, { weight: latestKg(), goalKg: weightGoal(), weights: Storage.getWeights(), today: today() }); }
+function prog() { return L.programFor(profile(), workouts(), D, { weight: latestKg(), goalKg: weightGoal(), weights: Storage.getWeights(), steps: Storage.getSteps(), today: today() }); }
 // A workout in progress keeps the reps and rest it started with.
 function sessionRx() { return (App.session && App.session.rx) || null; }
 function repRange() { const r = sessionRx(); return r && r.reps ? r.reps : prog().reps; }
-function restSecs() { const r = sessionRx(); return r && r.rest ? r.rest : prog().rest; }
+// Rest between sets: longer on the big lifts (squats, presses, rows).
+function restSecs(exId) {
+  const r = sessionRx() || {};
+  const p = r.rest ? r : prog();
+  return exId && D.isCompound(exId) && p.restMain ? p.restMain : p.rest;
+}
+function restText() {
+  const r = sessionRx() || prog();
+  const main = r.restMain || r.rest;
+  return main > r.rest ? `Rest ${main}s on the big lifts and ${r.rest}s on the rest` : `Rest ${r.rest}s between sets`;
+}
+// Coach suggestion for one move: load up or down, a stall, a lighter week,
+// or the harder version of a bodyweight move.
+function tipFor(exId, ws, isNoBandMove) {
+  const r = sessionRx() || {};
+  const lighter = r.lighter != null ? r.lighter : !!prog().lighter;
+  const legs = ['legs', 'glutes'].includes(D.detailOf(exId));
+  if (isNoBandMove && !D.isWeights(exId)) {
+    if (D.isTimed(exId) || D.isCardio(exId) || (App.session && App.session.circuit)) return null;
+    const h = D.harderOf(exId), he = h && D.getExercise(h);
+    return he ? L.bodyweightTip(exId, ws, repRange()[1], h, he.name, { lighter }) : null;
+  }
+  return L.progressionTip(exId, ws, repRange(), Math.max(...(profile().bands || [5]), 1), { lighter, legs });
+}
+function tipIcon(tip) { return tip.kind === 'hold' ? '🌙' : tip.dir === 'down' ? '⬇️' : '⬆️'; }
 function setsFor(routine) {
   if (isCircuit(routine)) return circuitCfg().rounds;
   return (routine && routine.sets) || prog().sets;
@@ -210,7 +234,7 @@ function infoText(key) {
     you: ['Goal and level', `<p>DayForge runs your training like a personal trainer, in three phases. You're in <b>${D.PHASES[pr.phase].name}</b>: ${pr.sets} sets on the main moves, ${pr.reps[0]} to ${pr.reps[1]} reps, ${pr.rest}s rest.</p>${li([
       '<b>Foundation:</b> easier versions (like incline push-ups), up to 5 moves, 2 sets. Learn the form.',
       '<b>Build:</b> full versions, up to 6 moves, 3 sets, weight or band going up.',
-      '<b>Perform:</b> every move, extra sets on the first two, at your goal\'s intensity.'])}<p>Your <b>level</b> sets where you start. New to working out moves on after 8 and 20 workouts, getting back into it after 4 and 12, already training starts at Perform.</p><p>Your <b>goal</b> sets reps, rest and your week: strength keeps more lifting days, tone up and lose fat adds circuits from 3 days a week.</p><p><b>How it felt</b> changes the next workout. Tough: fewer sets, fewer reps, more rest, and easier versions after two tough ones in a row. Easy: more reps and less rest, and an extra set after two easy ones.</p><p><b>About you</b> (height, age, sex) is optional. With your latest weigh-in it keeps cardio jump-free if your BMI is 30 or more or you're 55 or older, and adds easier moves and longer rest from a BMI of 35 or age 65. It's never shown to your partner.</p><p><b>Cardio</b> follows your goal weight. With more than 3 kg to lose, strength days end with a cardio finisher of 10 minutes in Foundation, 15 in Build and 20 in Perform. It gets shorter close to your goal, and stays light if you want to gain. Tough and Easy ratings shorten or lengthen it, and if your weekly weigh-ins hold still for 3 weeks it adds 5 minutes. It's jump-free when your body needs care.</p><p><b>Weights and reps</b> come from what you logged. Each set starts from last time. Hit the top of the rep range on every set and the coach moves you up a band or a little weight; fall short on most sets and it suggests going back down.</p>`],
+      '<b>Perform:</b> every move, extra sets on the first two, at your goal\'s intensity.'])}<p>Your <b>level</b> sets where you start. New to working out moves on after 8 and 20 workouts, getting back into it after 4 and 12, already training starts at Perform.</p><p>Your <b>goal</b> sets reps, rest and your week: strength keeps more lifting days, tone up and lose fat adds circuits from 3 days a week.</p><p><b>How it felt</b> changes the next workout. Tough: fewer sets, fewer reps, more rest, and easier versions after two tough ones in a row. Easy: more reps and less rest, and an extra set after two easy ones.</p><p><b>Blocks:</b> training runs in 5-week blocks: 4 building weeks, then a lighter week with half the sets at the same weights so your body catches up. The main lifts stay the same for a whole block so you can add to them; the next block changes the workouts. Two Tough ratings in a row, or reps dropping on 2 or more lifts in a week, bring the lighter week forward.</p><p><b>Weights and reps</b> follow double progression. Stay on a weight until every set reaches the top of the rep range, then add a little (1 kg on light dumbbells, 2.5 kg, or 5 kg on heavy leg lifts) or go up a band, and start again at the bottom of the range. Most sets short: go back down. Same weight and no more reps for 3 sessions is a stall: drop about 10% and build back up. Bodyweight moves add reps, then move to a harder version.</p><p><b>Rest:</b> longer on the big lifts (squats, presses, rows, deadlifts) and 60 to 90 seconds on smaller moves. The timer sets it for each move.</p><p><b>Weekly sets:</b> the coach counts the hard sets your week gives chest, back, shoulders and legs, and adds a set where a muscle falls short of the target for your phase (6, then 8, then 10 a week). Back is kept close to chest so pulling keeps up with pushing.</p><p><b>About you</b> (height, age, sex, waist) is optional. It uses Asian Indian cut-offs unless you pick global ones: jump-free cardio from a BMI of 27.5 or age 55, and easier moves with longer rest from 32.5 or age 65 (30 and 35 with global cut-offs). A waist over 90 cm for men or 80 cm for women (102 and 88 global) keeps your cardio aim at 150 minutes a week or more. It's never shown to your partner.</p><p><b>Cardio</b> is planned by the week: 150 minutes for health, or 225 with 3 kg or more to lose once you're past Foundation. Your cardio day, circuits and daily steps (above about 5,000 a day) count first; strength days end with a finisher of up to 10, 15 or 20 minutes only if there's a gap. Weigh-ins are checked too: weight flat for 2 weeks or more means a food check, not more cardio, and losing more than 1% of your weight a week means eat a little more protein.</p>`],
     week: ['Your week', li([
       '<b>Training days</b> set your weekly goal. Your streak counts the weeks in a row where you hit it.',
       '<b>Strength workouts</b> picks bands, gym or a mix for strength days.',
@@ -330,7 +354,7 @@ function startSetup() {
       goal: p.goal, level: p.level, trainingDays: p.trainingDays.slice(),
       reminderOn: p.reminderOn, reminderTime: p.reminderTime,
       style: st.motivationStyle || 'supportive', bands: p.bands.slice(), strength: p.strength || 'band',
-      height: p.height || '', age: p.age || '', sex: p.sex || '', kg: latestKg() || '',
+      height: p.height || '', age: p.age || '', sex: p.sex || '', waist: p.waist || '', bodyStd: p.bodyStd || 'asian', kg: latestKg() || '',
     },
   };
   show('setup');
@@ -350,9 +374,12 @@ function bodyFieldsHtml(d, px) {
       <div class="body-grid">
         <div class="field"><label>Height (cm)</label><input class="input" id="${px}-height" type="number" inputmode="numeric" min="120" max="230" placeholder="e.g. 170" value="${esc(d.height || '')}" /></div>
         <div class="field"><label>Age</label><input class="input" id="${px}-age" type="number" inputmode="numeric" min="13" max="100" placeholder="e.g. 30" value="${esc(d.age || '')}" /></div>
+        <div class="field"><label>Waist (cm)</label><input class="input" id="${px}-waist" type="number" inputmode="numeric" min="50" max="200" placeholder="at the belly button" value="${esc(d.waist || '')}" /></div>
         ${px === 'su' ? `<div class="field"><label>Weight today (kg)</label><input class="input" id="su-kg" type="number" step="0.1" inputmode="decimal" min="30" max="300" placeholder="e.g. 75" value="${esc(d.kg || '')}" /></div>` : ''}
       </div>
-      <div class="field"><label>Sex</label><div class="chips">${SEXES.map(([k, n]) => `<button class="chip ${(d.sex || '') === k ? 'on' : ''}" data-${px}-sex="${k}">${n}</button>`).join('')}</div></div>`;
+      <div class="field"><label>Sex</label><div class="chips">${SEXES.map(([k, n]) => `<button class="chip ${(d.sex || '') === k ? 'on' : ''}" data-${px}-sex="${k}">${n}</button>`).join('')}</div></div>
+      <div class="field"><label>Body cut-offs</label><div class="chips">${[['asian', 'Asian Indian'], ['global', 'Global (WHO)']].map(([k, n]) => `<button class="chip ${(d.bodyStd || 'asian') === k ? 'on' : ''}" data-${px}-std="${k}">${n}</button>`).join('')}</div>
+        <small class="muted">Asian Indian bodies carry more risk at a lower BMI: overweight from 23, a healthy waist under 90 cm for men and 80 cm for women.</small></div>`;
 }
 function bodyFieldsMount(d, px) {
   $$(`[data-${px}-sex]`).forEach(b => b.onclick = () => {
@@ -360,11 +387,18 @@ function bodyFieldsMount(d, px) {
     $$(`[data-${px}-sex]`).forEach(x => x.classList.toggle('on', x === b));
     if (d.onSex) d.onSex();
   });
+  $$(`[data-${px}-std]`).forEach(b => b.onclick = () => {
+    d.bodyStd = b.getAttribute(`data-${px}-std`);
+    $$(`[data-${px}-std]`).forEach(x => x.classList.toggle('on', x === b));
+    if (d.onSex) d.onSex();
+  });
 }
 function bodyFieldsRead(d, px) {
   const num = id => { const el = $('#' + id); const v = el ? el.value.trim() : ''; return v === '' ? '' : Number(v); };
-  const h = num(px + '-height'), a = num(px + '-age');
+  const h = num(px + '-height'), a = num(px + '-age'), wc = num(px + '-waist');
   if (h !== '' && !(h >= 120 && h <= 230)) return 'Height should be between 120 and 230 cm.';
+  if (wc !== '' && !(wc >= 50 && wc <= 200)) return 'Waist should be between 50 and 200 cm.';
+  d.waist = wc === '' ? '' : Math.round(wc);
   if (a !== '' && !(a >= 13 && a <= 100)) return 'Age should be between 13 and 100.';
   d.height = h === '' ? '' : Math.round(h);
   d.age = a === '' ? '' : Math.round(a);
@@ -524,7 +558,7 @@ function finishSetup() {
     setupDone: true, goal: d.goal, level: d.level, trainingDays: d.trainingDays,
     reminderOn: d.reminderOn, reminderTime: d.reminderTime, bands: d.bands.length ? d.bands : [2, 3, 4],
     strength: d.strength || 'band',
-    height: d.height || null, age: d.age || null, sex: d.sex || null,
+    height: d.height || null, age: d.age || null, sex: d.sex || null, waist: d.waist || null, bodyStd: d.bodyStd || 'asian',
   });
   if (d.kg && d.kg !== latestKg()) Storage.logWeight(today(), d.kg);
   if (d.reminderOn) Notifications.requestPermission().then(() => scheduleReminder());
@@ -653,14 +687,48 @@ function programCardHtml(p) {
       ${p.next ? `<span class="sec-count">${p.done - p.start}/${span}</span>` : ''}</div>
     ${p.next ? `<div class="prog-bar"><i style="width:${Math.min(100, Math.max(4, pct))}%"></i></div>` : ''}
     <p class="prog-desc">${ph.desc}</p>
+    ${blockHtml(p)}
     <div class="prog-stats">
       <div><b>${lo === p.sets ? p.sets : lo + '–' + p.sets}</b><small>sets</small></div>
       <div><b>${p.reps[0]}–${p.reps[1]}</b><small>reps</small></div>
-      <div><b>${p.rest}s</b><small>rest</small></div>
+      <div><b>${p.restMain > p.rest ? p.rest + '–' + p.restMain : p.rest}s</b><small>rest</small></div>
     </div>
     ${(p.notes || []).length ? `<div class="prog-adjust">🎚️ <span><b>Next workout:</b> ${esc(p.notes.join(' '))}</span></div>` : ''}
+    ${volumeHtml(p)}
+    ${p.cardio && p.cardio.why ? `<div class="prog-line">🫀 <span><b>Cardio this week:</b> ${esc(p.cardio.why)}</span></div>` : ''}
+    ${bodyLineHtml(p)}
+    ${p.cardio && p.cardio.foodNote ? `<div class="prog-adjust">🍽️ <span><b>Food check:</b> ${esc(p.cardio.foodNote)}</span></div>` : ''}
     <p class="prog-next">${nextLine}</p>
   </div>`;
+}
+// Training block: 4 building weeks, then a lighter week.
+function blockHtml(p) {
+  const b = p.block;
+  if (!b) return '';
+  const dots = Array.from({ length: b.weeks }, (_, i) => `<i class="${i + 1 < b.week ? 'done' : i + 1 === b.week ? 'now' : ''}${i + 1 === b.weeks ? ' light' : ''}"></i>`).join('');
+  const label = p.lighter ? 'Lighter week' : b.week === b.weeks ? 'Building (lighter week moved earlier)' : 'Building';
+  return `<div class="block-row"><div><small>Block ${b.block + 1} · week ${b.week} of ${b.weeks}</small><strong>${label}</strong></div>
+    <div class="block-dots" aria-label="Week ${b.week} of ${b.weeks}">${dots}</div></div>`;
+}
+// Hard sets per muscle a week, against the target for this phase.
+function volumeHtml(p) {
+  const v = p.volume;
+  if (!v || p.lighter) return '';
+  const names = { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', legs: 'Legs & glutes' };
+  return `<div class="vol-grid">${Object.keys(names).map(k => {
+    const n = v.sets[k] || 0;
+    return `<div class="${n >= v.target ? 'ok' : ''}"><b>${n}</b><small>${names[k]}</small></div>`;
+  }).join('')}</div><p class="vol-note">Hard sets a week. Aim: ${v.target}+ per muscle in this phase.${Object.keys(v.bonus || {}).length ? ' Extra sets added where a muscle fell short.' : ''}</p>`;
+}
+// BMI and waist, judged by the chosen cut-offs.
+function bodyLineHtml(p) {
+  if (p.bmi == null && p.waist == null) return '';
+  const std = p.bodyStd === 'global' ? 'global (WHO)' : 'Asian Indian';
+  const cat = { under: 'under the healthy range', normal: 'in the healthy range', over: 'overweight', obese: 'in the obese range' }[p.bmiCategory];
+  const parts = [];
+  if (p.bmi != null) parts.push(`BMI ${p.bmi}, ${cat} by ${std} cut-offs`);
+  if (p.waist != null && p.waistRisk != null) parts.push(p.waistRisk ? `waist ${p.waist} cm, above the ${std} limit for belly fat` : `waist ${p.waist} cm, within the limit`);
+  return `<div class="prog-line">📏 <span><b>Body:</b> ${esc(parts.join('; '))}.${p.care ? ' Jump-free moves are on to protect your joints.' : ''}</span></div>`;
 }
 function renderProgram() {
   const box = $('#home-program');
@@ -907,7 +975,7 @@ function newSet(exId, index) {
   }
   // Weights and bands: last time's load, moved up or down when the coach
   // says so (top of the range on every set, or most sets short).
-  const tip = last ? L.progressionTip(exId, workouts(), repRange(), Math.max(...(profile().bands || [5]), 1)) : null;
+  const tip = last ? tipFor(exId, workouts(), false) : null;
   if (D.isWeights(exId)) {
     if (tip && tip.kind === 'kg') return { reps: '', hint: repRange()[0], kg: tip.kg, band: 0, done: false };
     return { reps: '', hint: ref ? ref.reps : repRange()[0], kg: ref && Number(ref.kg) ? Number(ref.kg) : '', band: 0, done: false };
@@ -942,7 +1010,7 @@ function startSession(routineId, pastDate) {
     exercises: [],
   };
   const p = prog();
-  App.session.rx = { reps: p.reps.slice(), rest: p.rest, phase: p.phase, note: coachNote(p), why: (p.notes || []).join(' ') };
+  App.session.rx = { reps: p.reps.slice(), rest: p.rest, restMain: p.restMain, lighter: !!p.lighter, phase: p.phase, note: coachNote(p), why: (p.notes || []).join(' ') };
   if (routine && isCardioDay(routine)) {
     App.session.exercises = [newExercise(movesOf(routine)[0], 1, p.cardio.session)];
     App.session.rx.note = '';
@@ -951,7 +1019,7 @@ function startSession(routineId, pastDate) {
       (p.cardio.lowImpact ? ' Jump-free options only.' : '');
   } else if (routine) {
     App.session.exercises = movesOf(routine).map((id, i) =>
-      newExercise(id, isCircuit(routine) ? sets : L.programSets(routine, p, i)));
+      newExercise(id, isCircuit(routine) ? sets : L.programSets(routine, p, i, id, D)));
     // Strength days end with a cardio finisher when the plan has one.
     if (!isCircuit(routine) && !pastDate && p.cardio.finisher > 0) {
       const where = D.routineStyle(routine) === 'gym' ? 'gym' : 'home';
@@ -1048,7 +1116,7 @@ function renderSession() {
   $('#session-tip').classList.toggle('hidden', !!s.tipSeen);
   $('#session-tip').innerHTML = s.circuit
     ? `<b>${plural(s.circuit.rounds, 'round')}, at your own pace.</b> Tap <b>Follow along</b> to go move by move with ${Number(s.circuit.rest) || 20}s rests and ${Number(s.circuit.roundRest) || 60}s between rounds, or tick sets here. Type the reps you did; the grey number is your target. For planks and other holds, tap <b>⏱</b> to start a stopwatch from 0. Tap a picture to see a move big. <button class="link-btn" id="tip-ok">Got it</button>`
-    : `Aim for <b>${lo}–${hi} reps</b>. Tap ✓ when a set is done; an empty box takes the grey number (your last time). For dumbbell and gym moves, type the weight in kg. Rest ${restSecs()}s between sets. Tap ⇄ to swap a move for a variation, or a picture to see it big. <button class="link-btn" id="tip-ok">Got it</button>`;
+    : `Aim for <b>${lo}–${hi} reps</b>. Tap ✓ when a set is done; an empty box takes the grey number (your last time). For dumbbell and gym moves, type the weight in kg. ${restText()}. Tap ⇄ to swap a move for a variation, or a picture to see it big. <button class="link-btn" id="tip-ok">Got it</button>`;
   const tipOk = $('#tip-ok');
   if (tipOk) tipOk.onclick = () => { s.tipSeen = true; saveDraft(); $('#session-tip').classList.add('hidden'); };
 
@@ -1061,7 +1129,7 @@ function renderSession() {
       <button class="btn primary" id="circuit-go">▶ Follow along</button></div>` : '';
   const nEx = s.exercises.length;
   const listTitle = nEx ? `<h2 class="sec-title">${s.circuit ? 'Moves' : 'Exercises'} <span class="sec-count">${nEx}</span></h2>` : '';
-  const note = s.past || !s.rx ? '' : !s.circuit && s.rx.note ? `<div class="coach-note">🧑‍🏫 <span><b>Coach:</b> ${esc(s.rx.note)} Rest ${s.rx.rest}s between sets.</span></div>`
+  const note = s.past || !s.rx ? '' : !s.circuit && s.rx.note ? `<div class="coach-note">🧑‍🏫 <span><b>Coach:</b> ${esc(s.rx.note)} ${restText()}.</span></div>`
     : (s.circuit || isCardioDay(D.getRoutine(s.routineId))) && s.rx.why ? `<div class="coach-note">🧑‍🏫 <span><b>Coach:</b> ${esc(s.rx.why)}</span></div>` : '';
   $('#session-exercises').innerHTML = warmupCardHtml(s) + circuitBtn + note + listTitle + (s.exercises.length ? s.exercises.map((ex, ei) => {
     const info = D.getExercise(ex.id) || {};
@@ -1070,8 +1138,10 @@ function renderSession() {
     const nb = noBand(ex);
     const kgMove = isKg(ex);
     const last = L.lastSetsFor(ex.id, ws, null, D.unitOf);
-    const tip  = nb && !kgMove ? null : L.progressionTip(ex.id, ws, repRange(), Math.max(...owned, 1));
-    const lastTxt = !last ? (mins ? 'First time doing this one. Go at a pace where you can still talk.' : 'First time doing this one.')
+    const tip  = last ? tipFor(ex.id, ws, nb) : null;
+    const lastTxt = !last ? (mins ? 'First time doing this one. Go at a pace where you can still talk.'
+        : kgMove ? `First time doing this one. Pick a weight you could lift about ${hi + 3} times, do ${lo} to ${hi} good reps, and log it. The coach builds from there.`
+        : nb ? 'First time doing this one.' : `First time doing this one. Pick a band that lets you do about ${hi + 3} reps, then do ${lo} to ${hi}.`)
       : timed ? `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}s`).join(', ')
       : mins ? `Last time (${relDay(last.date)}): ${last.sets.map(x => x.reps).join(' + ')} min`
       : kgMove ? `Last time (${relDay(last.date)}): ` + last.sets.map(x => setText(ex, x)).join(', ')
@@ -1088,7 +1158,7 @@ function renderSession() {
           <h3>${esc(ex.name)}</h3>
           ${info.cue ? `<div class="ex-cue">${esc(info.cue)}${info.anchor === 'pole' ? ' Needs an anchor point.' : ''}</div>` : ''}
           <div class="ex-last">${esc(lastTxt)}</div>
-          ${tip ? `<div class="ex-coach">${tip.dir === 'down' ? '⬇️' : '⬆️'} ${esc(tip.text)}</div>` : ''}
+          ${tip ? `<div class="ex-coach">${tipIcon(tip)} ${esc(tip.text)}</div>` : ''}
         </div>
         <div class="ex-btns">
           ${D.variationsOf(ex.id).length ? `<button class="ex-menu" data-swap-ex="${ei}" aria-label="Swap for a variation" title="Swap for a variation">⇄</button>` : ''}
@@ -1169,7 +1239,7 @@ function renderSession() {
     if (set.done && (set.reps === '' || set.reps === 0)) set.reps = Number(set.hint) || 0;
     saveDraft();
     renderSession();
-    if (set.done) startRest(s.circuit ? circuitRest(s, Number(btn.dataset.e)) : undefined);
+    if (set.done) startRest(s.circuit ? circuitRest(s, Number(btn.dataset.e)) : restSecs((s.exercises[Number(btn.dataset.e)] || {}).id));
   });
   $$('[data-add-set]', root).forEach(btn => btn.onclick = () => {
     const ex = s.exercises[Number(btn.dataset.addSet)];
@@ -1341,7 +1411,7 @@ function stopStopwatch(save) {
   saveDraft();
   renderSession();
   toast(`${fmtClock(set.reps)} saved.`);
-  startRest(s.circuit ? circuitRest(s, W.ei) : undefined);
+  startRest(s.circuit ? circuitRest(s, W.ei) : restSecs((s.exercises[W.ei] || {}).id));
 }
 
 /* ---- Circuit: self-paced, one move at a time, round by round ---- */
@@ -2161,7 +2231,7 @@ function renderSettings() {
       <div class="field"><label>Goal</label><div class="chips">${Object.entries(D.GOALS).map(([k, g]) => `<button class="chip ${p.goal === k ? 'on' : ''}" data-set-goal="${k}">${g.icon} ${g.name}</button>`).join('')}</div></div>
       <div class="field"><label>Level</label><div class="chips">${Object.entries(D.LEVELS).map(([k, l]) => `<button class="chip ${p.level === k ? 'on' : ''}" data-set-level="${k}">${l.name}</button>`).join('')}</div></div>
       <div class="sub-h">About you <small>(optional, never shown to your partner)</small></div>
-      ${bodyFieldsHtml({ height: p.height, age: p.age, sex: p.sex }, 'set')}
+      ${bodyFieldsHtml({ height: p.height, age: p.age, sex: p.sex, waist: p.waist, bodyStd: p.bodyStd }, 'set')}
     </div>
     <div class="settings-section" data-tab="plan">
       <h3 class="info-h"><span class="sec-ico">📅</span>Your week ${infoBtn('week')}</h3>
@@ -2271,16 +2341,17 @@ function renderSettings() {
   if (offerBtn) offerBtn.onclick = () => testOfferPush();
   $('#set-away').onclick = () => openAwaySheet();
   renderInstallSettings();
-  const body = { height: p.height, age: p.age, sex: p.sex || '' };
+  const body = { height: p.height, age: p.age, sex: p.sex || '', waist: p.waist, bodyStd: p.bodyStd || 'asian' };
   const saveBody = () => {
     const ok = bodyFieldsRead(body, 'set');
     if (ok !== true) { toast(ok); return; }
-    save({ height: body.height || null, age: body.age || null, sex: body.sex || null }, 'Saved.');
+    save({ height: body.height || null, age: body.age || null, sex: body.sex || null, waist: body.waist || null, bodyStd: body.bodyStd || 'asian' }, 'Saved.');
   };
   body.onSex = saveBody;
   bodyFieldsMount(body, 'set');
   $('#set-height').onchange = saveBody;
   $('#set-age').onchange = saveBody;
+  $('#set-waist').onchange = saveBody;
   $('#set-steps').onchange = e => {
     const n = Math.round(Number(e.target.value));
     if (!Number.isFinite(n) || n < 1000 || n > 50000) { toast('Pick a goal between 1,000 and 50,000.'); e.target.value = p.stepGoal || 10000; return; }

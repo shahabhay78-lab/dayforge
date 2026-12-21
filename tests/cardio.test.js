@@ -20,20 +20,34 @@ assert.strictEqual(L.pickForSlot('cardio', [], Object.assign({}, six, { strength
 
 // Goal weight shapes the minutes, with level, feel and body care.
 const plan = (profile, opts, workouts) => L.programFor(profile, workouts || [], D, opts).cardio;
+// Planned by the week: 150 minutes (225 with 3+ kg to lose, after Foundation).
+// The cardio day and circuits count first; the finisher fills the gap.
 const lose5 = plan(six, { weight: 75, goalKg: 70 });
-assert.strictEqual(lose5.aim, 'lose'); assert.strictEqual(lose5.finisher, 10); assert.strictEqual(lose5.session, 20);
-assert.ok(/5 kg/.test(lose5.why));
-assert.strictEqual(plan(six, { weight: 71, goalKg: 70 }).finisher, 5);            // close to goal: shorter
+assert.strictEqual(lose5.aim, 'lose'); assert.strictEqual(lose5.target, 150);
+assert.strictEqual(lose5.planned, 60); assert.strictEqual(lose5.finisher, 10); assert.strictEqual(lose5.session, 20);
+assert.ok(/5 kg/.test(lose5.why) && /steps a day/.test(lose5.why));
 assert.strictEqual(plan(six, { weight: 60, goalKg: 66 }).finisher, 0);            // gaining: no finisher
-assert.strictEqual(plan(Object.assign({}, six, { level: 'regular' }), { weight: 75, goalKg: 70 }).finisher, 20); // Perform: longer
+const perf = plan(Object.assign({}, six, { level: 'regular' }), { weight: 75, goalKg: 70 });
+assert.strictEqual(perf.target, 225); assert.strictEqual(perf.finisher, 20);       // Perform: up to 20
 const tough = [{ date: '2026-12-10', feel: 'tough', exercises: [{ id: 'squat', sets: [{ reps: 10 }] }] }];
 assert.strictEqual(plan(six, { weight: 75, goalKg: 70 }, tough).finisher, 5);
 const easy = [{ date: '2026-12-10', feel: 'easy', exercises: [{ id: 'squat', sets: [{ reps: 10 }] }] }];
 assert.strictEqual(plan(six, { weight: 75, goalKg: 70 }, easy).finisher, 15);
-// Flat weigh-ins for 3 weeks: 5 minutes more.
+// Steps count: 10,000 a day covers the week, so no finisher.
+const days7 = n => Array.from({ length: 7 }, (_, i) => ({ date: L.addDays('2026-12-19', -i), steps: n }));
+const walker = plan(six, { weight: 75, goalKg: 70, steps: days7(10000), today: '2026-12-19' });
+assert.strictEqual(walker.stepMinutes, 50); assert.strictEqual(walker.finisher, 0);
+assert.ok(/no finisher/.test(walker.why));
+const some = plan(six, { weight: 75, goalKg: 70, steps: days7(6000), today: '2026-12-19' });
+assert.strictEqual(some.finisher, 10); assert.strictEqual(some.stepsNeeded, 0);
+assert.strictEqual(lose5.stepsNeeded, 6000);
+// Flat weigh-ins: a food check, not more cardio. Fast loss: eat a bit more.
 const flat = [{ date: '2026-11-28', kg: 75 }, { date: '2026-12-05', kg: 74.9 }, { date: '2026-12-12', kg: 75 }, { date: '2026-12-19', kg: 74.9 }];
 const st = plan(six, { weight: 74.9, goalKg: 70, weights: flat, today: '2026-12-19' });
-assert.ok(st.stalled); assert.strictEqual(st.finisher, 15);
+assert.ok(st.stalled && /food/.test(st.foodNote)); assert.strictEqual(st.finisher, 10);
+const quick = [{ date: '2026-12-05', kg: 80 }, { date: '2026-12-12', kg: 78.5 }, { date: '2026-12-19', kg: 77 }];
+const fq = plan(six, { weight: 77, goalKg: 70, weights: quick, today: '2026-12-19' });
+assert.ok(fq.fast && /protein/.test(fq.foodNote));
 // Joint care: jump-free picks.
 const p = L.programFor(Object.assign({}, six, { height: 170, age: 40 }), [], D, { weight: 95, goalKg: 80 });
 assert.ok(p.cardio.lowImpact);
