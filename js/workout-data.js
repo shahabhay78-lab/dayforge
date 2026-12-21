@@ -277,7 +277,7 @@
   // (counted from the first) end each phase for each level.
   const PHASES = {
     foundation: { name: 'Foundation', icon: '🌱', moves: 5, circuit: 'new',
-                  desc: 'Learn the moves with easier versions, fewer exercises and lighter sets.' },
+                  desc: 'Learn the moves with fewer exercises and lighter sets, and easier versions if you are new to training.' },
     build:      { name: 'Build',      icon: '🧱', moves: 6, circuit: 'returning',
                   desc: 'Full versions of every move, more sets, and weight or band going up.' },
     perform:    { name: 'Perform',    icon: '🔥', moves: 99, circuit: 'regular',

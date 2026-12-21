@@ -320,13 +320,19 @@
   function trainedCount(workouts) {
     return (workouts || []).filter(w => (w.exercises || []).some(e => (e.sets || []).some(s => Number(s.reps) > 0))).length;
   }
+  function progressCount(workouts) {
+    return (workouts || []).filter(w => (w.exercises || []).some(e => (e.sets || []).some(s => Number(s.reps) > 0)))
+      .reduce((n, w) => n + (w.feel === 'tough' ? 0.5 : 1), 0);
+  }
   // Where someone is in their program. `data` is WorkoutData.
   // `opts.weight` is their latest weigh-in in kg, if any.
   function programFor(profile, workouts, data, opts) {
     const level = data.PHASE_AFTER[profile.level] ? profile.level : 'returning';
     const goal = data.PRESCRIPTION[profile.goal] ? profile.goal : 'tone';
     const after = data.PHASE_AFTER[level];
-    const n = trainedCount(workouts);
+    // Moving on is earned: a workout rated Tough counts as half, so someone
+    // who finds the sessions hard stays in a phase longer.
+    const n = Math.floor(progressCount(workouts));
     let phase = 'perform', next = null;
     if (n < after.foundation) { phase = 'foundation'; next = { phase: 'build', left: after.foundation - n, at: after.foundation }; }
     else if (n < after.build) { phase = 'build'; next = { phase: 'perform', left: after.build - n, at: after.build }; }
@@ -536,7 +542,10 @@
   // count (Quick 10) keeps its length.
   function programMoves(routine, prog, data) {
     if (!routine) return [];
-    const easier = prog.phase === 'foundation' || prog.easier;
+    // Easier versions in Foundation only for people new to training; people
+    // getting back into it already know the moves, so they get full versions
+    // with fewer sets.
+    const easier = (prog.phase === 'foundation' && prog.level === 'new') || prog.easier;
     const out = [];
     routine.exercises.forEach(id => {
       let e = id;

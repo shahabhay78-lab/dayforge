@@ -101,3 +101,13 @@ for (let i = 0; i < 6; i++) {
 }
 assert.ok(!order.includes('full_c'), order.join());
 console.log('engine tests ok');
+
+// Level: people getting back into it get full versions in Foundation; new people get easier ones.
+const fNew = L.programFor({ level: 'new', goal: 'tone' }, [], D), fBack = L.programFor({ level: 'returning', goal: 'tone' }, [], D);
+assert.ok(L.programMoves(D.getRoutine('circuit_a'), fNew, D).includes('incline_pushup'));
+assert.ok(L.programMoves(D.getRoutine('circuit_a'), fBack, D).includes('pushup'));
+// Tough sessions count half toward moving on: 8 workouts, 4 of them Tough = 6.
+const mixed = Array.from({ length: 8 }, (_, i) => lift(L.addDays('2026-11-02', i), 'squat', [12], 3, i % 2 ? 'tough' : 'good'));
+assert.strictEqual(L.programFor({ level: 'new', goal: 'tone' }, mixed, D).phase, 'foundation');
+assert.strictEqual(L.programFor({ level: 'new', goal: 'tone' }, mixed.map(x => Object.assign({}, x, { feel: 'good' })), D).phase, 'build');
+console.log('goal and level tests ok');
