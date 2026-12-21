@@ -166,9 +166,9 @@
     chest_press: { band: [['w1', 's'], ['w2', 's']], frames: [
       P(STAND, { arm1: { to: [58, 36], bend: 1 }, arm2: { to: [56, 37], bend: 1 } }),
       P(STAND, { arm1: { to: [77, 31] }, arm2: { to: [75, 32] } }) ] },
-    overhead_press: { band: [['a1', 'w1']], frames: [
-      P(STAND, { arm1: { to: [57, 21], bend: 1 }, arm2: { to: [55, 22], bend: 1 } }),
-      P(STAND, { arm1: { to: [53, -1], bend: -1 }, arm2: { to: [51, -1], bend: -1 } }) ] },
+    overhead_press: { band: [['a1', 'w1'], ['a2', 'w2']], frames: [
+      P(FSTAND, { arm1: { to: [61, 21], bend: 1 }, arm2: { to: [39, 21], bend: -1 } }),
+      P(FSTAND, { arm1: { to: [57, -2], bend: 1 }, arm2: { to: [43, -2], bend: -1 } }) ] },
     lateral_raise: { band: [['a1', 'w1'], ['a2', 'w2']], frames: [
       FSTAND,
       P(FSTAND, { arm1: { u: 92, f: 98 }, arm2: { u: -92, f: -98 } }) ] },
@@ -728,16 +728,32 @@
   };
   // Shaded shape: a darker rim with the lit colour inside, offset toward the
   // light (top left), so each part reads as rounded.
-  function shaded(pts, base, dark, light) {
-    return blob(pts, dark) + blob(scalePts(pts, 0.86, [-0.2, -0.25]), base) + (light ? blob(scalePts(pts, 0.5, [-0.55, -0.65]), light).replace('/>', 'opacity="0.38" />') : '');
+  // Soft painted shading: each part is filled with a radial gradient lit
+  // from the top left, light to base to shadow, so it reads as rounded.
+  let DEFS = null;
+  function grad(base, dark, light) {
+    const id = 'dfg' + (base + dark + light).replace(/#/g, '');
+    if (DEFS && !DEFS[id]) DEFS[id] = `<radialGradient id="${id}" cx="0.36" cy="0.3" r="0.82"><stop offset="0" stop-color="${light}" /><stop offset="0.55" stop-color="${base}" /><stop offset="1" stop-color="${dark}" /></radialGradient>`;
+    return `url(#${id})`;
   }
-  const curve = (a, c, b, col, w, op) => `<path d="M${pt(a)} Q${pt(c)} ${pt(b)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity="${op == null ? 0.55 : op}" />`;
+  function shaded(pts, base, dark, light) {
+    return blob(pts, grad(base, dark, light || mix(base, '#ffffff', 0.16)));
+  }
+  const curve = (a, c, b, col, w, op) => `<path d="M${pt(a)} Q${pt(c)} ${pt(b)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity="${op == null ? 0.55 : op}" filter="url(#dfsoft)" />`;
+  const sharp = (a, c, b, col, w, op) => `<path d="M${pt(a)} Q${pt(c)} ${pt(b)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity="${op == null ? 0.9 : op}" />`;
   const mix = (a, b, k) => {
     const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
     const A = h(a), B = h(b);
     return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
   };
   function bodyParts(J) {
+    DEFS = {};
+    const parts = bodyShapes(J);
+    const defs = `<defs>${Object.values(DEFS).join('')}<filter id="dfsoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="0.28" /></filter><filter id="dfshadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" /></filter></defs>`;
+    DEFS = null;
+    return defs + parts;
+  }
+  function bodyShapes(J) {
     const f = BODY.sex === 'f', z = BODY.size, K = f ? PAL.f : PAL.m;
     const lean = Math.max(0, Math.min(1, (1.08 - z) / 0.18));        // muscle lines show more when lean
     const soft = Math.max(0, z - 1);                                    // extra body fat
@@ -746,8 +762,12 @@
     const out = [];
     const angleOf = (p, q) => Math.atan2(q[0] - p[0], -(q[1] - p[1])) * 180 / Math.PI;
     const t = angleOf(J.H, J.S), up = dir(t), fwd = dir(t + 90);
-    const A = (f ? 0.88 : 1.12) * (1 + soft * 0.55);                     // arm thickness
-    const Lg = (f ? 1.06 : 1.1) * (1 + soft * 0.7);                     // leg thickness
+    // Soft contact shadow on the floor.
+    const xs = [J.A1[0], J.A2[0], J.H[0], J.S[0], J.W1[0], J.W2[0]];
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    out.push(`<ellipse cx="${r1((x0 + x1) / 2)}" cy="${FLOOR + 0.6}" rx="${r1(Math.max(9, (x1 - x0) / 2 + 3))}" ry="1.8" fill="#000" opacity="0.38" filter="url(#dfshadow)" />`);
+    const A = (f ? 0.88 : 1.12) * (1 + soft * 0.85);                     // arm thickness
+    const Lg = (f ? 1.06 : 1.1) * (1 + soft * 0.95);                     // leg thickness
     // Arms: deltoid cap, biceps and triceps, forearm, wrist, hand.
     const arm = (S, E, W, far) => {
       const s = far ? farSkin : skin, d = far ? farSkinD : skinD, l = far ? null : skinL;
@@ -786,7 +806,8 @@
     function head() {
       const hd = angleOf(J.N, J.C), hu = dir(hd), hf = dir(hd + 90);
       const hair = hairColor(), hairD = mix(hair, '#000000', 0.3);
-      const at = (fx, uy) => add(add(J.C, hf, fx), hu, uy);
+      const fat = 1 + soft * 0.2;
+      const at = (fx, uy) => add(add(J.C, hf, fx * (uy < 2 ? fat : 1)), hu, uy);
       if (J.front) {
         if (f) out.push(blob([at(-5.9, 1), at(-5.9, -4.2), at(-4.4, -6.2), at(4.4, -6.2), at(5.9, -4.2), at(5.9, 1), at(0, 7.2)], hairD)); // hair behind
         out.push(shaded([at(-4.9, 1.5), at(-4.6, -2.6), at(-2.6, -5.4), at(0, -6.2), at(2.6, -5.4), at(4.6, -2.6), at(4.9, 1.5), at(3.8, 5.2), at(0, 6.4), at(-3.8, 5.2)], skin, skinD, skinL));
@@ -808,6 +829,8 @@
         out.push(shaded([at(-4.8, 1.8), at(-3.6, 5.4), at(0, 6.5), at(3.4, 5.2), at(4.6, 2.6), at(4.7, 1.0), at(5.6, -0.4), at(4.7, -1.4),
           at(4.7, -2.6), at(4.2, -3.4), at(4.4, -4.2), at(3.0, -5.6), at(0.4, -6.0), at(-1.8, -4.4), at(-4.2, -2.6)], skin, skinD, skinL));
         out.push(blob([at(-5.1, 0.8), at(-4.8, 4.0), at(-2.4, 6.6), at(2.0, 6.8), at(4.6, 4.6), at(4.9, 3.2), at(1.4, 3.6), at(-1.0, 2.6), at(-2.6, -0.8)], hair));
+        [[-3.8, 4.6, -1.2, 6.4, 2.6, 5.8], [-4.6, 2.6, -2.8, 5.4, 0.6, 6.2], [-3.2, 0.6, -4.4, 3.4, -2.4, 5.6]].forEach(c =>
+          out.push(sharp(at(c[0], c[1]), at(c[2], c[3]), at(c[4], c[5]), hairD, 0.35, 0.55)));      // hair strands
         out.push(ellipse(at(-1.6, 0.2), 1.1, 1.6, hd, skinD));                                  // ear
         out.push(ellipse(at(2.9, 1.1), 0.62, 0.48, hd, '#ffffff'));
         out.push(`<circle cx="${r1(at(3.15, 1.1)[0])}" cy="${r1(at(3.15, 1.1)[1])}" r="0.36" fill="#2b1d16" />`);
@@ -817,7 +840,7 @@
       }
     }
     // Torso: chest, waist and belly follow build; tank top on top.
-    const tw = (0.76 + 0.3 * z), belly = soft * (f ? 6 : 9);
+    const tw = (0.76 + 0.3 * z), belly = soft * (f ? 9 : 14);
     const top = K.top, topD = mix(K.top, '#000000', 0.35), topL = mix(K.top, '#ffffff', 0.18);
     function torsoSide() {
       const at = (k, off) => add(add(J.H, up, LEN.torso * k), fwd, off);
