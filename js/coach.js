@@ -388,7 +388,7 @@ function bodyFieldsHtml(d, px) {
         <div class="field"><label>Height (cm)</label><input class="input" id="${px}-height" type="number" inputmode="numeric" min="120" max="230" placeholder="e.g. 170" value="${esc(d.height || '')}" /></div>
         <div class="field"><label>Age</label><input class="input" id="${px}-age" type="number" inputmode="numeric" min="13" max="100" placeholder="e.g. 30" value="${esc(d.age || '')}" /></div>
         <div class="field"><label>Waist (cm)</label><input class="input" id="${px}-waist" type="number" inputmode="numeric" min="50" max="200" placeholder="at the belly button" value="${esc(d.waist || '')}" /></div>
-        ${px === 'su' ? `<div class="field"><label>Weight today (kg)</label><input class="input" id="su-kg" type="number" step="0.1" inputmode="decimal" min="30" max="300" placeholder="e.g. 75" value="${esc(d.kg || '')}" /></div>` : ''}
+        <div class="field"><label>${px === 'su' ? 'Weight today (kg)' : 'Weight (kg)'}</label><input class="input" id="${px}-kg" type="number" step="0.1" inputmode="decimal" min="30" max="300" placeholder="e.g. 75" value="${esc(d.kg || '')}" /></div>
       </div>
       <div class="field"><label>Sex</label><div class="chips">${SEXES.map(([k, n]) => `<button class="chip ${(d.sex || '') === k ? 'on' : ''}" data-${px}-sex="${k}">${n}</button>`).join('')}</div></div>
       <div class="field"><label>Body cut-offs</label><div class="chips">${[['asian', 'Asian Indian'], ['global', 'Global (WHO)']].map(([k, n]) => `<button class="chip ${(d.bodyStd || 'asian') === k ? 'on' : ''}" data-${px}-std="${k}">${n}</button>`).join('')}</div>
@@ -416,8 +416,8 @@ function bodyFieldsRead(d, px) {
   if (a !== '' && !(a >= 13 && a <= 100)) return 'Age should be between 13 and 100.';
   d.height = h === '' ? '' : Math.round(h);
   d.age = a === '' ? '' : Math.round(a);
-  if (px === 'su') {
-    const k = num('su-kg');
+  {
+    const k = num(px + '-kg');
     if (k !== '' && !(k >= 30 && k <= 300)) return 'Weight should be between 30 and 300 kg.';
     d.kg = k === '' ? '' : Math.round(k * 10) / 10;
   }
@@ -2279,7 +2279,7 @@ function renderSettings() {
       <div class="field"><label>Goal</label><div class="chips">${Object.entries(D.GOALS).map(([k, g]) => `<button class="chip ${p.goal === k ? 'on' : ''}" data-set-goal="${k}">${g.icon} ${g.name}</button>`).join('')}</div></div>
       <div class="field"><label>Level</label><div class="chips">${Object.entries(D.LEVELS).map(([k, l]) => `<button class="chip ${p.level === k ? 'on' : ''}" data-set-level="${k}">${l.name}</button>`).join('')}</div></div>
       <div class="sub-h">About you <small>(optional, never shown to your partner)</small></div>
-      ${bodyFieldsHtml({ height: p.height, age: p.age, sex: p.sex, waist: p.waist, bodyStd: p.bodyStd }, 'set')}
+      ${bodyFieldsHtml({ height: p.height, age: p.age, sex: p.sex, waist: p.waist, bodyStd: p.bodyStd, kg: latestKg() || '' }, 'set')}
     </div>
     <div class="settings-section" data-tab="plan">
       <h3 class="info-h"><span class="sec-ico">📅</span>Your week ${infoBtn('week')}</h3>
@@ -2389,10 +2389,12 @@ function renderSettings() {
   if (offerBtn) offerBtn.onclick = () => testOfferPush();
   $('#set-away').onclick = () => openAwaySheet();
   renderInstallSettings();
-  const body = { height: p.height, age: p.age, sex: p.sex || '', waist: p.waist, bodyStd: p.bodyStd || 'asian' };
+  const body = { height: p.height, age: p.age, sex: p.sex || '', waist: p.waist, bodyStd: p.bodyStd || 'asian', kg: latestKg() || '' };
   const saveBody = () => {
     const ok = bodyFieldsRead(body, 'set');
     if (ok !== true) { toast(ok); return; }
+    // A new weight here is today's weigh-in, so the plan and the figures follow it.
+    if (body.kg && body.kg !== latestKg()) { Storage.logWeight(today(), body.kg); if (typeof renderWeightCard === 'function') renderWeightCard(); }
     save({ height: body.height || null, age: body.age || null, sex: body.sex || null, waist: body.waist || null, bodyStd: body.bodyStd || 'asian' }, 'Saved.');
   };
   body.onSex = saveBody;
@@ -2400,6 +2402,7 @@ function renderSettings() {
   $('#set-height').onchange = saveBody;
   $('#set-age').onchange = saveBody;
   $('#set-waist').onchange = saveBody;
+  $('#set-kg').onchange = saveBody;
   $('#set-steps').onchange = e => {
     const n = Math.round(Number(e.target.value));
     if (!Number.isFinite(n) || n < 1000 || n > 50000) { toast('Pick a goal between 1,000 and 50,000.'); e.target.value = p.stepGoal || 10000; return; }
