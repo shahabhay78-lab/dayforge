@@ -29,7 +29,7 @@
   // ---- Body: sex, build and age ----
   const BODY = { sex: 'm', size: 1, age: null };
   const PAL = {
-    skin: '#C68A63', skinFar: '#A06E4D', hair: '#2A211E',
+    skin: '#C98E66', skinFar: '#A7714F', hair: '#2A211E',
     m: { top: '#3F6390', topFar: '#304C6E', pants: '#4A505E', pantsFar: '#383D48' },
     f: { top: '#2E9A8C', topFar: '#23766B', pants: '#5B4F78', pantsFar: '#463D5D' },
     shoe: '#E9EBEE', shoeFar: '#C9CDD3', sole: '#7B818C',
@@ -38,7 +38,7 @@
     o = o || {};
     BODY.sex = o.sex === 'f' ? 'f' : 'm';
     const bmi = Number(o.bmi);
-    BODY.size = bmi >= 14 && bmi <= 60 ? Math.max(0.9, Math.min(1.55, 1 + (bmi - 22) * 0.045)) : 1;
+    BODY.size = bmi >= 14 && bmi <= 60 ? Math.max(0.88, Math.min(1.6, 1 + (bmi - 22) * 0.06)) : 1;
     const age = Number(o.age);
     BODY.age = age >= 13 && age <= 100 ? age : null;
     SHOULDER_W = BODY.sex === 'f' ? 6.3 : 7.4;
@@ -166,9 +166,9 @@
     chest_press: { band: [['w1', 's'], ['w2', 's']], frames: [
       P(STAND, { arm1: { to: [58, 36], bend: 1 }, arm2: { to: [56, 37], bend: 1 } }),
       P(STAND, { arm1: { to: [77, 31] }, arm2: { to: [75, 32] } }) ] },
-    overhead_press: { band: [['a1', 'w1']], frames: [
-      P(STAND, { arm1: { to: [57, 21], bend: 1 }, arm2: { to: [55, 22], bend: 1 } }),
-      P(STAND, { arm1: { to: [53, -1], bend: -1 }, arm2: { to: [51, -1], bend: -1 } }) ] },
+    overhead_press: { band: [['a1', 'w1'], ['a2', 'w2']], frames: [
+      P(FSTAND, { arm1: { to: [61, 21], bend: 1 }, arm2: { to: [39, 21], bend: -1 } }),
+      P(FSTAND, { arm1: { to: [57, -2], bend: 1 }, arm2: { to: [43, -2], bend: -1 } }) ] },
     lateral_raise: { band: [['a1', 'w1'], ['a2', 'w2']], frames: [
       FSTAND,
       P(FSTAND, { arm1: { u: 92, f: 98 }, arm2: { u: -92, f: -98 } }) ] },
@@ -709,81 +709,196 @@
   function ellipse(c, rx, ry, angle, fill) {
     return `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="${r1(rx)}" ry="${r1(ry)}" transform="rotate(${r1(angle)} ${r1(c[0])} ${r1(c[1])})" fill="${fill}" />`;
   }
+  // A limb or neck as a tapered shape: `prof` lists [t along P->Q, half width].
+  function taperPts(P, Q, prof) {
+    const d = [Q[0] - P[0], Q[1] - P[1]], L = Math.hypot(d[0], d[1]) || 1;
+    const u = [d[0] / L, d[1] / L], n = [-u[1], u[0]];
+    const left = [], right = [];
+    prof.forEach(([t, h, hb]) => {
+      const c = [P[0] + d[0] * t, P[1] + d[1] * t];
+      left.push([c[0] + n[0] * h, c[1] + n[1] * h]);
+      right.unshift([c[0] - n[0] * (hb != null ? hb : h), c[1] - n[1] * (hb != null ? hb : h)]);
+    });
+    const h0 = prof[0][1], h1 = prof[prof.length - 1][1];
+    return [[P[0] - u[0] * h0 * 0.85, P[1] - u[1] * h0 * 0.85]].concat(left, [[Q[0] + u[0] * h1 * 0.85, Q[1] + u[1] * h1 * 0.85]], right);
+  }
+  const scalePts = (pts, k, off) => {
+    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    return pts.map(p => [cx + (p[0] - cx) * k + off[0], cy + (p[1] - cy) * k + off[1]]);
+  };
+  // Shaded shape: a darker rim with the lit colour inside, offset toward the
+  // light (top left), so each part reads as rounded.
+  // Soft painted shading: each part is filled with a radial gradient lit
+  // from the top left, light to base to shadow, so it reads as rounded.
+  let DEFS = null;
+  function grad(base, dark, light) {
+    const id = 'dfg' + (base + dark + light).replace(/#/g, '');
+    if (DEFS && !DEFS[id]) DEFS[id] = `<radialGradient id="${id}" cx="0.36" cy="0.3" r="0.82"><stop offset="0" stop-color="${light}" /><stop offset="0.55" stop-color="${base}" /><stop offset="1" stop-color="${dark}" /></radialGradient>`;
+    return `url(#${id})`;
+  }
+  function shaded(pts, base, dark, light) {
+    return blob(pts, grad(base, dark, light || mix(base, '#ffffff', 0.16)));
+  }
+  const curve = (a, c, b, col, w, op) => `<path d="M${pt(a)} Q${pt(c)} ${pt(b)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity="${op == null ? 0.55 : op}" filter="url(#dfsoft)" />`;
+  const sharp = (a, c, b, col, w, op) => `<path d="M${pt(a)} Q${pt(c)} ${pt(b)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity="${op == null ? 0.9 : op}" />`;
+  const mix = (a, b, k) => {
+    const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+    const A = h(a), B = h(b);
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
+  };
   function bodyParts(J) {
+    DEFS = {};
+    const parts = bodyShapes(J);
+    const defs = `<defs>${Object.values(DEFS).join('')}<filter id="dfsoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="0.28" /></filter><filter id="dfshadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" /></filter></defs>`;
+    DEFS = null;
+    return defs + parts;
+  }
+  function bodyShapes(J) {
     const f = BODY.sex === 'f', z = BODY.size, K = f ? PAL.f : PAL.m;
-    const wt = 0.55 + 0.45 * z;                       // limbs thicken less than the trunk
-    const W = { ua: (f ? 3.9 : 4.5) * wt, fa: (f ? 3.2 : 3.7) * wt, th: (f ? 6.6 : 6.6) * z, sh: (f ? 4.4 : 4.8) * wt, neck: f ? 3 : 3.6 };
+    const lean = Math.max(0, Math.min(1, (1.08 - z) / 0.18));        // muscle lines show more when lean
+    const soft = Math.max(0, z - 1);                                    // extra body fat
+    const skin = PAL.skin, skinD = mix(PAL.skin, '#3a2416', 0.3), skinL = mix(PAL.skin, '#ffe2c8', 0.3);
+    const farSkin = PAL.skinFar, farSkinD = mix(PAL.skinFar, '#2a170c', 0.4);
     const out = [];
     const angleOf = (p, q) => Math.atan2(q[0] - p[0], -(q[1] - p[1])) * 180 / Math.PI;
-    const t = angleOf(J.H, J.S);
-    const fwd = dir(t + 90);
-    const leg = (H, Kn, A, F, far) => {
-      const pants = far ? K.pantsFar : K.pants, skin = far ? PAL.skinFar : PAL.skin;
-      if (f) out.push(seg(Kn, A, W.sh, pants));       // leggings
-      else out.push(seg(Kn, A, W.sh, skin));
-      out.push(seg(H, Kn, W.th, pants));
-      if (!f) out.push(seg(part(H, Kn, 0.55), part(Kn, A, 0.06), W.th * 0.92, pants)); // shorts to the knee
-      out.push(seg(part(A, F, -0.15), F, 3.6, far ? PAL.shoeFar : PAL.shoe));         // shoe
+    const t = angleOf(J.H, J.S), up = dir(t), fwd = dir(t + 90);
+    // Soft contact shadow on the floor.
+    const xs = [J.A1[0], J.A2[0], J.H[0], J.S[0], J.W1[0], J.W2[0]];
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    out.push(`<ellipse cx="${r1((x0 + x1) / 2)}" cy="${FLOOR + 0.6}" rx="${r1(Math.max(9, (x1 - x0) / 2 + 3))}" ry="1.8" fill="#000" opacity="0.38" filter="url(#dfshadow)" />`);
+    const A = (f ? 0.88 : 1.12) * (1 + soft * 0.85);                     // arm thickness
+    const Lg = (f ? 1.06 : 1.1) * (1 + soft * 0.95);                     // leg thickness
+    // Arms: deltoid cap, biceps and triceps, forearm, wrist, hand.
+    const arm = (S, E, W, far) => {
+      const s = far ? farSkin : skin, d = far ? farSkinD : skinD, l = far ? null : skinL;
+      out.push(shaded(taperPts(E, W, [[0, 1.55 * A], [0.28, 1.95 * A, 1.75 * A], [0.75, 1.3 * A], [1, 1.05 * A]]), s, d, l));
+      out.push(shaded(taperPts(S, E, [[0, 2.55 * A], [0.18, 2.35 * A], [0.5, 2.25 * A, 2.05 * A], [0.85, 1.75 * A], [1, 1.6 * A]]), s, d, l));
+      if (!far) {
+        const m = part(S, E, 0.3), m2 = part(S, E, 0.72);
+        out.push(curve(part(S, E, 0.05), m, part(S, E, 0.32), d, 0.4, 0.35 + lean * 0.3));   // deltoid edge
+        out.push(curve(part(S, E, 0.42), m2, part(S, E, 0.9), d, 0.35, 0.25 + lean * 0.35)); // biceps line
+      }
+      out.push(ellipse(W, 1.55 * A, 1.25 * A, angleOf(E, W), s));       // hand
+      out.push(ellipse(add(W, dir(angleOf(E, W)), 1.1 * A), 1.1 * A, 0.9 * A, angleOf(E, W), d)); // fingers
     };
-    const arm = (S, E, Wr, far) => {
-      const skin = far ? PAL.skinFar : PAL.skin;
-      out.push(seg(E, Wr, W.fa, skin));
-      out.push(seg(S, E, W.ua, skin));
-      out.push(`<circle cx="${r1(Wr[0])}" cy="${r1(Wr[1])}" r="${r1(W.fa / 2 + 0.5)}" fill="${skin}" />`);
-      out.push(seg(S, part(S, E, f ? 0.3 : 0.42), W.ua + 1.1, far ? K.topFar : K.top)); // sleeve
+    // Legs: quads and hamstrings, knee, calf, ankle, trainer.
+    const leg = (H, Kn, An, F, far) => {
+      const s = far ? farSkin : skin, d = far ? farSkinD : skinD, l = far ? null : skinL;
+      const pants = far ? K.pantsFar : K.pants, pantsD = mix(pants, '#000000', 0.35), pantsL = far ? null : mix(pants, '#ffffff', 0.12);
+      const shin = taperPts(Kn, An, [[0, 2.15 * Lg], [0.3, 2.6 * Lg, 2.3 * Lg], [0.7, 1.6 * Lg], [1, 1.2 * Lg]]);
+      out.push(shaded(shin, s, d, l));
+      if (f) out.push(shaded(taperPts(Kn, part(Kn, An, 0.62), [[0, 2.3 * Lg], [0.5, 2.75 * Lg, 2.45 * Lg], [1, 2.2 * Lg]]), pants, pantsD, pantsL)); // capri leggings
+      else if (!far) out.push(curve(part(Kn, An, 0.12), part(Kn, An, 0.35), part(Kn, An, 0.62), d, 0.35, 0.25 + lean * 0.3)); // calf line
+      // Trainer
+      const fd = angleOf(An, F), fu = dir(fd), fn = dir(fd - 90);
+      const sole = [add(add(An, fu, -1.4), fn, -0.2), add(add(An, fu, -1.3), fn, 1.9), add(add(F, fu, 1.4), fn, 1.2), add(add(F, fu, 1.6), fn, -0.6), add(add(An, fu, 0.6), fn, -1.6)];
+      out.push(blob(sole, far ? PAL.shoeFar : PAL.shoe));
+      out.push(seg(add(add(An, fu, -1.2), fn, -0.6), add(add(F, fu, 1.5), fn, -0.6), 0.9, PAL.sole));
+      const thigh = taperPts(H, Kn, [[0, 3.6 * Lg], [0.35, 3.5 * Lg, 3.3 * Lg], [0.75, 2.75 * Lg], [1, 2.25 * Lg]]);
+      if (f) out.push(shaded(thigh, pants, pantsD, pantsL));
+      else {
+        out.push(shaded(taperPts(H, Kn, [[0, 3.6 * Lg], [0.35, 3.5 * Lg, 3.3 * Lg], [0.75, 2.75 * Lg], [1, 2.3 * Lg]]), s, d, l));
+        out.push(shaded(taperPts(H, part(H, Kn, 0.62), [[0, 3.9 * Lg], [0.6, 3.75 * Lg], [1, 3.45 * Lg]]), pants, pantsD, pantsL)); // shorts
+        if (!far) out.push(curve(part(H, Kn, 0.66), part(H, Kn, 0.83), part(H, Kn, 0.97), d, 0.35, 0.3 + lean * 0.3)); // quad line
+      }
     };
-    // Torso outline: back and front edges along the spine, wider with build.
-    const tw = 0.62 + 0.38 * z, belly = Math.max(0, z - 1) * (f ? 5 : 8);
-    function torsoSide() {
-      const at = (k, off) => add(add(J.H, dir(t), LEN.torso * k), fwd, off);
-      const front = [[0, 4.1], [0.42, 3.6 + belly], [0.72, f ? 4.9 : 4.4], [0.94, 3.2]];
-      const back = [[1.0, -2.6], [0.8, -4.2], [0.45, -3.5], [0.08, -4.6]];
-      return front.concat(back).map(([k, o]) => at(k, o * tw));
-    }
-    function torsoFront() {
-      const up = dir(t), side = dir(t + 90);
-      const at = (k, x) => add(add(J.H, up, LEN.torso * k), side, x);
-      const sw = SHOULDER_W + 1.2, ww = (f ? 4.3 : 5.3) * tw + belly * 0.45, hw = (f ? 6.1 : 5.4) * tw;
-      return [at(1.02, sw - 1.6), at(0.92, sw), at(0.5, ww), at(0.06, hw), at(-0.04, hw - 1.6),
-              at(-0.04, -hw + 1.6), at(0.06, -hw), at(0.5, -ww), at(0.92, -sw), at(1.02, -sw + 1.6)];
-    }
-    // Head: hair behind, face in front, a ponytail for women.
+    // Head: skull, jaw, hair, and a face that looks where the body faces.
     function head() {
-      const hd = angleOf(J.N, J.C), up = dir(hd), hf = dir(hd + 90);
-      const hair = hairColor();
+      const hd = angleOf(J.N, J.C), hu = dir(hd), hf = dir(hd + 90);
+      const hair = hairColor(), hairD = mix(hair, '#000000', 0.3);
+      const fat = 1 + soft * 0.2;
+      const at = (fx, uy) => add(add(J.C, hf, fx * (uy < 2 ? fat : 1)), hu, uy);
       if (J.front) {
-        if (f) out.push(ellipse(add(J.C, up, -2.2), 6.4, 6.8, hd, hair));
-        out.push(ellipse(add(J.C, up, 0.6), 6.1, 6.6, hd, hair));
-        out.push(ellipse(add(J.C, up, -0.7), 5.1, 5.9, hd, PAL.skin));
-        if (f) out.push(ellipse(add(J.C, up, 6.6), 2.6, 2.2, hd, hair));   // bun
-        else out.push(ellipse(add(J.C, up, 3.6), 5.0, 2.4, hd, hair));
+        if (f) out.push(blob([at(-5.9, 1), at(-5.9, -4.2), at(-4.4, -6.2), at(4.4, -6.2), at(5.9, -4.2), at(5.9, 1), at(0, 7.2)], hairD)); // hair behind
+        out.push(shaded([at(-4.9, 1.5), at(-4.6, -2.6), at(-2.6, -5.4), at(0, -6.2), at(2.6, -5.4), at(4.6, -2.6), at(4.9, 1.5), at(3.8, 5.2), at(0, 6.4), at(-3.8, 5.2)], skin, skinD, skinL));
+        out.push(ellipse(at(-5.1, 0.2), 0.9, 1.5, hd, skinD), ellipse(at(5.1, 0.2), 0.9, 1.5, hd, skinD)); // ears
+        out.push(blob(f ? [at(-5.2, 1.5), at(-5.0, 5.0), at(-2.5, 6.9), at(2.5, 6.9), at(5.0, 5.0), at(5.2, 1.5), at(2.2, 3.4), at(-2.2, 3.6)]
+                        : [at(-5.0, 2.2), at(-4.6, 5.0), at(-2.2, 6.6), at(2.2, 6.6), at(4.6, 5.0), at(5.0, 2.2), at(2.4, 4.2), at(-2.4, 4.4)], hair));
+        if (f) out.push(ellipse(at(0, 7.8), 2.3, 2.0, hd, hair));                              // bun
+        // Face
+        out.push(ellipse(at(-1.9, 0.6), 0.75, 0.55, hd, '#ffffff'), ellipse(at(1.9, 0.6), 0.75, 0.55, hd, '#ffffff'));
+        out.push(`<circle cx="${r1(at(-1.9, 0.6)[0])}" cy="${r1(at(-1.9, 0.6)[1])}" r="0.42" fill="#2b1d16" />`, `<circle cx="${r1(at(1.9, 0.6)[0])}" cy="${r1(at(1.9, 0.6)[1])}" r="0.42" fill="#2b1d16" />`);
+        out.push(curve(at(-2.9, 1.7), at(-1.9, 2.3), at(-0.9, 1.8), hairD, 0.45, 0.9), curve(at(0.9, 1.8), at(1.9, 2.3), at(2.9, 1.7), hairD, 0.45, 0.9));
+        out.push(curve(at(0.1, 0.4), at(0.6, -1.3), at(-0.3, -1.6), skinD, 0.4, 0.7));       // nose
+        out.push(curve(at(-1.2, -3.2), at(0, -3.7), at(1.2, -3.2), '#8a4b3a', 0.5, 0.85));   // mouth
+        if (!f && BODY.age >= 35) out.push(curve(at(-2.4, -3.0), at(0, -5.4), at(2.4, -3.0), hairD, 0.5, 0.25)); // stubble line
       } else {
-        if (f) out.push(ellipse(add(add(J.C, hf, -6.4), up, 0.6), 2.1, 4.4, hd + 25, hair)); // ponytail
-        out.push(ellipse(add(add(J.C, hf, -1.2), up, 1.0), 6.2, 6.6, hd, hair));
-        out.push(ellipse(add(add(J.C, hf, 1.3), up, -1.1), 5.0, 5.5, hd, PAL.skin));
-        out.push(`<circle cx="${r1(J.C[0])}" cy="${r1(J.C[1])}" r="1.3" fill="${PAL.skinFar}" />`);  // ear
+        if (f) out.push(blob([at(-3.4, 3.6), at(-8.6, 1.4), at(-10.4, -3.8), at(-8.4, -5.6), at(-6.6, -1.2), at(-4.2, 1.2)], hairD)); // ponytail
+        out.push(blob([at(-5.2, 0.6), at(-5.0, 3.8), at(-2.6, 6.4), at(1.8, 6.6), at(4.4, 4.6), at(4.8, 2.6), at(1.0, 3.0), at(-1.6, 1.6), at(-3.0, -2.2)], hairD));
+        // Skull, face profile with brow, nose, lips and chin.
+        out.push(shaded([at(-4.8, 1.8), at(-3.6, 5.4), at(0, 6.5), at(3.4, 5.2), at(4.6, 2.6), at(4.7, 1.0), at(5.6, -0.4), at(4.7, -1.4),
+          at(4.7, -2.6), at(4.2, -3.4), at(4.4, -4.2), at(3.0, -5.6), at(0.4, -6.0), at(-1.8, -4.4), at(-4.2, -2.6)], skin, skinD, skinL));
+        out.push(blob([at(-5.1, 0.8), at(-4.8, 4.0), at(-2.4, 6.6), at(2.0, 6.8), at(4.6, 4.6), at(4.9, 3.2), at(1.4, 3.6), at(-1.0, 2.6), at(-2.6, -0.8)], hair));
+        [[-3.8, 4.6, -1.2, 6.4, 2.6, 5.8], [-4.6, 2.6, -2.8, 5.4, 0.6, 6.2], [-3.2, 0.6, -4.4, 3.4, -2.4, 5.6]].forEach(c =>
+          out.push(sharp(at(c[0], c[1]), at(c[2], c[3]), at(c[4], c[5]), hairD, 0.35, 0.55)));      // hair strands
+        out.push(ellipse(at(-1.6, 0.2), 1.1, 1.6, hd, skinD));                                  // ear
+        out.push(ellipse(at(2.9, 1.1), 0.62, 0.48, hd, '#ffffff'));
+        out.push(`<circle cx="${r1(at(3.15, 1.1)[0])}" cy="${r1(at(3.15, 1.1)[1])}" r="0.36" fill="#2b1d16" />`);
+        out.push(curve(at(2.0, 2.2), at(3.0, 2.6), at(4.2, 2.2), hairD, 0.45, 0.9));           // brow
+        out.push(curve(at(3.6, -3.4), at(4.1, -3.3), at(4.4, -3.1), '#8a4b3a', 0.45, 0.85));    // lips
+        out.push(curve(at(1.6, -4.0), at(0.4, -2.0), at(-1.6, -1.6), skinD, 0.35, 0.35));       // jaw line
       }
     }
+    // Torso: chest, waist and belly follow build; tank top on top.
+    const tw = (0.76 + 0.3 * z), belly = soft * (f ? 9 : 14);
+    const top = K.top, topD = mix(K.top, '#000000', 0.35), topL = mix(K.top, '#ffffff', 0.18);
+    function torsoSide() {
+      const at = (k, off) => add(add(J.H, up, LEN.torso * k), fwd, off);
+      const shape = [[-0.06, 3.9], [0.18, 3.8 + belly * 0.4], [0.4, 3.8 + belly], [0.62, (f ? 4.6 : 4.3) + belly * 0.35], [0.8, f ? 5.4 : 4.8], [0.95, 3.4],
+        [1.03, 0.8], [1.0, -2.6], [0.82, -3.9], [0.55, -3.4 - belly * 0.12], [0.3, -3.6], [0.08, -4.8], [-0.1, -4.4]];
+      return shape.map(([k, o]) => at(k, o * (o > 0 ? tw : 0.8 + 0.2 * z)));
+    }
+    function torsoFront() {
+      const side = dir(t + 90);
+      const at = (k, x) => add(add(J.H, up, LEN.torso * k), side, x);
+      const sw = SHOULDER_W + 1.4, ww = (f ? 4.2 : 5.2) * tw + belly * 0.95, hw = (f ? 6.2 : 5.4) * tw + belly * 0.45, cw = (f ? 5.6 : 6.6) * tw;
+      return [at(1.04, sw - 2.4), at(0.96, sw), at(0.75, cw), at(0.45, ww), at(0.12, hw), at(-0.06, hw - 1.4),
+              at(-0.06, -hw + 1.4), at(-0.12 + 0.24, -hw), at(0.45, -ww), at(0.75, -cw), at(0.96, -sw), at(1.04, -sw + 2.4)];
+    }
+    const neck = () => out.push(shaded(taperPts(J.S, J.N, [[0, f ? 1.9 : 2.5], [0.6, f ? 1.6 : 2.1], [1, f ? 1.6 : 2.0]]), skin, skinD, null));
     if (J.front) {
       leg(J.H2, J.K2, J.A2, J.F2, false); leg(J.H1, J.K1, J.A1, J.F1, false);
-      out.push(seg(J.H1, J.H2, W.th + 1.5, K.pants));
-      out.push(blob(torsoFront(), K.top));
-      out.push(seg(J.S, J.N, W.neck, PAL.skin));
+      out.push(shaded(taperPts(J.H2, J.H1, [[0, 3.2 * Lg], [1, 3.2 * Lg]]), K.pants, mix(K.pants, '#000000', 0.35), null));
+      neck();
+      // Shoulders and arms show around a tank top.
+      out.push(shaded(torsoFront(), skin, skinD, skinL));
+      const side = dir(t + 90), at = (k, x) => add(add(J.H, up, LEN.torso * k), side, x);
+      const tank = [at(0.98, 3.2), at(0.8, 4.6 * tw + 0.6), at(0.45, (f ? 4.2 : 5.2) * tw + belly * 0.95), at(0.12, (f ? 6.2 : 5.4) * tw + belly * 0.45), at(-0.06, 4.4 * tw),
+                    at(-0.06, -4.4 * tw), at(0.12, -(f ? 6.2 : 5.4) * tw - belly * 0.45), at(0.45, -(f ? 4.2 : 5.2) * tw - belly * 0.95), at(0.8, -4.6 * tw - 0.6), at(0.98, -3.2), at(0.86, 0)];
+      out.push(shaded(tank, top, topD, topL));
+      if (!f) {
+        out.push(curve(at(0.78, -4.2 * tw), at(0.68, 0), at(0.78, 4.2 * tw), topD, 0.4, 0.4));            // pec line
+        if (lean > 0.2) [0.5, 0.38, 0.26].forEach(k => out.push(curve(at(k, -1.6), at(k - 0.02, 0), at(k, 1.6), topD, 0.3, 0.2 + lean * 0.3)));
+      } else out.push(curve(at(0.7, -3.6 * tw), at(0.62, 0), at(0.7, 3.6 * tw), topD, 0.4, 0.4));
       head();
       arm(J.S2, J.E2, J.W2, false); arm(J.S1, J.E1, J.W1, false);
     } else {
       arm(J.S2, J.E2, J.W2, true);
       leg(J.H2, J.K2, J.A2, J.F2, true);
-      out.push(seg(J.S, J.N, W.neck, PAL.skin));
+      neck();
       head();
-      out.push(blob(torsoSide(), K.top));
-      out.push(`<circle cx="${r1(J.H[0])}" cy="${r1(J.H[1])}" r="${r1(W.th / 2 + 0.6)}" fill="${K.pants}" />`);
+      const tp = torsoSide();
+      out.push(shaded(tp, top, topD, topL));
+      const at = (k, off) => add(add(J.H, up, LEN.torso * k), fwd, off);
+      out.push(curve(at(0.56, (f ? 4.4 : 4.1) * tw), at(0.68, 2.0), at(0.86, 0.6), topD, 0.4, 0.45));     // chest under-line
+      // Glutes and shorts at the hip.
+      const gl = [at(0.12, -4.6), at(-0.12, -4.9 - soft * 1.5), at(-0.32, -3.2), at(-0.3, 2.4), at(-0.05, 4.0 * tw), at(0.14, 3.6 * tw)];
+      out.push(shaded(gl, K.pants, mix(K.pants, '#000000', 0.35), mix(K.pants, '#ffffff', 0.12)));
       leg(J.H1, J.K1, J.A1, J.F1, false);
       arm(J.S1, J.E1, J.W1, false);
     }
     return out.join('');
   }
 
+  // A standing figure at a given build, for the Progress screen.
+  function bodySvg(body, label) {
+    const keep = Object.assign({}, BODY), keepS = SHOULDER_W, keepH = HIP_W;
+    setBody(body);
+    const pose = Object.assign({}, FSTAND, { arm1: { u: 168, f: 172 }, arm2: { u: -168, f: -172 } });
+    const html = `<svg class="ex-art body-fig" viewBox="${VIEWBOX}" role="img" aria-label="${label || 'Body'}">${bodyParts(joints(pose))}</svg>`;
+    Object.assign(BODY, keep); SHOULDER_W = keepS; HIP_W = keepH;
+    return html;
+  }
   function svgFor(id, ms, opts) {
     const art = ART[id];
     if (!art) return '';
@@ -840,7 +955,7 @@
 
   function has(id) { return !!ART[id]; }
 
-  const ExerciseArt = { ART, joints, poseAt, svg, svgFor, mount, has, frameCount, setBody, BODY, FLOOR, VIEWBOX };
+  const ExerciseArt = { ART, joints, poseAt, svg, svgFor, mount, has, frameCount, setBody, bodySvg, BODY, FLOOR, VIEWBOX };
   if (typeof module !== 'undefined' && module.exports) module.exports = ExerciseArt;
   else root.ExerciseArt = ExerciseArt;
 })(typeof window !== 'undefined' ? window : globalThis);

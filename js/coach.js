@@ -2093,8 +2093,18 @@ function weightPanelHtml(full) {
     : `<p class="muted small">Set a goal weight to see how far you have to go.</p>`;
   const week = sum.weekChange != null ? `<p class="muted small">Weekly average: ${sum.weekChange <= 0 ? '▼' : '▲'} ${Math.abs(sum.weekChange)} kg on the week before.</p>` : '';
   const due = sum.weighInDue ? `<p class="wt-due">⏰ Weekly weigh-in due: last one was ${plural(sum.daysSince, 'day')} ago.</p>` : '';
-  return head + prog + (full ? weightChartSvg(sum) + week : '') + due +
+  return head + prog + (full ? bodyStagesHtml(sum) + weightChartSvg(sum) + week : '') + due +
     `<button class="btn ${sum.weighInDue ? 'primary' : 'soft'} full" data-weight-open>⚖️ Log weight</button>`;
+}
+// Your body at your start, now and goal weight, drawn from your height.
+function bodyStagesHtml(sum) {
+  if (!window.ExerciseArt || !ExerciseArt.bodySvg) return '';
+  const p = profile(), h = Number(p.height);
+  if (!(h >= 120)) return '<p class="muted small">Add your height in Settings > You to see your body change as your weight does.</p>';
+  const bmi = kg => kg / Math.pow(h / 100, 2);
+  const stages = [['Start', sum.start], ['Now', sum.current]];
+  if (sum.goal) stages.push(['Goal', sum.goal]);
+  return `<div class="body-stages">${stages.map(([l, kg]) => `<div class="body-stage"><div class="body-fig-box">${ExerciseArt.bodySvg({ sex: p.sex, age: p.age, bmi: bmi(kg) }, l)}</div><small>${l}</small><b>${kg} kg</b></div>`).join('')}</div>`;
 }
 function bindWeightPanel(root) {
   const b = root && root.querySelector('[data-weight-open]');
