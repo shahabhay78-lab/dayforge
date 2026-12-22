@@ -24,7 +24,7 @@ D.ROUTINES.forEach(r => {
   assert.equal(new Set(c.map(x => x.id)).size, 5);
   const ws = L.prepSeconds(w), cs = L.prepSeconds(c);
   assert.ok(ws >= 150 && ws <= 240, r.id + ' warm-up ' + ws);
-  assert.ok(cs >= 150 && cs <= 240, r.id + ' cool-down ' + cs);
+  assert.ok(cs >= 130 && cs <= 300, r.id + ' cool-down ' + cs); // 30s a side (ACSM 10 to 30s)
 });
 
 // Matches the day: push day stretches chest and triceps, leg day stretches legs.

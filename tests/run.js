@@ -11,3 +11,4 @@ require('./cardio.test.js');
 require('./engine.test.js');
 require('./learn.test.js');
 require('./safety.test.js');
+require('./superset.test.js');
