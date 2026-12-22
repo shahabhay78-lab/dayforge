@@ -1023,3 +1023,7 @@ body.theme-light .splash-mark { background: var(--ink); border-radius: 26px; pad
 .ex-card.in-ss { border-left: 4px solid var(--lime, #B8F15A); }
 .ex-card.ss-a { margin-bottom: 4px; border-bottom-left-radius: 6px; }
 .ex-card.ss-b { margin-top: 0; border-top-left-radius: 6px; }
+
+/* Drop set row */
+.set-row.drop { background: rgba(184, 241, 90, .12); border-radius: 12px; }
+.set-row.drop .set-num { font-weight: 800; color: var(--text); }

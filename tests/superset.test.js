@@ -42,3 +42,35 @@ const reg = Object.assign({}, prof, { level: 'regular' });
 assert.ok(L.supersetPlan(ids, L.programFor(reg, [], D, {}), D, reg).pairs.length > 0);
 
 console.log('superset tests ok');
+
+// Drop sets: one isolation or machine move, never for care, 55+, Tough, barbells.
+{
+  const gp = { goal: 'tone', level: 'regular', trainingDays: [1, 3, 5], strength: 'gym', bands: [2, 3, 4] };
+  const pg = L.programFor(gp, [], D, {});
+  const push = L.programMoves(D.getRoutine('gym_push'), pg, D);
+  const d = L.dropPick(push, push.map(() => null), pg, D, gp);
+  assert.ok(d.id && d.kind === 'kg' && !D.isCompound(d.id), 'push drop: ' + d.id);
+  assert.notStrictEqual(D.getExercise(d.id).equip, 'barbell');
+  const legs = L.programMoves(D.getRoutine('gym_legs_a'), pg, D);
+  const lplan = L.supersetPlan(legs, pg, D, gp);
+  assert.strictEqual(L.dropPick(lplan.order, lplan.groups, pg, D, gp).id, 'leg_press', 'machines are fine for a big lift');
+  assert.strictEqual(L.dropPick(push, null, pg, D, Object.assign({}, gp, { age: 58 })).id, null);
+  assert.strictEqual(L.dropPick(push, null, pg, D, Object.assign({}, gp, { dropSets: false })).id, null);
+  assert.strictEqual(L.dropPick(push, null, L.programFor(Object.assign({}, gp, { health: { answered: true, flags: ['heart'] } }), [], D, {}), D, gp).id, null);
+  const newbie = Object.assign({}, gp, { level: 'new' });
+  assert.strictEqual(L.dropPick(push, null, L.programFor(newbie, [], D, {}), D, newbie).why, 'foundation');
+  // In a superset, a move never also gets a drop set.
+  const groups = push.map((_, i) => i >= push.length - 2 ? 'A' : null);
+  const d2 = L.dropPick(push, groups, pg, D, gp);
+  assert.ok(!d2.id || push.indexOf(d2.id) < push.length - 2);
+  // About 25% off, rounded to a real weight.
+  assert.strictEqual(L.dropKg(12, 'dumbbell'), 9);
+  assert.strictEqual(L.dropKg(30, 'cable'), 22.5);
+  assert.strictEqual(L.dropKg(4, 'dumbbell'), 3);
+  assert.strictEqual(L.dropBand(4, [2, 3, 4]), 3);
+  assert.strictEqual(L.dropBand(2, [2, 3]), null);
+  // Leg days get a calf superset.
+  const lp = L.supersetPlan(legs, pg, D, gp);
+  assert.ok(lp.pairs.some(pr => pr.includes('db_calf_raise')));
+  console.log('drop set tests ok');
+}
