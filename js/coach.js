@@ -891,7 +891,7 @@ function renderHome() {
     if (ox) ox.onclick = () => { localStorage.removeItem(OFFER_TEST_KEY); Storage.setState({ offerBanner: null }); renderHome(); };
   }
   // Today card
-  const nextId  = L.suggestRoutine(t, p, ws, D);
+  const nextId  = L.suggestRoutine(t, p, ws, D, aw);
   // An unfinished workout from before you switched between bands and gym:
   // Resume asks first whether to keep it or start today's workout in the new style.
   $('#home-resume').innerHTML = !draft ? '' : `<div class="resume"><span>⏸️ ${esc(draft.name)} is still open</span><button class="btn small primary" id="home-resume-btn">Resume</button></div>`;
@@ -1039,7 +1039,7 @@ function workoutLine(w) {
    Choosing a workout
 ================================================ */
 function openRoutinePicker(past) {
-  const next = L.suggestRoutine(today(), profile(), workouts(), D);
+  const next = L.suggestRoutine(today(), profile(), workouts(), D, away());
   const order = profile().strength === 'gym' ? ['gym', 'hiit', 'cardio', 'band'] : ['band', 'gym', 'hiit', 'cardio'];
   const html = `
     ${past ? '<p class="muted small" style="margin-bottom:10px">Pick what you did. You can change the date on the next screen.</p>' : ''}
@@ -1194,7 +1194,7 @@ function askStyleSwitch() {
   const d = Storage.getDraft(), p = profile();
   if (!d || !draftStyleMismatch(d, p)) return false;
   const ws = workouts();
-  const nextId = L.suggestRoutine(today(), p, ws, D);
+  const nextId = L.suggestRoutine(today(), p, ws, D, away());
   const next = D.getRoutine(nextId);
   if (!next || D.routineStyle(next) === D.routineStyle(D.getRoutine(d.routineId))) return false;
   const was = D.routineStyle(D.getRoutine(d.routineId)) === 'gym' ? 'gym' : 'band';
@@ -2530,7 +2530,7 @@ function reminderText() {
   const now = new Date();
   const due = L.reminderDue(t, now.getHours() * 60 + now.getMinutes(), profile(), workouts(), away(), 2);
   if (!due) return null;
-  const routine = D.getRoutine(L.suggestRoutine(t, profile(), workouts(), D));
+  const routine = D.getRoutine(L.suggestRoutine(t, profile(), workouts(), D, away()));
   return {
     title: due.status === 'catchup' ? '💪 Catch-up workout?' : `💪 Time for ${routine.name}`,
     body: `${due.done} of ${due.target} this week. ${isCardioDay(routine) ? `Steady cardio, about ${prog().cardio.session}` : `${D.routineStyle(routine) === 'gym' ? 'Gym time, about' : isCircuit(routine) ? 'No equipment needed, about' : 'Bands out, about'} ${routine.minutes}`} minutes.`,

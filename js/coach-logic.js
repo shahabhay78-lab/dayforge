@@ -773,11 +773,36 @@
     }
     return leastRecentIn(blockWindow(fams[slot], block, slot), sorted, slot);
   }
-  function nextRoutineId(profile, workouts, date) {
+  function nextRoutineId(profile, workouts, date, away) {
     const rot = rotationFor(profile);
     const sorted = sortedWorkouts(workouts);
     const block = date ? blockInfo(date, sorted).block : 0;
+    const sw = date ? shortWeek(profile, sorted, date, away) : null;
+    if (sw) return pickForSlot(sw.slots[0], sorted, profile, block);
     return pickForSlot(rot[nextSlotIndex(rot, sorted)], sorted, profile, block);
+  }
+  // A short week: missed or away days leave fewer training days this week
+  // (Monday to Sunday) than planned. The days left are planned as their own
+  // smaller week (the plan for that many days), minus what was already done
+  // this week, so strength days come first and a cardio day or extra circuit
+  // is what drops out. Returns null for a normal week.
+  function shortWeek(profile, workouts, date, away) {
+    const days = (profile && profile.trainingDays) || [];
+    if (days.length < 2) return null;
+    const set = awaySet(away);
+    const ws = weekStart(date);
+    const done = trainedIn(sortedWorkouts(workouts)).filter(w => w.date >= ws && w.date < date);
+    const doneDates = new Set(done.map(w => w.date));
+    const left = weekDates(ws).filter(d => d >= date && days.includes(dayOfWeek(d)) && !set.has(d)).length;
+    const n = doneDates.size + left;
+    if (!left || n >= days.length) return null;
+    const small = rotationFor(Object.assign({}, profile, { trainingDays: days.slice(0, Math.max(1, n)) }));
+    const slots = small.slice();
+    done.forEach(w => { const i = slots.indexOf(familyOf(w.routineId)); if (i >= 0) slots.splice(i, 1); });
+    if (!slots.length) return null;
+    const full = rotationFor(profile);
+    const dropped = full.filter(f => !small.includes(f));
+    return { n, planned: days.length, left, slots, small, dropped: Array.from(new Set(dropped)) };
   }
 
   // ---- Training blocks: 4 weeks building, then a lighter week ----
@@ -920,11 +945,12 @@
   // The routine for a training day on `date`: next in the rotation, unless
   // it repeats the moves or the hard-worked muscles of the last two days.
   // Then the plan's other options are tried and the freshest one wins.
-  function pickRoutine(date, profile, workouts, data) {
+  function pickRoutine(date, profile, workouts, data, away) {
     const sorted = sortedWorkouts(workouts).filter(w => w.date < date);
     const block = blockInfo(date, sorted).block;
-    const base = nextRoutineId(profile, sorted, date);
-    const out = { id: base, swapped: false, why: null, loaded: [], recent: [] };
+    const base = nextRoutineId(profile, sorted, date, away);
+    const sw = shortWeek(profile, sorted, date, away);
+    const out = { id: base, swapped: false, why: null, loaded: [], recent: [], shortWeek: sw };
     if (!data) return out;
     const recent = recentBefore(date, sorted);
     out.recent = recent;
@@ -942,7 +968,7 @@
     const baseShare = moveShare(base, recent, data, prog);
     const baseOver = loaded.length ? overlap(base, loaded, data) : 0;
     if (baseShare < 0.34 && baseOver <= 0.4) return out;
-    const rot = rotationFor(profile);
+    const rot = sw ? sw.slots : rotationFor(profile);
     const strength = strengthOf(profile);
     const pools = strength === 'gym' ? [GYM_FAMILIES] : strength === 'mix' ? [BAND_FAMILIES, GYM_FAMILIES] : [BAND_FAMILIES];
     const options = [];
@@ -973,10 +999,10 @@
   }
 
   // The workout to suggest now: today's, or the next one if today is done.
-  function suggestRoutine(today, profile, workouts, data) {
+  function suggestRoutine(today, profile, workouts, data, away) {
     const sorted = sortedWorkouts(workouts);
     const doneToday = trainedIn(sorted.filter(w => w.date === today)).length > 0;
-    return pickRoutine(doneToday ? addDays(today, 1) : today, profile, sorted, data).id;
+    return pickRoutine(doneToday ? addDays(today, 1) : today, profile, sorted, data, away).id;
   }
 
   // ---- Tomorrow's plan, predicted from today ----
@@ -1024,7 +1050,7 @@
     }
 
     const sorted = sortedWorkouts(workouts).filter(w => w.date <= today);
-    const pick = pickRoutine(tmr, profile, sorted, data);
+    const pick = pickRoutine(tmr, profile, sorted, data, away);
     const routineId = pick.id;
     const swapped = pick.swapped;
     const loaded = pick.loaded;
@@ -1067,8 +1093,16 @@
       }
     }
 
+    // Short week: say so, and what waits until next week.
+    const sw = pick.shortWeek;
+    if (sw && data && st !== 'rest') {
+      const nm = { upper: 'upper body', lower: 'lower body', full: 'full body', circuit: 'a circuit', cardio: 'cardio' };
+      const waits = sw.dropped.includes('cardio') ? ' The cardio day waits until next week.'
+        : sw.dropped.includes('circuit') ? ' The extra circuit waits until next week.' : '';
+      reason = `${sw.n} training days this week instead of ${sw.planned}, so the days left are planned as a ${sw.n}-day week: ${joinNames(sw.slots.map(f => nm[f] || f))} to go.${waits} ` + reason;
+    }
     const kind = st === 'planned' ? 'train' : st === 'catchup' ? 'catchup' : 'rest';
-    return { date: tmr, kind, routineId, reason, swapped, loaded, nextDate };
+    return { date: tmr, kind, routineId, reason, swapped, loaded, nextDate, shortWeek: sw || null };
   }
 
   // Evening plan notification: due once at the plan time when tomorrow is a training day.
@@ -1273,7 +1307,7 @@
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
     personalBests, newBests, lastSetsFor, lastSessionsFor, progressionTip, bodyweightTip, blockInfo, blockWindow, weeklyVolume, restFor, weightRate,
-    rotationFor, circuitsPerWeek, nextRoutineId, pickRoutine, suggestRoutine, moveShare, cardioPlan, cardioPick, firstTrainedDate, trainedCount, programFor, programMoves, programSets, supersetPlan, supersetOk, dropOk, dropPick, dropKg, dropBand, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
+    rotationFor, circuitsPerWeek, nextRoutineId, shortWeek, pickRoutine, suggestRoutine, moveShare, cardioPlan, cardioPick, firstTrainedDate, trainedCount, programFor, programMoves, programSets, supersetPlan, supersetOk, dropOk, dropPick, dropKg, dropBand, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
     duoWeek, duoCompare, stepsWeek,
     weightSummary, strengthOf, isGymRoutine, pickForSlot, nextKgStep,
     prepFor, prepSeconds,
