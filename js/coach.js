@@ -825,16 +825,9 @@ function renderHome() {
   // Today card
   const nextId  = L.suggestRoutine(t, p, ws, D);
   // An unfinished workout from before you switched between bands and gym:
-  // if nothing is logged in it yet, offer today's workout in the new style.
-  const switched = draft && draftStyleMismatch(draft, p);
-  const nextName = (D.getRoutine(nextId) || {}).name || 'today\'s workout';
-  $('#home-resume').innerHTML = !draft ? '' : switched && !draftHasSets(draft) ? `
-    <div class="resume switch"><span>⏸️ ${esc(draft.name)} is still open from before you switched to ${p.strength === 'gym' ? 'the gym' : 'bands'}.</span>
-      <div class="resume-btns"><button class="btn small primary" id="home-switch-btn">Start ${esc(nextName)}</button><button class="btn small ghost" id="home-resume-btn">Resume old one</button></div></div>`
-    : `<div class="resume"><span>⏸️ ${esc(draft.name)} is still open${switched ? '. Finish or discard it to start your ' + (p.strength === 'gym' ? 'gym' : 'band') + ' workout' : ''}</span><button class="btn small primary" id="home-resume-btn">Resume</button></div>`;
-  if (draft) $('#home-resume-btn').onclick = () => resumeSession();
-  const sw = $('#home-switch-btn');
-  if (sw) sw.onclick = () => { Storage.clearDraft(); App.session = null; startSession(nextId); };
+  // Resume asks first whether to keep it or start today's workout in the new style.
+  $('#home-resume').innerHTML = !draft ? '' : `<div class="resume"><span>⏸️ ${esc(draft.name)} is still open</span><button class="btn small primary" id="home-resume-btn">Resume</button></div>`;
+  if (draft) $('#home-resume-btn').onclick = () => draftStyleMismatch(Storage.getDraft(), profile()) ? askStyleSwitch() : resumeSession();
   const routine = D.getRoutine(nextId);
   const gap     = L.homeDaysSinceLast(t, ws, aw);
   const vars    = { name: st.name || 'friend', routine: routine.name, minutes: routine.minutes, left: Math.max(0, wk.target - wk.daysWorked), days: (gap || 0) + 1 };
@@ -1105,8 +1098,38 @@ function fixDraftUnits(s) {
 }
 
 // True once any set in an unfinished workout has been ticked or has reps typed.
-function draftHasSets(d) {
-  return !!d && (d.exercises || []).some(ex => (ex.sets || []).some(x => x.done || (x.reps !== '' && x.reps != null && Number(x.reps) > 0)));
+// Popup when the open workout is from the other style (gym vs bands).
+// Empty: start today's workout in the new style, or keep the old one.
+// Sets logged: save them as a workout first, so nothing is lost.
+function askStyleSwitch() {
+  const d = Storage.getDraft(), p = profile();
+  if (!d || !draftStyleMismatch(d, p)) return false;
+  const ws = workouts();
+  const nextId = L.suggestRoutine(today(), p, ws, D);
+  const next = D.getRoutine(nextId);
+  if (!next || D.routineStyle(next) === D.routineStyle(D.getRoutine(d.routineId))) return false;
+  const was = D.routineStyle(D.getRoutine(d.routineId)) === 'gym' ? 'gym' : 'band';
+  const now = was === 'gym' ? 'bands' : 'the gym';
+  const kept = cleanedExercises(d);
+  const n = kept.reduce((a, ex) => a + ex.sets.length, 0), logged = n > 0;
+  const html = `<p class="lead" style="margin:0 0 14px">${esc(d.name)} is a ${was} workout and it's still open. You now train with ${now}.${logged ? ` It has ${n} set${n === 1 ? '' : 's'} logged.` : ''}</p>
+    <button class="btn primary full" id="sw-new">${logged ? `Save logged sets, start ${esc(next.name)}` : `Start ${esc(next.name)}`}</button>
+    <button class="btn ghost full" id="sw-keep" style="margin-top:10px">Keep ${esc(d.name)}</button>`;
+  openSheet(`Switch to ${was === 'gym' ? 'a band' : 'a gym'} workout?`, html, body => {
+    $('#sw-keep', body).onclick = () => { closeSheet(); resumeSession(); };
+    $('#sw-new', body).onclick = () => {
+      if (logged) {
+        const mins = Math.max(1, Math.round((Date.now() - new Date(d.startedAt).getTime()) / 60000)) || 1;
+        const w = { id: d.id, date: d.date, routineId: d.routineId, name: d.name, startedAt: d.startedAt,
+          minutes: Math.min(mins, 180), feel: null, notes: '', exercises: kept };
+        if (d.warmup === 'done') w.warmup = true;
+        Storage.saveWorkout(w);
+      }
+      Storage.clearDraft(); App.session = null; closeSheet();
+      startSession(nextId);
+    };
+  });
+  return true;
 }
 // The unfinished workout is gym but the plan is now bands, or the other way.
 function draftStyleMismatch(d, p) {
@@ -2476,6 +2499,7 @@ function renderSettings() {
     const c = STRENGTH_CHOICES.find(x => x.id === b.dataset.setStrength);
     save({ strength: c.id }, `Strength days: ${c.name.toLowerCase()}.`);
     renderSettings();
+    askStyleSwitch();
   });
   $('#set-cardio-day').onchange = e => { save({ cardioDay: e.target.checked }, e.target.checked ? 'Cardio day on.' : 'Cardio day off.'); renderSettings(); };
   $('#set-catchup').onchange = e => { save({ catchUp: e.target.checked }, e.target.checked ? 'Catch-up workouts on rest days on.' : 'Rest days stay rest.'); renderSettings(); };
