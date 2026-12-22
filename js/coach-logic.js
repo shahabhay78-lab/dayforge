@@ -383,11 +383,45 @@
       ci = Math.min(ci, b.care === 'gentle' ? 0 : 1);
       if (b.care === 'gentle') {
         out.easier = true;
-        out.rest += 15;
-        out.restMain += 15;
         out.hintShift = Math.min(out.hintShift, 0);
         out.notes.push('Jump-free, easier moves with longer rest to protect your joints. We build up from here.');
       } else out.notes.push('Jump-free moves to go easy on your knees and ankles.');
+    }
+    // Health check: a yes keeps moves easy and jump-free until a doctor
+    // clears training. Sore areas swap the moves that load them.
+    const hq = (profile && profile.health) || {};
+    const flags = (hq.flags || []).filter(x => x !== 'joint');
+    out.healthFlags = (hq.flags || []).slice();
+    out.healthHold = !!(flags.length && !hq.cleared);
+    if (out.healthHold) {
+      out.lowImpact = true;
+      out.easier = true;
+      out.hintShift = Math.min(out.hintShift, 0);
+      ci = 0;
+      out.notes.push('Easy, jump-free moves for now because of your health check. Once a doctor says you can train harder, turn on "A doctor says I can exercise" in Settings, You.');
+    }
+    const areas = data.SORE_AREAS || {};
+    out.sore = ((profile && profile.sore) || []).filter(a => areas[a]);
+    if (out.sore.includes('knees')) out.lowImpact = true;
+    if (out.sore.length) {
+      const names = out.sore.map(a => areas[a].name.toLowerCase());
+      out.notes.push('Moves that load your ' + joinNames(names) + ' are swapped for safer ones.');
+    }
+    // Longer rests for the body you bring: new to training (first phase),
+    // 55+ or carrying extra weight, more again from 65+ or a higher BMI, and
+    // at least 30s more after a yes on the health check. Capped so a session
+    // doesn't drag: up to 45s extra, 2 min 15s on small moves, 3 min on big lifts.
+    let extra = (b.care === 'gentle' ? 30 : b.care === 'low' ? 15 : 0) + (level === 'new' && phase === 'foundation' ? 15 : 0);
+    if (out.healthHold) extra = Math.max(extra, 30);
+    extra = Math.min(45, extra);
+    out.restExtra = extra;
+    if (extra) {
+      out.rest = Math.min(135, out.rest + extra);
+      out.restMain = Math.min(180, out.restMain + extra);
+      const why = [level === 'new' && phase === 'foundation' ? 'being new to training' : null,
+        b.care ? (b.age && b.age >= 55 ? 'your age' : 'your body weight') : null,
+        out.healthHold ? 'your health check' : null].filter(Boolean);
+      out.notes.push(`Rests are ${extra}s longer because of ${joinNames(why)}.`);
     }
     out.circuitLevel = steps[ci];
     out.bodyStd = b.std; out.bmiCategory = b.category; out.waist = b.waist; out.waistRisk = b.waistRisk;
@@ -551,6 +585,7 @@
       let e = id;
       if (prog.lowImpact && data.LOW_IMPACT) e = data.LOW_IMPACT[e] || e;
       if (easier) e = (routine.easier && routine.easier[id]) || data.EASIER[e] || e;
+      if (prog.sore && prog.sore.length && data.safeMove) e = data.safeMove(e, prog.sore);
       if (!out.includes(e)) out.push(e);
     });
     let ids = out;
@@ -1085,7 +1120,8 @@
   function prepFor(phase, ids, D, opts) {
     opts = opts || {};
     const max = opts.max || 5;
-    const pool = (D.PREP || []).filter(m => m.phase === phase);
+    const avoid = opts.avoid || [];
+    const pool = (D.PREP || []).filter(m => m.phase === phase && !(m.stress || []).some(x => avoid.includes(x)));
     const w = {};
     (ids || []).forEach(id => {
       const m = D.detailOf(id);

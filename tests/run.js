@@ -10,3 +10,4 @@ require('./variety.test.js');
 require('./cardio.test.js');
 require('./engine.test.js');
 require('./learn.test.js');
+require('./safety.test.js');
