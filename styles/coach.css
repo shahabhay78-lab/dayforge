@@ -1004,3 +1004,6 @@ body.theme-light .splash-mark { background: var(--ink); border-radius: 26px; pad
 .body-stage .body-fig-box { aspect-ratio: 1 / 1.06; border-radius: 14px; background: var(--card-2); padding: 4px; }
 .body-stage small { display: block; color: var(--text-2); font-size: 12px; margin-top: 4px; }
 .body-stage b { font-size: 14px; }
+.resume.switch { flex-direction: column; align-items: stretch; gap: 8px; }
+.resume.switch .resume-btns { display: flex; gap: 8px; }
+.resume.switch .resume-btns .btn { flex: 1; }
