@@ -247,7 +247,7 @@ function infoText(key) {
     you: ['Goal and level', `<p>DayForge runs your training like a personal trainer, in three phases. You're in <b>${D.PHASES[pr.phase].name}</b>: ${pr.sets} sets on the main moves, ${pr.reps[0]} to ${pr.reps[1]} reps, ${pr.rest}s rest.</p>${li([
       '<b>Foundation:</b> easier versions (like incline push-ups), up to 5 moves, 2 sets. Learn the form.',
       '<b>Build:</b> full versions, up to 6 moves, 3 sets, weight or band going up.',
-      '<b>Perform:</b> every move, extra sets on the first two, at your goal\'s intensity.'])}<p>Your <b>level</b> sets where you start. New to working out moves on after 8 and 20 workouts, getting back into it after 4 and 12, already training starts at Perform. A workout you rate Tough counts as half, so you move on only when the sessions stop feeling too hard. Easier versions of moves in Foundation are for people new to training; getting back into it gets the full moves with fewer sets.</p><p>Your <b>goal</b> sets reps, rest and your week: strength keeps more lifting days, tone up and lose fat adds circuits from 3 days a week.</p><p><b>How it felt</b> changes the next workout. Tough: fewer sets, fewer reps, more rest, and easier versions after two tough ones in a row. Easy: more reps and less rest, and an extra set after two easy ones.</p><p><b>Blocks:</b> training runs in 5-week blocks: 4 building weeks, then a lighter week with half the sets at the same weights so your body catches up. The main lifts stay the same for a whole block so you can add to them; the next block changes the workouts. Two Tough ratings in a row, or reps dropping on 2 or more lifts in a week, bring the lighter week forward.</p><p><b>Weights and reps</b> follow double progression. Stay on a weight until every set reaches the top of the rep range, then add a little (1 kg on light dumbbells, 2.5 kg, or 5 kg on heavy leg lifts) or go up a band, and start again at the bottom of the range. Most sets short: go back down. Same weight and no more reps for 3 sessions is a stall: drop about 10% and build back up. Bodyweight moves add reps, then move to a harder version.</p><p><b>Rest:</b> longer on the big lifts (squats, presses, rows, deadlifts) and 60 to 90 seconds on smaller moves. The timer sets it for each move.</p><p><b>Weekly sets:</b> the coach counts the hard sets your week gives chest, back, shoulders and legs, and adds a set where a muscle falls short of the target for your phase (6, then 8, then 10 a week). Back is kept close to chest so pulling keeps up with pushing.</p><p><b>About you</b> (height, age, sex, waist) is optional. It uses Asian Indian cut-offs unless you pick global ones: jump-free cardio from a BMI of 27.5 or age 55, and easier moves with longer rest from 32.5 or age 65 (30 and 35 with global cut-offs). A waist over 90 cm for men or 80 cm for women (102 and 88 global) keeps your cardio aim at 150 minutes a week or more. It's never shown to your partner.</p><p><b>Cardio</b> is planned by the week: 150 minutes for health, or 225 with 3 kg or more to lose once you're past Foundation. Your cardio day, circuits and daily steps (above about 5,000 a day) count first; strength days end with a finisher of up to 10, 15 or 20 minutes only if there's a gap. Weigh-ins are checked too: weight flat for 2 weeks or more means a food check, not more cardio, and losing more than 1% of your weight a week means eat a little more protein.</p>`],
+      '<b>Perform:</b> every move, extra sets on the first two, at your goal\'s intensity.'])}<p>Your <b>level</b> sets where you start. New to working out moves on after 8 and 20 workouts, getting back into it after 4 and 12, already training starts at Perform. A workout you rate Tough counts as half, so you move on only when the sessions stop feeling too hard. Easier versions of moves in Foundation are for people new to training; getting back into it gets the full moves with fewer sets.</p><p>Your <b>goal</b> sets reps, rest and your week: strength keeps more lifting days, tone up and lose fat adds circuits from 3 days a week.</p><p><b>How it felt</b> changes the next workout. Tough: fewer sets, fewer reps, more rest, and easier versions after two tough ones in a row. Easy: more reps and less rest, and an extra set after two easy ones.</p><p><b>Blocks:</b> training runs in 5-week blocks: 4 building weeks, then a lighter week with half the sets at the same weights so your body catches up. The main lifts stay the same for a whole block so you can add to them; the next block changes the workouts. Two Tough ratings in a row, or reps dropping on 2 or more lifts in a week, bring the lighter week forward.</p><p><b>Weights and reps</b> follow double progression. Stay on a weight until every set reaches the top of the rep range, then add a little (1 kg on light dumbbells, 2.5 kg, or 5 kg on heavy leg lifts) or go up a band, and start again at the bottom of the range. Most sets short: go back down. Same weight and no more reps for 3 sessions is a stall: drop about 10% and build back up. Bodyweight moves add reps, then move to a harder version.</p><p><b>Rest:</b> longer on the big lifts (squats, presses, rows, deadlifts) and 60 to 90 seconds on smaller moves. The timer sets it for each move. Being new to training, 55 and over, extra body weight or a yes on the health check adds 15 to 45 seconds.</p><p><b>Weekly sets:</b> the coach counts the hard sets your week gives chest, back, shoulders and legs, and adds a set where a muscle falls short of the target for your phase (6, then 8, then 10 a week). Back is kept close to chest so pulling keeps up with pushing.</p><p><b>About you</b> (height, age, sex, waist) is optional. It uses Asian Indian cut-offs unless you pick global ones: jump-free cardio from a BMI of 27.5 or age 55, and easier moves with longer rest from 32.5 or age 65 (30 and 35 with global cut-offs). A waist over 90 cm for men or 80 cm for women (102 and 88 global) keeps your cardio aim at 150 minutes a week or more. It's never shown to your partner.</p><p><b>Cardio</b> is planned by the week: 150 minutes for health, or 225 with 3 kg or more to lose once you're past Foundation. Your cardio day, circuits and daily steps (above about 5,000 a day) count first; strength days end with a finisher of up to 10, 15 or 20 minutes only if there's a gap. Weigh-ins are checked too: weight flat for 2 weeks or more means a food check, not more cardio, and losing more than 1% of your weight a week means eat a little more protein.</p>`],
     week: ['Your week', li([
       '<b>Training days</b> set your weekly goal. Your streak counts the weeks in a row where you hit it.',
       '<b>Strength workouts</b> picks bands, gym or a mix for strength days.',
@@ -270,6 +270,12 @@ function infoText(key) {
     bands: ['My bands', li([
       'Tick the loop bands you own, from lightest to heaviest.',
       'Each set starts with the band you used last time, and the coach suggests the next band up once you hit the top of your rep range.'])],
+    health: ['Health check', `<p>Optional, but it gives you the most personal and safest workouts.</p>${li([
+      '<b>A yes on a health question</b> keeps your moves easy and jump-free, with more rest, until a doctor says you can train harder. Then turn on <b>A doctor says I can exercise</b>.',
+      '<b>Sore areas</b> (knees, lower back, shoulders, wrists) swap the moves that load them for safer ones that work the same muscles. Warm-ups and stretches skip them too.',
+      '<b>During a workout</b>, tap 🩹 on a move that hurts. It swaps that move and can remember the sore area.',
+      'Stop at once and get medical help for chest pain, feeling faint, or breathlessness that doesn\'t settle.',
+      'Your answers stay with your account and are never shown to your partner. DayForge is a coach, not medical advice.'])}`],
     sync: ['Cloud sync', li([
       'Signing in backs up workouts, weigh-ins and settings, and syncs them across your devices.',
       'It is also needed for reminders when the app is closed and for a workout partner.',
@@ -382,6 +388,47 @@ const STRENGTH_CHOICES = [
 
 // Height, age, sex and weight fields, shared by setup and Settings.
 const SEXES = [['f', 'Woman'], ['m', 'Man'], ['', 'Prefer not to say']];
+/* ---- Health check and sore areas (optional) ---- */
+function healthQs(sex) { return D.HEALTH_QS.filter(q => !q.sex || !sex || q.sex === sex); }
+function healthFieldsHtml(d, px) {
+  const flags = (d.health && d.health.flags) || [];
+  const answered = !!(d.health && d.health.answered);
+  return `
+      <div class="health-qs">${healthQs(d.sex).map(q => {
+        const yes = flags.includes(q.id), no = answered && !yes;
+        return `<div class="hq-row"><span>${esc(q.q)}</span><div class="chips"><button class="chip ${yes ? 'on' : ''}" data-${px}-hq="${q.id}" data-v="1">Yes</button><button class="chip ${no ? 'on' : ''}" data-${px}-hq="${q.id}" data-v="0">No</button></div></div>`;
+      }).join('')}</div>
+      <p class="muted small hq-note" id="${px}-hq-note">${healthNote(d)}</p>
+      <div class="field"><label>Sore areas</label><div class="chips">${Object.entries(D.SORE_AREAS).map(([k, a]) => `<button class="chip ${(d.sore || []).includes(k) ? 'on' : ''}" data-${px}-sore="${k}">${a.icon} ${a.name}</button>`).join('')}</div>
+        <small class="muted">Moves that load these are swapped for safer ones.</small></div>`;
+}
+function healthNote(d) {
+  const flags = ((d.health && d.health.flags) || []).filter(x => x !== 'joint');
+  const joint = ((d.health && d.health.flags) || []).includes('joint');
+  if (flags.length) return '⚠️ Please check with a doctor before hard training. Until then your workouts stay easy and jump-free.';
+  if (joint) return 'Pick the sore areas below so the coach can swap moves that load them.';
+  return '';
+}
+function healthFieldsMount(d, px, onChange) {
+  d.health = Object.assign({ flags: [] }, d.health || {});
+  d.health.flags = (d.health.flags || []).slice();
+  d.sore = (d.sore || []).slice();
+  $$(`[data-${px}-hq]`).forEach(b => b.onclick = () => {
+    const id = b.getAttribute(`data-${px}-hq`), yes = b.dataset.v === '1';
+    d.health.flags = d.health.flags.filter(x => x !== id).concat(yes ? [id] : []);
+    d.health.answered = true;
+    d.health.date = today();
+    $$(`[data-${px}-hq="${id}"]`).forEach(x => x.classList.toggle('on', x === b));
+    const n = $('#' + px + '-hq-note'); if (n) n.textContent = healthNote(d);
+    if (onChange) onChange();
+  });
+  $$(`[data-${px}-sore]`).forEach(b => b.onclick = () => {
+    const k = b.getAttribute(`data-${px}-sore`);
+    d.sore = d.sore.includes(k) ? d.sore.filter(x => x !== k) : d.sore.concat(k);
+    b.classList.toggle('on', d.sore.includes(k));
+    if (onChange) onChange();
+  });
+}
 function bodyFieldsHtml(d, px) {
   return `
       <div class="body-grid">
@@ -466,6 +513,15 @@ const SETUP_STEPS = [
       ${bodyFieldsHtml(d, 'su')}`,
     mount: d => bodyFieldsMount(d, 'su'),
     read: d => bodyFieldsRead(d, 'su'),
+  },
+  { // 2c health check (optional)
+    render: d => `
+      <div class="setup-icon">🩺</div>
+      <h2 class="info-h">Health check ${infoBtn('health')}</h2>
+      <p class="lead">Optional, for your safest and most personal workouts. Skip any question you'd rather not answer.</p>
+      ${healthFieldsHtml(d, 'su')}`,
+    mount: d => healthFieldsMount(d, 'su'),
+    read: () => true,
   },
   { // 3 days
     render: d => `
@@ -573,6 +629,7 @@ function finishSetup() {
     reminderOn: d.reminderOn, reminderTime: d.reminderTime, bands: d.bands.length ? d.bands : [2, 3, 4],
     strength: d.strength || 'band',
     height: d.height || null, age: d.age || null, sex: d.sex || null, waist: d.waist || null, bodyStd: d.bodyStd || 'asian',
+    health: d.health && d.health.answered ? d.health : null, sore: d.sore || [],
   });
   if (d.kg && d.kg !== latestKg()) Storage.logWeight(today(), d.kg);
   if (d.reminderOn) Notifications.requestPermission().then(() => scheduleReminder());
@@ -1230,7 +1287,7 @@ function renderSession() {
     const last = L.lastSetsFor(ex.id, ws, null, D.unitOf);
     const tip  = last ? tipFor(ex.id, ws, nb) : null;
     const lastTxt = !last ? (mins ? 'First time doing this one. Go at a pace where you can still talk.'
-        : kgMove ? `First time doing this one. Pick a weight you could lift about ${hi + 3} times, do ${lo} to ${hi} good reps, and log it. The coach builds from there.`
+        : kgMove ? (info.equip === 'barbell' ? `First time doing this one. Learn the form with the empty bar or a light one for a session or two, then pick a weight you could lift about ${hi + 3} times and do ${lo} to ${hi}.` : `First time doing this one. Pick a weight you could lift about ${hi + 3} times, do ${lo} to ${hi} good reps, and log it. The coach builds from there.`)
         : nb ? 'First time doing this one.' : `First time doing this one. Pick a band that lets you do about ${hi + 3} reps, then do ${lo} to ${hi}.`)
       : timed ? `Last time (${relDay(last.date)}): ` + last.sets.map(x => `${x.reps}s`).join(', ')
       : mins ? `Last time (${relDay(last.date)}): ${last.sets.map(x => x.reps).join(' + ')} min`
@@ -1252,6 +1309,7 @@ function renderSession() {
         </div>
         <div class="ex-btns">
           ${D.variationsOf(ex.id).length ? `<button class="ex-menu" data-swap-ex="${ei}" aria-label="Swap for a variation" title="Swap for a variation">⇄</button>` : ''}
+          <button class="ex-menu" data-pain-ex="${ei}" aria-label="This move hurts" title="This move hurts">🩹</button>
           <button class="ex-menu" data-remove-ex="${ei}" aria-label="Remove exercise">✕</button>
         </div>
       </div>
@@ -1313,6 +1371,7 @@ function renderSession() {
     };
   });
   $$('[data-swap-ex]', root).forEach(btn => btn.onclick = () => openSwapSheet(Number(btn.dataset.swapEx)));
+  $$('[data-pain-ex]', root).forEach(btn => btn.onclick = () => openPainSheet(Number(btn.dataset.painEx)));
   $$('[data-sw]', root).forEach(btn => btn.onclick = () => startStopwatch(Number(btn.dataset.e), Number(btn.dataset.s)));
   $$('[data-band]', root).forEach(sel => sel.onchange = () => {
     const ex = s.exercises[Number(sel.dataset.e)];
@@ -1397,6 +1456,56 @@ function openExercisePicker() {
       draw();
     });
     draw();
+  });
+}
+
+// A move hurts: stop it, swap it for one that spares that area, and
+// optionally remember the area. Logged sets stay where they are.
+function painSwapFor(id, area, skip) {
+  const sore = profile().sore || [];
+  const areas = area === 'other' ? sore : sore.concat(area);
+  if (area !== 'other') { const t = D.safeMove(id, areas); if (t !== id && !(skip || []).includes(t)) return t; }
+  // Not in the swap table, or somewhere else: another move for the same
+  // muscle, same kit, a different movement, that spares the sore areas.
+  const st = D.styleOf(id), pat = D.patternOf(id);
+  const pick = D.variationsOf(id)
+    .filter(v => D.styleOf(v) === st && (!pat || D.patternOf(v) !== pat))
+    .map(v => D.safeMove(v, areas))
+    .filter(v => v !== id && !areas.some(a => D.loads(v, a)));
+  return pick.find(v => !(skip || []).includes(v)) || null;
+}
+function openPainSheet(ei) {
+  const s = App.session;
+  const cur = s && s.exercises[ei];
+  if (!cur) return;
+  const html = `<p class="lead" style="margin:0 0 10px">Stop this move. Where does it hurt?</p>
+    <div class="chips">${Object.entries(D.SORE_AREAS).map(([k, a]) => `<button class="chip" data-pain-area="${k}">${a.icon} ${a.name}</button>`).join('')}<button class="chip" data-pain-area="other">Somewhere else</button></div>
+    <div class="toggle-row" style="margin-top:12px"><span>Keep swapping moves that load this area</span><label class="switch"><input type="checkbox" id="pain-keep" checked><span></span></label></div>
+    <p class="muted small" style="margin-top:10px">⚠️ Chest pain, feeling faint, or breathlessness that doesn't settle: stop the workout and get medical help. Pain that lasts more than a few days is worth a doctor or physio visit.</p>`;
+  openSheet(`${cur.name} hurts`, html, body => {
+    $$('[data-pain-area]', body).forEach(b => b.onclick = () => {
+      const area = b.dataset.painArea;
+      const keep = $('#pain-keep', body).checked;
+      if (keep && area !== 'other') {
+        const p = profile();
+        if (!(p.sore || []).includes(area)) Storage.setCoach({ sore: (p.sore || []).concat(area) });
+      }
+      const to = painSwapFor(cur.id, area, s.exercises.map(e => e.id));
+      const done = cur.sets.filter(x => x.done);
+      const left = Math.max(1, cur.sets.length - done.length);
+      closeSheet();
+      if (!to) {
+        if (done.length) cur.sets = done; else s.exercises.splice(ei, 1);
+        saveDraft(); renderSession();
+        toast(`${cur.name} stopped. No safe swap for it, so it's left out today.`);
+        return;
+      }
+      const nx = newExercise(to, s.circuit ? s.circuit.rounds : left);
+      if (done.length) { cur.sets = done; s.exercises.splice(ei + 1, 0, nx); }
+      else s.exercises[ei] = nx;
+      saveDraft(); renderSession();
+      toast(`Swapped for ${nx.name}.`);
+    });
   });
 }
 
@@ -1745,14 +1854,16 @@ function prepMinutes(list) {
   return `${Math.max(1, Math.round(secs / 60))} min`;
 }
 function warmupMoves(s) {
-  return L.prepFor('warm', (s.exercises || []).map(e => e.id), D);
+  return L.prepFor('warm', (s.exercises || []).map(e => e.id), D, { avoid: prepAvoid() });
 }
 // Stretches for everything done today (all of today's workouts).
 function cooldownMoves() {
   const ids = [];
   workouts().filter(w => w.date === today()).forEach(w => (w.exercises || []).forEach(e => { if (!ids.includes(e.id)) ids.push(e.id); }));
-  return ids.length ? L.prepFor('cool', ids, D) : [];
+  return ids.length ? L.prepFor('cool', ids, D, { avoid: prepAvoid() }) : [];
 }
+// Warm-up and stretch moves to leave out: sore areas, and jumps when the body needs care.
+function prepAvoid() { const p = prog(); return (p.sore || []).concat(p.lowImpact ? ['jump'] : []); }
 function prepStrip(list) {
   return `<div class="move-strip">${list.map(m => `<div class="move">${artThumb(m.id, null, 'sm')}<small>${esc((D.getExercise(m.id) || {}).name || m.id)}</small></div>`).join('')}</div>`;
 }
@@ -2353,6 +2464,20 @@ function applySettingsTab() {
   $$('#settings-form [data-set-tab]').forEach(b => { const on = b.dataset.setTab === settingsTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   $$('#settings-form [data-tab]').forEach(sec => sec.classList.toggle('hidden', sec.dataset.tab !== settingsTab));
 }
+function healthClearedHtml(p) {
+  const flags = ((p.health && p.health.flags) || []).filter(x => x !== 'joint');
+  if (!flags.length) return '';
+  return `<div class="toggle-row"><span>A doctor says I can exercise</span><label class="switch"><input type="checkbox" id="set-cleared" ${p.health.cleared ? 'checked' : ''}><span></span></label></div>`;
+}
+function mountCleared() {
+  const c = $('#set-cleared');
+  if (!c) return;
+  c.onchange = () => {
+    const p = profile();
+    Storage.setCoach({ health: Object.assign({}, p.health, { cleared: c.checked, clearedDate: c.checked ? today() : null }) });
+    toast(c.checked ? 'Normal training is back on.' : 'Workouts stay easy until a doctor clears you.');
+  };
+}
 function renderSettings() {
   const p = profile();
   const st = Storage.getState();
@@ -2367,6 +2492,12 @@ function renderSettings() {
       <div class="field"><label>Level</label><div class="chips">${Object.entries(D.LEVELS).map(([k, l]) => `<button class="chip ${p.level === k ? 'on' : ''}" data-set-level="${k}">${l.name}</button>`).join('')}</div></div>
       <div class="sub-h">About you <small>(optional, never shown to your partner)</small></div>
       ${bodyFieldsHtml({ height: p.height, age: p.age, sex: p.sex, waist: p.waist, bodyStd: p.bodyStd, kg: latestKg() || '' }, 'set')}
+    </div>
+    <div class="settings-section" data-tab="you">
+      <h3 class="info-h"><span class="sec-ico">🩺</span>Health check ${infoBtn('health')}</h3>
+      <p class="muted small" style="margin:-4px 0 10px">Optional, for your safest and most personal workouts. Never shown to your partner.</p>
+      ${healthFieldsHtml({ health: p.health, sore: p.sore, sex: p.sex }, 'set')}
+      <div id="set-cleared-row">${healthClearedHtml(p)}</div>
     </div>
     <div class="settings-section" data-tab="plan">
       <h3 class="info-h"><span class="sec-ico">📅</span>Your week ${infoBtn('week')}</h3>
@@ -2437,6 +2568,15 @@ function renderSettings() {
     const scr = $('#screen-settings'); if (scr) scr.scrollTop = 0;
   });
   const save = (partial, msg) => { Storage.setCoach(partial); scheduleReminder(); if (msg) toast(msg); };
+  {
+    const hd = { health: p.health, sore: p.sore, sex: p.sex };
+    healthFieldsMount(hd, 'set', () => {
+      const now = profile().health || null;
+      Storage.setCoach({ health: hd.health && hd.health.answered ? Object.assign({}, hd.health, { cleared: !!(now && now.cleared), clearedDate: now ? now.clearedDate || null : null }) : now, sore: hd.sore });
+      const row = $('#set-cleared-row'); if (row) { row.innerHTML = healthClearedHtml(profile()); mountCleared(); }
+    });
+    mountCleared();
+  }
   $('#set-name').onchange = e => { Storage.setState({ name: e.target.value.trim() || 'friend' }); toast('Saved.'); };
   $$('[data-set-goal]').forEach(b => b.onclick = () => { save({ goal: b.dataset.setGoal }, 'Goal updated.'); renderSettings(); });
   $$('[data-set-level]').forEach(b => b.onclick = () => { save({ level: b.dataset.setLevel }, 'Level updated.'); renderSettings(); });

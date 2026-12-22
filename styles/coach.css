@@ -1007,3 +1007,11 @@ body.theme-light .splash-mark { background: var(--ink); border-radius: 26px; pad
 
 /* A soft button switched to primary (Start in warm-up, cool-down and circuits) keeps the primary look. */
 .btn.soft.primary { background: var(--btn-bg); color: var(--btn-fg); border-color: transparent; }
+
+/* Health check */
+.health-qs { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 8px; }
+.hq-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+.hq-row > span { font-size: 14px; line-height: 1.35; }
+.hq-row .chips { gap: 8px; }
+.hq-note:empty { display: none; }
+.hq-note { margin: 4px 0 10px; }
