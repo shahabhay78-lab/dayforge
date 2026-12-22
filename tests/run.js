@@ -14,3 +14,4 @@ require('./safety.test.js');
 require('./superset.test.js');
 require('./shortweek.test.js');
 require('./repeats.test.js');
+require('./trainer.test.js');

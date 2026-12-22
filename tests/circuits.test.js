@@ -6,7 +6,7 @@ const w = (date, routineId) => ({ id: date + routineId, date, routineId, minutes
 
 // Up to 4 days: band workouts only.
 assert.deepEqual(L.rotationFor({ cardioDay: false, trainingDays: [1, 3, 5] }), ['full']);
-assert.deepEqual(L.rotationFor({ cardioDay: false, trainingDays: [1, 2, 4, 5] }), ['upper', 'lower', 'full', 'full']);
+assert.deepEqual(L.rotationFor({ cardioDay: false, trainingDays: [1, 2, 4, 5] }), ['upper', 'lower', 'upper', 'lower']);
 assert.equal(L.circuitsPerWeek({ cardioDay: false, trainingDays: [1, 2, 4, 5] }), 0);
 // 5, 6, 7 days: 1, 2, 3 circuit days.
 assert.equal(L.circuitsPerWeek({ cardioDay: false, trainingDays: [1, 2, 3, 4, 5] }), 1);

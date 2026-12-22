@@ -71,9 +71,17 @@ assert.ok(L.programMoves(D.getRoutine('circuit_b'), prog, D).includes('wall_sit'
   ];
   assert.strictEqual(L.nextRoutineId(six, hist), 'full_a');
   const t = L.planTomorrow('2026-12-18', six, hist, [], D);
-  assert.notStrictEqual(t.routineId, 'full_a', 'Full body A repeats yesterday\'s squat, push-up and glute bridge');
-  assert.ok(/yesterday's Lower body & core/.test(t.reason), t.reason);
   assert.strictEqual(L.suggestRoutine('2026-12-18', six, hist, D), t.routineId);
+  // Whatever the routine, no move (or version of a big lift) from today's
+  // circuit comes back tomorrow: repeated moves are swapped one by one.
+  const sp = L.programFor(six, hist, D);
+  const moves = L.freshMoves(L.programMoves(D.getRoutine(t.routineId), sp, D), '2026-12-19', hist, D, sp);
+  const today = hist[2].exercises.map(e => e.id);
+  const big = id => D.isCompound(id) ? D.patternOf(id) : null;
+  moves.forEach(m => {
+    assert.ok(!today.includes(m), 'repeats today\'s ' + m);
+    assert.ok(!big(m) || !today.some(x => D.patternOf(x) === big(m)), 'repeats a version of today\'s ' + m);
+  });
 }
 
 console.log('variety tests passed');

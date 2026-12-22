@@ -36,9 +36,16 @@ assert.ok(!v.includes('db_kickback'));
 assert.equal(D.styleOf(v[0]), 'gym');
 assert.ok(D.isWeights('db_curl') && !D.isWeights('band_curl' in {} ? 'x' : 'squat'));
 
-// Gym plan: 4 days = push/pull, legs, full body, taking turns.
+// Gym plan: 4 days without circuits is upper/lower twice, so push and pull
+// days take turns with the two leg days.
 const gym4 = walk({ trainingDays: [1, 2, 4, 5], strength: 'gym' }, 8);
-assert.deepEqual(gym4, ['gym_push', 'gym_legs_a', 'gym_full_a', 'gym_full_b', 'gym_pull', 'gym_legs_b', 'gym_full_a', 'gym_full_b']);
+assert.deepEqual(gym4, ['gym_push', 'gym_legs_a', 'gym_pull', 'gym_legs_b', 'gym_push', 'gym_legs_a', 'gym_pull', 'gym_legs_b']);
+// Tone up with 4 days has one upper day a week, so it's a balanced upper day.
+const tone4 = walk({ goal: 'tone', trainingDays: [1, 2, 4, 5], strength: 'gym' }, 8).filter(id => L.familyOf(id) === 'upper');
+assert.ok(tone4.length && tone4.every(id => /gym_upper_/.test(id)), tone4.join(','));
+// With two upper days a week (5-day strength), push and pull days take turns.
+const gym5 = walk({ goal: 'strength', trainingDays: [1, 2, 3, 4, 5], strength: 'gym' }, 5);
+assert.deepEqual(gym5.filter(id => L.familyOf(id) === 'upper').sort(), ['gym_pull', 'gym_push']);
 // Gym plan with 6 days keeps a HIIT circuit and makes the other one a gym cardio day.
 const gym6 = walk({ trainingDays: [1, 2, 3, 4, 5, 6], strength: 'gym' }, 6);
 assert.equal(gym6.filter(id => L.familyOf(id) === 'circuit').length, 1);
@@ -46,8 +53,8 @@ assert.deepEqual(gym6.filter(id => L.familyOf(id) === 'cardio'), ['cardio_gym'])
 assert.ok(gym6.filter(id => !['circuit', 'cardio'].includes(L.familyOf(id))).every(L.isGymRoutine));
 // Mix: each slot alternates bands and gym.
 const mix = walk({ trainingDays: [1, 2, 4, 5], strength: 'mix' }, 8);
-assert.deepEqual(mix.slice(0, 4).map(L.isGymRoutine), [false, false, false, true]);
-assert.deepEqual(mix.slice(4).map(L.isGymRoutine), [true, true, false, true]);
+assert.deepEqual(mix.slice(0, 4).map(L.isGymRoutine), [false, false, true, true]);
+assert.deepEqual(mix.slice(4).map(L.isGymRoutine), [false, false, true, true]);
 // Old band users see the same plan as before.
 assert.equal(L.nextRoutineId({ trainingDays: [1, 3, 5] }, []), 'full_a');
 
