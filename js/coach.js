@@ -822,12 +822,19 @@ function renderHome() {
     const ox = $('#offer-close');
     if (ox) ox.onclick = () => { localStorage.removeItem(OFFER_TEST_KEY); Storage.setState({ offerBanner: null }); renderHome(); };
   }
-  $('#home-resume').innerHTML = draft ? `
-    <div class="resume"><span>⏸️ ${esc(draft.name)} is still open</span><button class="btn small primary" id="home-resume-btn">Resume</button></div>` : '';
-  if (draft) $('#home-resume-btn').onclick = () => resumeSession();
-
   // Today card
   const nextId  = L.suggestRoutine(t, p, ws, D);
+  // An unfinished workout from before you switched between bands and gym:
+  // if nothing is logged in it yet, offer today's workout in the new style.
+  const switched = draft && draftStyleMismatch(draft, p);
+  const nextName = (D.getRoutine(nextId) || {}).name || 'today\'s workout';
+  $('#home-resume').innerHTML = !draft ? '' : switched && !draftHasSets(draft) ? `
+    <div class="resume switch"><span>⏸️ ${esc(draft.name)} is still open from before you switched to ${p.strength === 'gym' ? 'the gym' : 'bands'}.</span>
+      <div class="resume-btns"><button class="btn small primary" id="home-switch-btn">Start ${esc(nextName)}</button><button class="btn small ghost" id="home-resume-btn">Resume old one</button></div></div>`
+    : `<div class="resume"><span>⏸️ ${esc(draft.name)} is still open${switched ? '. Finish or discard it to start your ' + (p.strength === 'gym' ? 'gym' : 'band') + ' workout' : ''}</span><button class="btn small primary" id="home-resume-btn">Resume</button></div>`;
+  if (draft) $('#home-resume-btn').onclick = () => resumeSession();
+  const sw = $('#home-switch-btn');
+  if (sw) sw.onclick = () => { Storage.clearDraft(); App.session = null; startSession(nextId); };
   const routine = D.getRoutine(nextId);
   const gap     = L.homeDaysSinceLast(t, ws, aw);
   const vars    = { name: st.name || 'friend', routine: routine.name, minutes: routine.minutes, left: Math.max(0, wk.target - wk.daysWorked), days: (gap || 0) + 1 };
@@ -1097,6 +1104,18 @@ function fixDraftUnits(s) {
   return changed;
 }
 
+// True once any set in an unfinished workout has been ticked or has reps typed.
+function draftHasSets(d) {
+  return !!d && (d.exercises || []).some(ex => (ex.sets || []).some(x => x.done || (x.reps !== '' && x.reps != null && Number(x.reps) > 0)));
+}
+// The unfinished workout is gym but the plan is now bands, or the other way.
+function draftStyleMismatch(d, p) {
+  const r = d && D.getRoutine(d.routineId);
+  if (!r) return false;
+  const st = D.routineStyle(r), want = p.strength || 'band';
+  if (want === 'mix' || (st !== 'gym' && st !== 'band')) return false;
+  return st !== want;
+}
 function resumeSession() {
   App.session = Storage.getDraft();
   if (!App.session) return;
