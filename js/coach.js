@@ -83,9 +83,10 @@ function setsFor(routine) {
   return (routine && routine.sets) || prog().sets;
 }
 // The moves a routine has in your current phase.
-function movesOf(routine) {
+function movesOf(routine, date) {
   if (isCardioDay(routine)) return [L.cardioPick(routine.id === 'cardio_gym' ? 'gym' : 'home', prog(), workouts(), D)];
-  return L.programMoves(routine, prog(), D);
+  const p = prog();
+  return L.freshMoves(L.programMoves(routine, p, D), date || today(), workouts(), D, p);
 }
 // "3 sets", or "3 to 4 sets" when the main lifts get extra.
 function setsText(routine) {
@@ -1019,9 +1020,9 @@ function renderPlan(t, p, ws, aw) {
     const st = Storage.getState();
     html = `<div class="today-label">🗓️ ${plan.kind === 'catchup' ? 'Catch-up tomorrow' : 'Tomorrow'} · ${dayName}</div>
       <div class="plan-title">${r.icon} ${esc(r.name)}</div>
-      <div class="muted small">${isCardioDay(r) ? `Steady cardio · ${setsText(r)} · ${gearText(r)}` : `${movesOf(r).length} ${isCircuit(r) ? 'moves' : 'exercises'} · ${setsText(r)} · about ${r.minutes} min · ${gearText(r)}${finisherText(r)}`}</div>
+      <div class="muted small">${isCardioDay(r) ? `Steady cardio · ${setsText(r)} · ${gearText(r)}` : `${movesOf(r, plan.date).length} ${isCircuit(r) ? 'moves' : 'exercises'} · ${setsText(r)} · about ${r.minutes} min · ${gearText(r)}${finisherText(r)}`}</div>
       <p class="plan-why">${esc(plan.reason)}</p>
-      <div class="move-strip">${movesOf(r).map(id => `<div class="move">${artThumb(id, null, 'sm')}<small>${esc((D.getExercise(id) || {}).name || id)}</small></div>`).join('')}</div>
+      <div class="move-strip">${movesOf(r, plan.date).map(id => `<div class="move">${artThumb(id, null, 'sm')}<small>${esc((D.getExercise(id) || {}).name || id)}</small></div>`).join('')}</div>
       <p class="plan-cheer">${esc(D.message(style(), 'tomorrow', { name: st.name || 'friend' }, (Number(plan.date.slice(8)) % 7) / 7))}</p>`;
   }
   box.innerHTML = `<div class="card plan">${html}</div>`;
@@ -1134,7 +1135,7 @@ function startSession(routineId, pastDate) {
       (p.cardio.aim === 'lose' ? ` Steady cardio like this helps close the ${p.cardio.gap} kg to your goal.` : '') +
       (p.cardio.lowImpact ? ' Jump-free options only.' : '');
   } else if (routine) {
-    const ids = movesOf(routine);
+    const ids = movesOf(routine, App.session.date);
     if (isCircuit(routine)) App.session.exercises = ids.map(id => newExercise(id, sets));
     else {
       // Supersets: pairs move next to each other and share a set count.
