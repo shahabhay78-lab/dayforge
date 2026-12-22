@@ -110,7 +110,7 @@ function buildReminder(data, now) {
 
   // Name the routine the app will suggest (needs all history for rotation,
   // but the last few weeks are enough to know what came last).
-  const routine = WorkoutData.getRoutine(CoachLogic.suggestRoutine(today, coach, workouts, WorkoutData)) || WorkoutData.ROUTINES[0];
+  const routine = WorkoutData.getRoutine(CoachLogic.suggestRoutine(today, coach, workouts, WorkoutData, away)) || WorkoutData.ROUTINES[0];
   const name = state.name && state.name !== 'Friend' ? state.name : '';
   const title = due.status === 'catchup'
     ? '💪 Catch-up workout today?'
