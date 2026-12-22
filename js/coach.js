@@ -270,6 +270,12 @@ function infoText(key) {
     bands: ['My bands', li([
       'Tick the loop bands you own, from lightest to heaviest.',
       'Each set starts with the band you used last time, and the coach suggests the next band up once you hit the top of your rep range.'])],
+    dropset: ['Drop sets', `<p>Straight after the last set of one move, take weight off and keep going: about 25% lighter, or one band lighter, for as many good reps as you can.</p>${li([
+      '<b>Why:</b> a 2023 review found the same muscle gain as straight sets in about half to a third of the time.',
+      '<b>When:</b> one move a session, usually the last single-muscle move or a machine. From your second phase, or from the start if you already train, for building strength or toning.',
+      '<b>Not for:</b> people 55 and over, care days, a yes on the health check, after a Tough session, the lighter week or barbells. Effort is high, so these come first.',
+      '<b>How:</b> no rest between the last set and the drop. Keep the reps slow and controlled, not fast. It is logged on its own, so it never changes your coach tips or personal bests.',
+      'Turn them off in Settings, Plan, Drop sets.'])}`],
     superset: ['Supersets', `<p>Two moves for opposite muscles, like a press and a row, done back to back with one rest after the pair.</p>${li([
       '<b>Why:</b> a 2025 review of 19 studies found the same strength and muscle gains as straight sets, in a shorter session, and opposite-muscle pairs even allowed more reps.',
       '<b>When:</b> from your second phase, or from the start if you already train. Not after a Tough session, on care days or on heavy barbell lifts. Build strength keeps its first two lifts as straight sets.',
@@ -1142,6 +1148,13 @@ function startSession(routineId, pastDate) {
         if (g) ex.ss = g;
         return ex;
       });
+      const dp = L.dropPick(plan.order, plan.groups, p, D, profile());
+      const dex = dp.id && App.session.exercises.find(e => e.id === dp.id && !e.ss);
+      if (dex) {
+        const last = dex.sets[dex.sets.length - 1] || {};
+        dex.sets.push({ reps: '', hint: repRange()[1], drop: true, kg: '', band: dp.kind === 'band' ? (L.dropBand(last.band, profile().bands) || last.band) : 0, done: false });
+        App.session.rx.why = ((App.session.rx.why || '') + ` ${dex.name} ends with a drop set: lighter straight after the last set, as many good reps as you can.`).trim();
+      }
       if (plan.pairs.length) App.session.rx.why = ((App.session.rx.why || '') + ` ${plan.pairs.length === 1 ? 'One superset' : plan.pairs.length + ' supersets'} today: opposite muscles back to back, then one rest, so the session is shorter with the same results.`).trim();
     }
     // Strength days end with a cardio finisher when the plan has one.
@@ -1338,17 +1351,18 @@ function renderSession() {
           <button class="ex-menu" data-remove-ex="${ei}" aria-label="Remove exercise">✕</button>
         </div>
       </div>
+      ${dropNote(ex)}
       ${ex.finisher ? `<div class="ex-coach">🫀 Cardio finisher: ${esc(String(ex.sets[0] ? ex.sets[0].hint : ''))} minutes to end the workout.</div>` : ''}
       <div class="set-head"><span>${mins ? '' : 'Set'}</span><span>${timed ? 'Seconds' : mins ? 'Minutes' : 'Reps'}</span><span>${kgMove ? 'Weight (kg)' : nb ? '' : 'Band'}</span><span></span></div>
       ${ex.sets.map((set, si) => `
-        <div class="set-row ${set.done ? 'done' : ''}">
-          <span class="set-num">${si + 1}</span>
+        <div class="set-row ${set.done ? 'done' : ''} ${set.drop ? 'drop' : ''}">
+          <span class="set-num" ${set.drop ? 'title="Drop set"' : ''}>${set.drop ? '↓' : si + 1}</span>
           <div class="reps-box">
             <button data-step="${timed ? -5 : -1}" data-e="${ei}" data-s="${si}" aria-label="${timed ? 'Fewer seconds' : mins ? 'Fewer minutes' : 'Fewer reps'}">−</button>
             <input type="number" inputmode="numeric" min="0" max="${timed ? 600 : mins ? 300 : 200}" placeholder="${esc(set.hint)}" value="${esc(set.reps)}" data-reps data-e="${ei}" data-s="${si}" />
             <button data-step="${timed ? 5 : 1}" data-e="${ei}" data-s="${si}" aria-label="${timed ? 'More seconds' : mins ? 'More minutes' : 'More reps'}">+</button>
           </div>
-          ${timed ? `<button type="button" class="sw-btn" data-sw data-e="${ei}" data-s="${si}" aria-label="Start a stopwatch from 0">⏱ Time it</button>` : kgMove ? `<input type="number" class="kg-input" inputmode="decimal" min="0" max="500" step="0.5" placeholder="kg" value="${esc(set.kg != null ? set.kg : '')}" data-kg data-e="${ei}" data-s="${si}" aria-label="Weight in kg" />`
+          ${timed ? `<button type="button" class="sw-btn" data-sw data-e="${ei}" data-s="${si}" aria-label="Start a stopwatch from 0">⏱ Time it</button>` : kgMove ? `<input type="number" class="kg-input" inputmode="decimal" min="0" max="500" step="0.5" placeholder="${set.drop ? esc(dropKgFor(ex, si) || 'kg') : 'kg'}" value="${esc(set.kg != null ? set.kg : '')}" data-kg data-e="${ei}" data-s="${si}" aria-label="Weight in kg" />`
             : mins ? '<span class="no-band">min</span>' : nb ? '<span class="no-band">No band</span>' : `<select class="band-select" data-band data-e="${ei}" data-s="${si}">${bandOptions(set.band)}</select>`}
           <button class="check ${set.done ? 'on' : ''}" data-check data-e="${ei}" data-s="${si}" aria-label="Set done">✓</button>
         </div>`).join('')}
@@ -1417,10 +1431,12 @@ function renderSession() {
   });
   $$('[data-add-set]', root).forEach(btn => btn.onclick = () => {
     const ex = s.exercises[Number(btn.dataset.addSet)];
-    const prev = ex.sets[ex.sets.length - 1];
-    const ns = newSet(ex.id, ex.sets.length);
+    const hasDrop = ex.sets.length && ex.sets[ex.sets.length - 1].drop;
+    const straight = ex.sets.filter(x => !x.drop);
+    const prev = straight[straight.length - 1];
+    const ns = newSet(ex.id, straight.length);
     if (prev) { ns.band = prev.band; if (isKg(ex)) ns.kg = prev.kg; }
-    ex.sets.push(ns);
+    if (hasDrop) ex.sets.splice(ex.sets.length - 1, 0, ns); else ex.sets.push(ns);
     saveDraft();
     renderSession();
   });
@@ -1564,6 +1580,22 @@ function openSwapSheet(ei) {
 }
 
 /* ---- Rest timer ---- */
+// Drop sets: the suggested lighter weight or band, from the set before.
+function dropKgFor(ex, si) {
+  const prev = ex.sets[si - 1];
+  const kg = prev && (Number(prev.kg) || null);
+  return kg ? L.dropKg(kg, (D.getExercise(ex.id) || {}).equip) : null;
+}
+function dropNote(ex) {
+  const di = ex.sets.findIndex(x => x.drop);
+  if (di < 0) return '';
+  const kgMove = isKg(ex);
+  const prev = ex.sets[di - 1] || {};
+  const to = kgMove ? dropKgFor(ex, di) : null;
+  const what = kgMove ? (to ? `drop to about ${to} kg (about 25% lighter)` : 'take about 25% off the weight')
+    : `go one band lighter${ex.sets[di].band && ex.sets[di].band !== prev.band ? ' (' + bandLabel(ex.sets[di].band) + ')' : ''}`;
+  return `<div class="ex-coach">⬇️ Drop set ${infoBtn('dropset')}: straight after your last set, ${what} and do as many good reps as you can, slow and controlled. No rest in between.</div>`;
+}
 // The other move in a superset, if it's still in the workout.
 function ssMate(s, ei) {
   const ex = s.exercises[ei];
@@ -1577,6 +1609,15 @@ function ssMate(s, ei) {
 function restAfterSet(s, ei) {
   if (s.circuit) { startRest(circuitRest(s, ei)); return; }
   const ex = s.exercises[ei];
+  // Next up is the drop set: fill in the lighter weight or band and go.
+  const nextUp = ex && ex.sets.find(x => !x.done);
+  if (nextUp && nextUp.drop) {
+    const di = ex.sets.indexOf(nextUp);
+    if (isKg(ex) && (nextUp.kg === '' || nextUp.kg == null)) { const k = dropKgFor(ex, di); if (k) nextUp.kg = k; }
+    saveDraft(); renderSession();
+    startRest(10, 'Drop set: lighten');
+    return;
+  }
   const mi = ssMate(s, ei);
   if (mi == null) { startRest(restSecs((ex || {}).id)); return; }
   const mate = s.exercises[mi];
@@ -2080,9 +2121,13 @@ function cleanedExercises(s) {
   return s.exercises
     .map(ex => {
       const timed = isTimed(ex), nb = noBand(ex), kg = isKg(ex);
-      const out = { id: ex.id, name: ex.name, sets: ex.sets.filter(x => Number(x.reps) > 0).map(x =>
-        kg ? (Number(x.kg) > 0 ? { reps: Number(x.reps), kg: Number(x.kg) } : { reps: Number(x.reps) })
-        : nb ? { reps: Number(x.reps) } : { reps: Number(x.reps), band: Number(x.band) }) };
+      const one = x => kg ? (Number(x.kg) > 0 ? { reps: Number(x.reps), kg: Number(x.kg) } : { reps: Number(x.reps) })
+        : nb ? { reps: Number(x.reps) } : { reps: Number(x.reps), band: Number(x.band) };
+      // Drop sets are kept apart so progress tips, bests and weekly sets
+      // only ever read straight sets.
+      const out = { id: ex.id, name: ex.name, sets: ex.sets.filter(x => !x.drop && Number(x.reps) > 0).map(one) };
+      const drops = ex.sets.filter(x => x.drop && Number(x.reps) > 0).map(one);
+      if (drops.length) out.drops = drops;
       if (timed) out.unit = 'sec';
       if (isMins(ex)) out.unit = 'min';
       if (ex.finisher) out.finisher = true;
@@ -2217,7 +2262,7 @@ function openWorkoutDetail(w) {
     ${w.notes ? `<p style="margin-bottom:10px">📝 ${esc(w.notes)}</p>` : ''}
     ${w.warmup || w.cooldown ? `<p class="muted small" style="margin-bottom:10px">${[w.warmup ? '🔥 Warmed up' : '', w.cooldown ? '🧘 Stretched after' : ''].filter(Boolean).join(' · ')}</p>` : ''}
     ${w.exercises.map(ex => `<div class="detail-ex"><strong>${esc(ex.name)}</strong>
-      <div class="detail-sets">${ex.sets.map(x => setText(ex, x)).join(' &nbsp; ')}</div></div>`).join('')}
+      <div class="detail-sets">${ex.sets.map(x => setText(ex, x)).join(' &nbsp; ')}${(ex.drops || []).length ? ' &nbsp; ↓ ' + ex.drops.map(x => setText(ex, x)).join(' ') : ''}</div></div>`).join('')}
     <button class="btn danger full" style="margin-top:16px" id="detail-delete">Delete this workout</button>`;
   openSheet(w.name, html, () => {
     $('#detail-delete').onclick = () => {
@@ -2517,6 +2562,13 @@ function applySettingsTab() {
   $$('#settings-form [data-set-tab]').forEach(b => { const on = b.dataset.setTab === settingsTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   $$('#settings-form [data-tab]').forEach(sec => sec.classList.toggle('hidden', sec.dataset.tab !== settingsTab));
 }
+function dropSetNote(p) {
+  const ok = L.dropOk(p, prog());
+  if (ok.on) return 'On: one move a session ends with a lighter drop set.';
+  return ({ off: 'Off.', care: 'On, but held back: effort is high, so easier sessions come first for you.',
+    tough: 'On, but not after a Tough session.', lighter: 'On, but not in the lighter week.',
+    foundation: 'On: they start in your second phase.', goal: 'Not used for Stay fit, which keeps effort comfortable.' })[ok.why] || '';
+}
 function supersetNote(p) {
   const ok = L.supersetOk(p, prog());
   if (ok.on) return 'On: opposite-muscle moves are paired back to back with one rest, for a shorter session.';
@@ -2572,6 +2624,8 @@ function renderSettings() {
           : `With ${p.trainingDays.length} days and your goal, ${L.circuitsPerWeek(p) === 1 ? '1 day a week is a no-equipment HIIT circuit' : L.circuitsPerWeek(p) + ' days a week are no-equipment HIIT circuits'} (push-ups, jumping jacks, planks) and the rest are strength workouts.`}</p>
       <div class="toggle-row"><span class="info-h">Supersets ${infoBtn('superset')}</span><label class="switch"><input type="checkbox" id="set-supersets" ${p.supersets !== false ? 'checked' : ''}><span></span></label></div>
       <p class="muted small" style="margin:2px 0 12px">${supersetNote(p)}</p>
+      <div class="toggle-row"><span class="info-h">Drop sets ${infoBtn('dropset')}</span><label class="switch"><input type="checkbox" id="set-dropsets" ${p.dropSets !== false ? 'checked' : ''}><span></span></label></div>
+      <p class="muted small" style="margin:2px 0 12px">${dropSetNote(p)}</p>
       <div class="toggle-row"><span>A cardio day in my week</span><label class="switch"><input type="checkbox" id="set-cardio-day" ${p.cardioDay !== false ? 'checked' : ''}><span></span></label></div>
       <p class="muted small" style="margin:2px 0 12px">${cardioDayText(p)}</p>
       <div class="toggle-row"><span>Catch up missed workouts on rest days</span><label class="switch"><input type="checkbox" id="set-catchup" ${p.catchUp ? 'checked' : ''}><span></span></label></div>
@@ -2703,6 +2757,7 @@ function renderSettings() {
     renderSettings();
     askStyleSwitch();
   });
+  $('#set-dropsets').onchange = e => { save({ dropSets: e.target.checked }, e.target.checked ? 'Drop sets on.' : 'Drop sets off.'); renderSettings(); };
   $('#set-supersets').onchange = e => { save({ supersets: e.target.checked }, e.target.checked ? 'Supersets on.' : 'Supersets off: straight sets only.'); renderSettings(); };
   $('#set-cardio-day').onchange = e => { save({ cardioDay: e.target.checked }, e.target.checked ? 'Cardio day on.' : 'Cardio day off.'); renderSettings(); };
   $('#set-catchup').onchange = e => { save({ catchUp: e.target.checked }, e.target.checked ? 'Catch-up workouts on rest days on.' : 'Rest days stay rest.'); renderSettings(); };

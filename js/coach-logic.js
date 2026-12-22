@@ -600,7 +600,12 @@
   // phase (or for people already training), never on care days, after a
   // Tough session or for heavy barbell lifts, and main lifts stay straight
   // for strength goals.
-  const SS_PAIRS = new Set(['back|chest', 'biceps|triceps', 'back|shoulders', 'biceps|shoulders', 'core|legs', 'core|glutes', 'biceps|chest', 'back|triceps', 'chest|core', 'back|core']);
+  const SS_PAIRS = new Set(['back|chest', 'biceps|triceps', 'back|shoulders', 'biceps|shoulders', 'core|legs', 'core|glutes', 'biceps|chest', 'back|triceps', 'chest|core', 'back|core',
+    // Calves don't compete with anything, so they pair with any other muscle
+    // (this gives leg days a superset too).
+    'calves|legs', 'calves|glutes', 'calves|chest', 'back|calves', 'calves|shoulders', 'calves|core', 'biceps|calves', 'calves|triceps']);
+  const CALF_MOVES = new Set(['calf_raise', 'db_calf_raise']);
+  function ssMuscle(id, data) { return CALF_MOVES.has(id) ? 'calves' : data.detailOf(id); }
   function supersetOk(profile, prog) {
     if (profile && profile.supersets === false) return { on: false, why: 'off' };
     if (prog.healthHold || prog.care === 'gentle') return { on: false, why: 'care' };
@@ -625,10 +630,13 @@
       if (used.has(i) || !eligible(a, i)) return;
       for (let j = i + 1; j < ids.length; j++) {
         if (used.has(j) || !eligible(ids[j], j)) continue;
-        const key = [data.detailOf(a), data.detailOf(ids[j])].sort().join('|');
+        const ma = ssMuscle(a, data), mb = ssMuscle(ids[j], data);
+        const key = [ma, mb].sort().join('|');
         // Rear-delt and other pulling moves count as back work: the two moves
-        // must also sit on different sides (push, pull, legs, core).
-        if (SS_PAIRS.has(key) && data.muscleOf(a) !== data.muscleOf(ids[j])) { used.add(i); used.add(j); pairs.push([i, j]); break; }
+        // must also sit on different sides (push, pull, legs, core), except
+        // calves, which pair with anything.
+        const sides = ma === 'calves' || mb === 'calves' || data.muscleOf(a) !== data.muscleOf(ids[j]);
+        if (SS_PAIRS.has(key) && sides) { used.add(i); used.add(j); pairs.push([i, j]); break; }
       }
     });
     if (!pairs.length) return out;
@@ -643,6 +651,57 @@
     out.order = order; out.groups = groups;
     out.pairs = pairs.map(([i, j]) => [ids[i], ids[j]]);
     return out;
+  }
+  // Drop sets: straight after the last set of one move, take about 25% off
+  // the weight (or one band lighter) and do as many good reps as you can,
+  // with no rest. A 2023 meta-analysis (Coleman et al., 5 studies) found the
+  // same muscle gain as straight sets in about half to a third of the time,
+  // mostly in trained young adults, with drops of 10 to 30% (20% most often)
+  // and machines or dumbbells as the safer choice. So: one isolation move a
+  // session, from the second phase (or for people already training), for
+  // building strength or toning, never on care days, health holds, after a
+  // Tough session, in a lighter week, with barbells or for anyone 55+.
+  function dropOk(profile, prog) {
+    if (profile && profile.dropSets === false) return { on: false, why: 'off' };
+    if (prog.healthHold || prog.care) return { on: false, why: 'care' };
+    if (prog.feel === 'tough') return { on: false, why: 'tough' };
+    if (prog.lighter) return { on: false, why: 'lighter' };
+    if (prog.phase === 'foundation' && prog.level !== 'regular') return { on: false, why: 'foundation' };
+    if (prog.goal === 'active') return { on: false, why: 'goal' };
+    const age = Number(profile && profile.age);
+    if (age >= 55) return { on: false, why: 'care' };
+    return { on: true };
+  }
+  // The move that gets the drop set: the last isolation move with weights
+  // (not a barbell) or a band, outside any superset. For bands it needs a
+  // lighter band you own.
+  function dropPick(ids, groups, prog, data, profile) {
+    const ok = dropOk(profile, prog);
+    if (!ok.on) return { id: null, why: ok.why };
+    const bands = ((profile && profile.bands) || []).map(Number);
+    for (let i = ids.length - 1; i >= 0; i--) {
+      const id = ids[i], e = data.getExercise(id);
+      if (!e || (groups && groups[i])) continue;
+      const machine = e.equip === 'machine' || e.equip === 'cable';
+      // Big free-weight lifts stay straight; machines and cables are stable
+      // enough for a drop even on a big lift (leg press, pulldown).
+      if (data.isCompound(id) && !machine) continue;
+      if (e.kind === 'weights' && e.equip !== 'barbell') return { id, kind: 'kg' };
+      if (!e.kind && bands.length > 1) return { id, kind: 'band' };
+    }
+    return { id: null, why: 'none' };
+  }
+  // About 25% off, rounded down to a weight you can pick up.
+  function dropKg(kg, equip) {
+    const k = Number(kg);
+    if (!(k > 0)) return null;
+    const step = equip === 'cable' || equip === 'machine' ? 2.5 : k <= 12 ? 1 : 2;
+    const v = Math.floor((k * 0.75) / step) * step;
+    return Math.max(step, Math.min(k - step, v));
+  }
+  function dropBand(band, owned) {
+    const lighter = (owned || []).map(Number).filter(b => b < Number(band)).sort((a, b) => b - a);
+    return lighter.length ? lighter[0] : null;
   }
   // Sets for the move at position `i`: the first two get the full count.
   // Weekly volume can add a set to a muscle that falls short (up to 4 sets).
@@ -1214,7 +1273,7 @@
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
     personalBests, newBests, lastSetsFor, lastSessionsFor, progressionTip, bodyweightTip, blockInfo, blockWindow, weeklyVolume, restFor, weightRate,
-    rotationFor, circuitsPerWeek, nextRoutineId, pickRoutine, suggestRoutine, moveShare, cardioPlan, cardioPick, firstTrainedDate, trainedCount, programFor, programMoves, programSets, supersetPlan, supersetOk, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
+    rotationFor, circuitsPerWeek, nextRoutineId, pickRoutine, suggestRoutine, moveShare, cardioPlan, cardioPick, firstTrainedDate, trainedCount, programFor, programMoves, programSets, supersetPlan, supersetOk, dropOk, dropPick, dropKg, dropBand, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
     duoWeek, duoCompare, stepsWeek,
     weightSummary, strengthOf, isGymRoutine, pickForSlot, nextKgStep,
     prepFor, prepSeconds,
