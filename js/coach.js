@@ -270,6 +270,11 @@ function infoText(key) {
     bands: ['My bands', li([
       'Tick the loop bands you own, from lightest to heaviest.',
       'Each set starts with the band you used last time, and the coach suggests the next band up once you hit the top of your rep range.'])],
+    superset: ['Supersets', `<p>Two moves for opposite muscles, like a press and a row, done back to back with one rest after the pair.</p>${li([
+      '<b>Why:</b> a 2025 review of 19 studies found the same strength and muscle gains as straight sets, in a shorter session, and opposite-muscle pairs even allowed more reps.',
+      '<b>When:</b> from your second phase, or from the start if you already train. Not after a Tough session, on care days or on heavy barbell lifts. Build strength keeps its first two lifts as straight sets.',
+      '<b>How:</b> do a set of the first move, go straight to the second (15 seconds to switch), then rest for the pair. Each move keeps its own weight or band and its own coach tips.',
+      'Turn them off in Settings, Plan, Supersets.'])}`],
     health: ['Health check', `<p>Optional, but it gives you the most personal and safest workouts.</p>${li([
       '<b>A yes on a health question</b> keeps your moves easy and jump-free, with more rest, until a doctor says you can train harder. Then turn on <b>A doctor says I can exercise</b>.',
       '<b>Sore areas</b> (knees, lower back, shoulders, wrists) swap the moves that load them for safer ones that work the same muscles. Warm-ups and stretches skip them too.',
@@ -1123,8 +1128,22 @@ function startSession(routineId, pastDate) {
       (p.cardio.aim === 'lose' ? ` Steady cardio like this helps close the ${p.cardio.gap} kg to your goal.` : '') +
       (p.cardio.lowImpact ? ' Jump-free options only.' : '');
   } else if (routine) {
-    App.session.exercises = movesOf(routine).map((id, i) =>
-      newExercise(id, isCircuit(routine) ? sets : L.programSets(routine, p, i, id, D)));
+    const ids = movesOf(routine);
+    if (isCircuit(routine)) App.session.exercises = ids.map(id => newExercise(id, sets));
+    else {
+      // Supersets: pairs move next to each other and share a set count.
+      const counts = {};
+      ids.forEach((id, i) => { counts[id] = L.programSets(routine, p, i, id, D); });
+      const plan = L.supersetPlan(ids, p, D, profile());
+      App.session.exercises = plan.order.map((id, i) => {
+        const g = plan.groups[i];
+        const mate = g ? plan.order.find((x, k) => k !== i && plan.groups[k] === g) : null;
+        const ex = newExercise(id, mate ? Math.max(counts[id], counts[mate]) : counts[id]);
+        if (g) ex.ss = g;
+        return ex;
+      });
+      if (plan.pairs.length) App.session.rx.why = ((App.session.rx.why || '') + ` ${plan.pairs.length === 1 ? 'One superset' : plan.pairs.length + ' supersets'} today: opposite muscles back to back, then one rest, so the session is shorter with the same results.`).trim();
+    }
     // Strength days end with a cardio finisher when the plan has one.
     if (!isCircuit(routine) && !pastDate && p.cardio.finisher > 0) {
       const where = D.routineStyle(routine) === 'gym' ? 'gym' : 'home';
@@ -1297,8 +1316,14 @@ function renderSession() {
     const curBand = nb ? null : ((ex.sets.find(x => !x.done) || ex.sets[ex.sets.length - 1] || {}).band || defaultBand());
     const doneSets = ex.sets.filter(x => x.done).length;
     const exDone = ex.sets.length && doneSets === ex.sets.length;
-    return `<div class="ex-card ${exDone ? 'all-done' : ''}" data-ex="${ei}">
-      <div class="ex-count"><span class="ex-num">${ei + 1}</span>${s.circuit ? 'Move' : 'Exercise'} ${ei + 1} of ${nEx}<span class="ex-sets-done">${exDone ? '✓ Done' : `${doneSets}/${ex.sets.length} sets`}</span></div>
+    const mi = s.circuit ? null : ssMate(s, ei);
+    const mate = mi != null ? s.exercises[mi] : null;
+    const ssFirst = mate && mi > ei;
+    const ssHtml = !mate ? '' : ssFirst
+      ? `<div class="ss-head"><b>Superset ${esc(ex.ss)}</b> · ${esc(ex.name)} and ${esc(mate.name)} ${infoBtn('superset')}<small>Do one set of each back to back, then rest ${Math.max(restSecs(ex.id), restSecs(mate.id))}s and repeat. Keep your usual weight or band for each. If your reps drop by more than 2, rest 30s between the two.</small></div>`
+      : '';
+    return `${ssHtml}<div class="ex-card ${exDone ? 'all-done' : ''} ${mate ? 'in-ss ' + (ssFirst ? 'ss-a' : 'ss-b') : ''}" data-ex="${ei}">
+      <div class="ex-count"><span class="ex-num">${mate ? esc(ex.ss) + (ssFirst ? '1' : '2') : ei + 1}</span>${s.circuit ? 'Move' : 'Exercise'} ${ei + 1} of ${nEx}<span class="ex-sets-done">${exDone ? '✓ Done' : `${doneSets}/${ex.sets.length} sets`}</span></div>
       <div class="ex-head">
         ${artThumb(ex.id, curBand)}
         <div class="grow">
@@ -1388,7 +1413,7 @@ function renderSession() {
     if (set.done && (set.reps === '' || set.reps === 0)) set.reps = Number(set.hint) || 0;
     saveDraft();
     renderSession();
-    if (set.done) startRest(s.circuit ? circuitRest(s, Number(btn.dataset.e)) : restSecs((s.exercises[Number(btn.dataset.e)] || {}).id));
+    if (set.done) restAfterSet(s, Number(btn.dataset.e));
   });
   $$('[data-add-set]', root).forEach(btn => btn.onclick = () => {
     const ex = s.exercises[Number(btn.dataset.addSet)];
@@ -1501,6 +1526,7 @@ function openPainSheet(ei) {
         return;
       }
       const nx = newExercise(to, s.circuit ? s.circuit.rounds : left);
+      if (cur.ss) { nx.ss = cur.ss; delete cur.ss; }
       if (done.length) { cur.sets = done; s.exercises.splice(ei + 1, 0, nx); }
       else s.exercises[ei] = nx;
       saveDraft(); renderSession();
@@ -1526,7 +1552,9 @@ function openSwapSheet(ei) {
       const logged = cur.sets.some(x => x.done || x.reps !== '');
       if (logged && !confirm(`You've logged sets for ${cur.name}. Replace them with ${D.getExercise(b.dataset.pickEx).name}?`)) return;
       const n = s.circuit ? s.circuit.rounds : Math.max(1, cur.sets.length);
+      const keepSs = cur.ss;
       s.exercises[ei] = newExercise(b.dataset.pickEx, n);
+      if (keepSs) s.exercises[ei].ss = keepSs;
       saveDraft();
       closeSheet();
       renderSession();
@@ -1536,14 +1564,36 @@ function openSwapSheet(ei) {
 }
 
 /* ---- Rest timer ---- */
-function startRest(secs) {
+// The other move in a superset, if it's still in the workout.
+function ssMate(s, ei) {
+  const ex = s.exercises[ei];
+  if (!ex || !ex.ss) return null;
+  const i = s.exercises.findIndex((e, k) => k !== ei && e.ss === ex.ss);
+  return i < 0 ? null : i;
+}
+// After a set: in a superset, a short switch to the other move while it
+// still owes a set this round, then one rest for the pair (the longer of
+// the two moves' rests).
+function restAfterSet(s, ei) {
+  if (s.circuit) { startRest(circuitRest(s, ei)); return; }
+  const ex = s.exercises[ei];
+  const mi = ssMate(s, ei);
+  if (mi == null) { startRest(restSecs((ex || {}).id)); return; }
+  const mate = s.exercises[mi];
+  const doneHere = ex.sets.filter(x => x.done).length, doneMate = mate.sets.filter(x => x.done).length;
+  if (doneMate < doneHere && doneMate < mate.sets.length) { startRest(SS_SWITCH, `Now ${mate.name}`); return; }
+  startRest(Math.max(restSecs(ex.id), restSecs(mate.id)));
+}
+const SS_SWITCH = 15;
+function startRest(secs, label) {
   stopRest();
   const total = secs || restSecs();
-  App.rest = { left: total, total, timer: null };
+  App.rest = { left: total, total, timer: null, label: label || '' };
   const el = $('#rest-timer');
   el.classList.remove('hidden');
   const draw = () => {
-    $('#rest-text').textContent = App.rest.left > 0 ? `Rest ${App.rest.left}s` : 'Next set 💪';
+    $('#rest-text').textContent = App.rest.label ? (App.rest.left > 0 ? `${App.rest.label} · ${App.rest.left}s` : 'Go 💪')
+      : App.rest.left > 0 ? `Rest ${App.rest.left}s` : 'Next set 💪';
     $('#rest-fill').style.width = ((App.rest.total - App.rest.left) / App.rest.total * 100) + '%';
   };
   draw();
@@ -1860,7 +1910,7 @@ function warmupMoves(s) {
 function cooldownMoves() {
   const ids = [];
   workouts().filter(w => w.date === today()).forEach(w => (w.exercises || []).forEach(e => { if (!ids.includes(e.id)) ids.push(e.id); }));
-  return ids.length ? L.prepFor('cool', ids, D, { avoid: prepAvoid() }) : [];
+  return ids.length ? L.prepFor('cool', ids, D, { avoid: prepAvoid(), older: Number(profile().age) >= 65 }) : [];
 }
 // Warm-up and stretch moves to leave out: sore areas, and jumps when the body needs care.
 function prepAvoid() { const p = prog(); return (p.sore || []).concat(p.lowImpact ? ['jump'] : []); }
@@ -1935,13 +1985,16 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
   const tick = () => {
     if (App.guide !== G || G.paused || G.waiting) return;
     const ms = Math.max(0, G.endAt - Date.now());
-    const left = Math.ceil(ms / 1000);
+    const m = G.moves[G.i];
+    // Two-sided stretches count down each side on its own.
+    const half = m && m.sides ? G.secs * 500 : 0;
+    const sideMs = half && ms > half ? ms - half : ms;
+    const left = Math.ceil(sideMs / 1000);
     $('#g-time').textContent = left;
-    // Beep on the last 3 seconds of each move.
+    // Beep on the last 3 seconds of each move (and of each side).
     if (left > 0 && left <= 3 && left !== G.lastBeep) { G.lastBeep = left; Notifications.tick(); if (navigator.vibrate) navigator.vibrate(60); }
     $('#g-fill').style.width = ((1 - ms / (G.secs * 1000)) * 100) + '%';
-    const m = G.moves[G.i];
-    if (m && m.sides && !G.halfCued && ms <= G.secs * 500) { G.halfCued = true; $('#g-phase').textContent = 'Switch sides'; circuitCue(); }
+    if (half && !G.halfCued && ms <= half) { G.halfCued = true; G.lastBeep = 0; $('#g-phase').textContent = 'Switch sides · side 2'; circuitCue(); }
     if (ms <= 0) next();
   };
   const begin = () => {
@@ -1954,7 +2007,7 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
     G.lastBeep = 0;
     ov.dataset.kind = ready ? 'ready' : 'work';
     $('#g-count').textContent = `${title} · ${Math.max(1, G.i + 1)} of ${G.moves.length}`;
-    $('#g-phase').textContent = ready ? 'Get ready' : kind === 'warm' ? 'Warm up' : 'Stretch and breathe';
+    $('#g-phase').textContent = ready ? 'Get ready' : kind === 'warm' ? 'Warm up' : m.sides ? `Side 1 · ${Math.round(m.secs / 2)}s each side` : `Hold ${m.secs}s and breathe`;
     $('#g-name').textContent = info.name || m.id;
     $('#g-cue').textContent = info.cue || '';
     const art = $('#g-art');
@@ -1972,7 +2025,7 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
     ov.classList.remove('paused');
     ov.dataset.kind = 'ready';
     $('#g-phase').textContent = 'Tap Start when you are ready';
-    $('#g-time').textContent = G.secs;
+    $('#g-time').textContent = (G.moves[G.i] || {}).sides ? Math.round(G.secs / 2) : G.secs;
     $('#g-fill').style.width = '0%';
     $('#g-pause').textContent = '▶ Start';
     $('#g-pause').classList.add('primary');
@@ -2003,7 +2056,7 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
       G.endAt = Date.now() + G.secs * 1000;
       G.lastBeep = 0; G.halfCued = false;
       ov.dataset.kind = 'work';
-      $('#g-phase').textContent = kind === 'warm' ? 'Warm up' : 'Stretch and breathe';
+      { const cm = G.moves[G.i] || {}; $('#g-phase').textContent = kind === 'warm' ? 'Warm up' : cm.sides ? `Side 1 · ${Math.round(cm.secs / 2)}s each side` : `Hold ${cm.secs}s and breathe`; }
       $('#g-pause').textContent = 'Pause';
       $('#g-pause').classList.remove('primary');
       Notifications.go();
@@ -2464,6 +2517,13 @@ function applySettingsTab() {
   $$('#settings-form [data-set-tab]').forEach(b => { const on = b.dataset.setTab === settingsTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   $$('#settings-form [data-tab]').forEach(sec => sec.classList.toggle('hidden', sec.dataset.tab !== settingsTab));
 }
+function supersetNote(p) {
+  const ok = L.supersetOk(p, prog());
+  if (ok.on) return 'On: opposite-muscle moves are paired back to back with one rest, for a shorter session.';
+  return ({ off: 'Off: straight sets only.', care: 'On, but held back for now: easy sessions come first.',
+    tough: 'On, but not after a Tough session. They come back once a session feels Good.',
+    foundation: 'On: they start in your second phase, once the moves feel familiar.' })[ok.why] || '';
+}
 function healthClearedHtml(p) {
   const flags = ((p.health && p.health.flags) || []).filter(x => x !== 'joint');
   if (!flags.length) return '';
@@ -2510,6 +2570,8 @@ function renderSettings() {
         : L.circuitsPerWeek(Object.assign({}, p, { circuits: true })) === 0
           ? `With ${p.trainingDays.length} days and your goal, every session is a strength workout. ${p.goal === 'strength' ? 'Circuits start at 6 days for strength.' : p.goal === 'tone' ? '' : 'Circuits start at 5 days.'}`
           : `With ${p.trainingDays.length} days and your goal, ${L.circuitsPerWeek(p) === 1 ? '1 day a week is a no-equipment HIIT circuit' : L.circuitsPerWeek(p) + ' days a week are no-equipment HIIT circuits'} (push-ups, jumping jacks, planks) and the rest are strength workouts.`}</p>
+      <div class="toggle-row"><span class="info-h">Supersets ${infoBtn('superset')}</span><label class="switch"><input type="checkbox" id="set-supersets" ${p.supersets !== false ? 'checked' : ''}><span></span></label></div>
+      <p class="muted small" style="margin:2px 0 12px">${supersetNote(p)}</p>
       <div class="toggle-row"><span>A cardio day in my week</span><label class="switch"><input type="checkbox" id="set-cardio-day" ${p.cardioDay !== false ? 'checked' : ''}><span></span></label></div>
       <p class="muted small" style="margin:2px 0 12px">${cardioDayText(p)}</p>
       <div class="toggle-row"><span>Catch up missed workouts on rest days</span><label class="switch"><input type="checkbox" id="set-catchup" ${p.catchUp ? 'checked' : ''}><span></span></label></div>
@@ -2641,6 +2703,7 @@ function renderSettings() {
     renderSettings();
     askStyleSwitch();
   });
+  $('#set-supersets').onchange = e => { save({ supersets: e.target.checked }, e.target.checked ? 'Supersets on.' : 'Supersets off: straight sets only.'); renderSettings(); };
   $('#set-cardio-day').onchange = e => { save({ cardioDay: e.target.checked }, e.target.checked ? 'Cardio day on.' : 'Cardio day off.'); renderSettings(); };
   $('#set-catchup').onchange = e => { save({ catchUp: e.target.checked }, e.target.checked ? 'Catch-up workouts on rest days on.' : 'Rest days stay rest.'); renderSettings(); };
   $('#set-circuits').onchange = e => { save({ circuits: e.target.checked }, e.target.checked ? 'Circuits on for extra days.' : 'Circuits off.'); renderSettings(); };

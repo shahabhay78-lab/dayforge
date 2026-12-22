@@ -592,6 +592,58 @@
     if (!routine.sets && ids.length > prog.moves) ids = ids.slice(0, prog.moves);
     return ids;
   }
+  // Supersets: two moves for opposite muscles done back to back, then one
+  // rest. Research (Zhang et al. 2025 meta-analysis, 19 studies) finds the
+  // same strength and muscle gains as straight sets in a shorter session,
+  // with more reps for opposite-muscle pairs, but they feel harder and
+  // same-muscle pairs cut volume. So: opposite muscles only, from the second
+  // phase (or for people already training), never on care days, after a
+  // Tough session or for heavy barbell lifts, and main lifts stay straight
+  // for strength goals.
+  const SS_PAIRS = new Set(['back|chest', 'biceps|triceps', 'back|shoulders', 'biceps|shoulders', 'core|legs', 'core|glutes', 'biceps|chest', 'back|triceps', 'chest|core', 'back|core']);
+  function supersetOk(profile, prog) {
+    if (profile && profile.supersets === false) return { on: false, why: 'off' };
+    if (prog.healthHold || prog.care === 'gentle') return { on: false, why: 'care' };
+    if (prog.feel === 'tough') return { on: false, why: 'tough' };
+    if (prog.phase === 'foundation' && prog.level !== 'regular') return { on: false, why: 'foundation' };
+    return { on: true };
+  }
+  function supersetPlan(ids, prog, data, profile) {
+    const out = { order: ids.slice(), groups: ids.map(() => null), pairs: [] };
+    const ok = supersetOk(profile, prog);
+    out.why = ok.why || null;
+    if (!ok.on) return out;
+    const eligible = (id, i) => {
+      const e = data.getExercise(id);
+      if (!e || e.kind === 'cardio' || e.unit === 'sec' || e.equip === 'barbell') return false;
+      if (prog.goal === 'strength' && i < 2) return false;
+      return true;
+    };
+    const used = new Set();
+    const pairs = [];
+    ids.forEach((a, i) => {
+      if (used.has(i) || !eligible(a, i)) return;
+      for (let j = i + 1; j < ids.length; j++) {
+        if (used.has(j) || !eligible(ids[j], j)) continue;
+        const key = [data.detailOf(a), data.detailOf(ids[j])].sort().join('|');
+        // Rear-delt and other pulling moves count as back work: the two moves
+        // must also sit on different sides (push, pull, legs, core).
+        if (SS_PAIRS.has(key) && data.muscleOf(a) !== data.muscleOf(ids[j])) { used.add(i); used.add(j); pairs.push([i, j]); break; }
+      }
+    });
+    if (!pairs.length) return out;
+    const order = [], groups = [];
+    const partner = {};
+    pairs.forEach(([i, j], k) => { partner[i] = { j, g: String.fromCharCode(65 + k) }; partner[j] = { skip: true }; });
+    ids.forEach((id, i) => {
+      if (partner[i] && partner[i].skip) return;
+      order.push(id); groups.push(partner[i] ? partner[i].g : null);
+      if (partner[i]) { order.push(ids[partner[i].j]); groups.push(partner[i].g); }
+    });
+    out.order = order; out.groups = groups;
+    out.pairs = pairs.map(([i, j]) => [ids[i], ids[j]]);
+    return out;
+  }
   // Sets for the move at position `i`: the first two get the full count.
   // Weekly volume can add a set to a muscle that falls short (up to 4 sets).
   function programSets(routine, prog, i, id, data) {
@@ -1149,7 +1201,11 @@
     const floor = new Set(['cat_cow', 'inchworm', 'childs_pose', 'cobra', 'hamstring_stretch', 'hip_flexor', 'figure_four']);
     const rank = m => m.always ? -1 : (phase === 'warm' ? (floor.has(m.id) ? 0 : 1) : (floor.has(m.id) ? 1 : 0));
     return out.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i)
-      .map(({ m }) => ({ id: m.id, secs: m.secs, sides: !!m.sides }));
+      .map(({ m }) => {
+        if (phase !== 'cool' || !m.hold) return { id: m.id, secs: m.secs, sides: !!m.sides };
+        const hold = Math.min(60, m.hold + (opts.older ? 15 : 0));
+        return { id: m.id, secs: m.sides ? hold * 2 : hold, sides: !!m.sides, hold };
+      });
   }
   function prepSeconds(list) { return (list || []).reduce((t, x) => t + x.secs, 0); }
 
@@ -1158,7 +1214,7 @@
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
     personalBests, newBests, lastSetsFor, lastSessionsFor, progressionTip, bodyweightTip, blockInfo, blockWindow, weeklyVolume, restFor, weightRate,
-    rotationFor, circuitsPerWeek, nextRoutineId, pickRoutine, suggestRoutine, moveShare, cardioPlan, cardioPick, firstTrainedDate, trainedCount, programFor, programMoves, programSets, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
+    rotationFor, circuitsPerWeek, nextRoutineId, pickRoutine, suggestRoutine, moveShare, cardioPlan, cardioPick, firstTrainedDate, trainedCount, programFor, programMoves, programSets, supersetPlan, supersetOk, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
     duoWeek, duoCompare, stepsWeek,
     weightSummary, strengthOf, isGymRoutine, pickForSlot, nextKgStep,
     prepFor, prepSeconds,

@@ -473,18 +473,20 @@
     { id: 'warm_squat', stress: ['knees'],   phase: 'warm', secs: 40, for: ['legs', 'glutes'], name: 'Slow squats', cue: 'Sit back slowly to a comfortable depth and stand tall. Just waking the legs up.' },
     { id: 'inchworm', stress: ['wrists','back','shoulders'],     phase: 'warm', secs: 40, for: ['back', 'shoulders', 'chest', 'core', 'legs'], name: 'Inchworm', cue: 'Fold forward, walk your hands out to a plank, then walk them back and stand up.' },
     { id: 'easy_jacks', stress: ['knees','jump'],   phase: 'warm', secs: 30, for: ['cardio', 'legs', 'shoulders'], name: 'Easy jumping jacks', cue: 'Light and bouncy, half speed. Step side to side instead if you want no jumping.' },
-    // Cool-down: still, held stretches
-    { id: 'chest_opener',     phase: 'cool', secs: 30, for: ['chest', 'shoulders', 'biceps'], name: 'Chest opener', cue: 'Clasp your hands behind your back, straighten your arms and lift your chest. Breathe slowly.' },
-    { id: 'cross_arm',        phase: 'cool', secs: 40, sides: true, for: ['shoulders', 'back'], name: 'Cross-body shoulder stretch', cue: 'Pull one straight arm across your chest with the other hand. Switch arms halfway.' },
-    { id: 'triceps_stretch',  phase: 'cool', secs: 40, sides: true, for: ['triceps', 'shoulders'], name: 'Overhead triceps stretch', cue: 'Reach one hand down your back and gently press that elbow with the other hand. Switch halfway.' },
-    { id: 'biceps_stretch',   phase: 'cool', secs: 40, sides: true, for: ['biceps', 'chest'], name: 'Biceps wall stretch', cue: 'Palm flat on a wall behind you at shoulder height, arm straight. Turn your body away gently. Switch halfway.' },
-    { id: 'childs_pose', stress: ['knees'],      phase: 'cool', secs: 40, for: ['back', 'shoulders', 'core'], name: "Child's pose", cue: 'Knees wide, sit back toward your heels and reach your arms forward on the floor. Breathe into your back.' },
-    { id: 'cobra', stress: ['back'],            phase: 'cool', secs: 30, for: ['core'], name: 'Cobra stretch', cue: 'Lie face down, hands under your shoulders. Press up gently, hips stay on the floor.' },
-    { id: 'quad_stretch', stress: ['knees'],     phase: 'cool', secs: 40, sides: true, for: ['legs'], name: 'Standing quad stretch', cue: 'Hold a wall, pull one heel toward your bum, knees together. Switch legs halfway.' },
-    { id: 'hamstring_stretch',phase: 'cool', secs: 40, for: ['legs', 'back'], name: 'Seated hamstring stretch', cue: 'Sit with legs straight. Hinge forward from the hips and reach for your shins or toes.' },
-    { id: 'hip_flexor', stress: ['knees'],       phase: 'cool', secs: 40, sides: true, for: ['legs', 'glutes', 'core'], name: 'Kneeling hip flexor stretch', cue: 'Kneel in a lunge, squeeze the back glute and ease your hips forward. Switch sides halfway.' },
-    { id: 'figure_four',      phase: 'cool', secs: 40, sides: true, for: ['glutes'], name: 'Figure-four glute stretch', cue: 'Lie on your back, cross one ankle over the other knee and pull that leg in. Switch halfway.' },
-    { id: 'calf_stretch',     phase: 'cool', secs: 40, sides: true, for: ['legs', 'cardio'], name: 'Calf stretch', cue: 'Hands on a wall, one leg back with the heel down and knee straight. Switch legs halfway.' },
+    // Cool-down: still, held stretches. hold = seconds per side (or for
+    // the whole stretch when it has no sides). ACSM: 10 to 30 seconds for
+    // most adults, 30 to 60 for older adults, so 65+ get 15 seconds more.
+    { id: 'chest_opener',     phase: 'cool', hold: 30, secs: 30, for: ['chest', 'shoulders', 'biceps'], name: 'Chest opener', cue: 'Clasp your hands behind your back, straighten your arms and lift your chest. Breathe slowly.' },
+    { id: 'cross_arm',        phase: 'cool', hold: 30, secs: 40, sides: true, for: ['shoulders', 'back'], name: 'Cross-body shoulder stretch', cue: 'Pull one straight arm across your chest with the other hand. Switch arms halfway.' },
+    { id: 'triceps_stretch',  phase: 'cool', hold: 30, secs: 40, sides: true, for: ['triceps', 'shoulders'], name: 'Overhead triceps stretch', cue: 'Reach one hand down your back and gently press that elbow with the other hand. Switch halfway.' },
+    { id: 'biceps_stretch',   phase: 'cool', hold: 30, secs: 40, sides: true, for: ['biceps', 'chest'], name: 'Biceps wall stretch', cue: 'Palm flat on a wall behind you at shoulder height, arm straight. Turn your body away gently. Switch halfway.' },
+    { id: 'childs_pose', stress: ['knees'],      phase: 'cool', hold: 45, secs: 40, for: ['back', 'shoulders', 'core'], name: "Child's pose", cue: 'Knees wide, sit back toward your heels and reach your arms forward on the floor. Breathe into your back.' },
+    { id: 'cobra', stress: ['back'],            phase: 'cool', hold: 20, secs: 30, for: ['core'], name: 'Cobra stretch', cue: 'Lie face down, hands under your shoulders. Press up gently, hips stay on the floor.' },
+    { id: 'quad_stretch', stress: ['knees'],     phase: 'cool', hold: 30, secs: 40, sides: true, for: ['legs'], name: 'Standing quad stretch', cue: 'Hold a wall, pull one heel toward your bum, knees together. Switch legs halfway.' },
+    { id: 'hamstring_stretch',phase: 'cool', hold: 30, secs: 40, for: ['legs', 'back'], name: 'Seated hamstring stretch', cue: 'Sit with legs straight. Hinge forward from the hips and reach for your shins or toes.' },
+    { id: 'hip_flexor', stress: ['knees'],       phase: 'cool', hold: 30, secs: 40, sides: true, for: ['legs', 'glutes', 'core'], name: 'Kneeling hip flexor stretch', cue: 'Kneel in a lunge, squeeze the back glute and ease your hips forward. Switch sides halfway.' },
+    { id: 'figure_four',      phase: 'cool', hold: 30, secs: 40, sides: true, for: ['glutes'], name: 'Figure-four glute stretch', cue: 'Lie on your back, cross one ankle over the other knee and pull that leg in. Switch halfway.' },
+    { id: 'calf_stretch',     phase: 'cool', hold: 30, secs: 40, sides: true, for: ['legs', 'cardio'], name: 'Calf stretch', cue: 'Hands on a wall, one leg back with the heel down and knee straight. Switch legs halfway.' },
   ];
   PREP.forEach(e => { e.unit = 'sec'; e.kind = 'prep'; });
 
