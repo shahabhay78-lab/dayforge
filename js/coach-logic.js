@@ -592,6 +592,53 @@
     if (!routine.sets && ids.length > prog.moves) ids = ids.slice(0, prog.moves);
     return ids;
   }
+  // No move two days running: a move (or another version of it) done the day
+  // before, or earlier the same day, is swapped for another move for the same
+  // muscle with the same kit and unit, not done recently and sparing any
+  // sore areas. Kept when nothing else fits. Cardio days are left alone.
+  function freshMoves(ids, date, workouts, data, prog) {
+    if (!ids || !ids.length || !date || !data || !data.variationsOf) return ids || [];
+    const prev = addDays(date, -1);
+    const seenKeys = new Set(), seenIds = new Set(), seenMuscles = new Set();
+    trainedIn(sortedWorkouts(workouts).filter(w => w.date === prev || w.date === date)).forEach(w => (w.exercises || []).forEach(e => {
+      if (!(e.sets || []).some(x => Number(x.reps) > 0)) return;
+      moveKeys(e.id, data).forEach(k => seenKeys.add(k));
+      seenIds.add(e.id);
+      if (data.EASIER && data.EASIER[e.id]) seenIds.add(data.EASIER[e.id]);
+      if (data.LOW_IMPACT && data.LOW_IMPACT[e.id]) seenIds.add(data.LOW_IMPACT[e.id]);
+      seenMuscles.add(data.detailOf(e.id));
+    }));
+    if (!seenKeys.size) return ids;
+    const sore = (prog && prog.sore) || [];
+    const used = new Set(ids);
+    // A repeat is the same move (or its easier version), or another version
+    // of a big lift (squat, lunge, hinge, push-up, press, row, pulldown).
+    // A different single-muscle move (another curl) is fine.
+    const repeats = id => seenIds.has(id) || (data.isCompound && data.isCompound(id) && moveKeys(id, data).some(k => k.startsWith('pattern:') && seenKeys.has(k)));
+    const okFor = (v, id) => v !== id && !used.has(v) && data.styleOf(v) === data.styleOf(id)
+      && (!data.unitOf || data.unitOf(v) === data.unitOf(id))
+      && !repeats(v)
+      && !sore.some(a => data.loads && data.loads(v, a))
+      && !(prog && prog.lowImpact && data.LOW_IMPACT && data.LOW_IMPACT[v])
+      && (data.getExercise(v) || {}).kind !== 'cardio' && (data.getExercise(v) || {}).kind !== 'prep';
+    const out = [];
+    ids.forEach(id => {
+      const e = data.getExercise(id);
+      if (!e || e.kind === 'cardio' || !repeats(id)) { out.push(id); return; }
+      // 1. Another move for the same muscle that isn't a repeat.
+      let alt = data.variationsOf(id).find(v => okFor(v, id) && !moveKeys(v, data).some(k => seenKeys.has(k)))
+        || data.variationsOf(id).find(v => okFor(v, id));
+      // 2. A move for a muscle that rested yesterday, same kit.
+      if (!alt) alt = (data.EXERCISES || []).map(x => x.id).find(v => okFor(v, id) && !seenMuscles.has(data.detailOf(v))
+        && (data.detailOf(v) !== 'cardio' || e.kind === 'bodyweight'));
+      if (alt) { used.add(alt); out.push(alt); }
+      // 3. Nothing fits: leave it out today (as long as 3 moves stay).
+      else out.push(null);
+    });
+    const kept = out.filter(Boolean);
+    if (kept.length >= Math.min(3, ids.length)) return kept;
+    return out.map((v, i) => v || ids[i]);
+  }
   // Supersets: two moves for opposite muscles done back to back, then one
   // rest. Research (Zhang et al. 2025 meta-analysis, 19 studies) finds the
   // same strength and muscle gains as straight sets in a shorter session,
@@ -963,21 +1010,39 @@
     // Two conditioning days (circuit or cardio) in a row only when nothing else fits.
     const cond = f => f === 'circuit' || f === 'cardio';
     const backToBack = dayBefore.some(w => cond(familyOf(w.routineId)));
+    // Never two cardio days in a row.
+    const cardioYday = dayBefore.some(w => familyOf(w.routineId) === 'cardio');
     const score = id => moveShare(id, recent, data, prog) + (loaded.length ? overlap(id, loaded, data) * 0.6 : 0)
       + (backToBack && cond(familyOf(id)) ? 0.3 : 0);
     const baseShare = moveShare(base, recent, data, prog);
     const baseOver = loaded.length ? overlap(base, loaded, data) : 0;
-    if (baseShare < 0.34 && baseOver <= 0.4) return out;
+    // Short week: the order of the days left is free, so take the slot that
+    // repeats the least of the last two days (ties keep the plan's order).
+    if (sw && sw.slots.length > 1) {
+      const block2 = block;
+      // The cardio day goes last unless the other days would repeat a lot.
+      const cands = Array.from(new Set(sw.slots)).map((slot, i) => ({ id: pickForSlot(slot, sorted, profile, block2), i }))
+        .filter(c => data.getRoutine(c.id) && !(cardioYday && familyOf(c.id) === 'cardio'))
+        .map(c => Object.assign(c, { sc: score(c.id) + (familyOf(c.id) === 'cardio' ? 0.6 : 0) }));
+      const best = cands.sort((a, b) => a.sc - b.sc || a.i - b.i)[0];
+      const baseSc = score(base) + (familyOf(base) === 'cardio' ? 0.6 : 0);
+      if (best && best.id !== base && best.sc < baseSc) {
+        out.id = best.id; out.swapped = true; out.skipped = base;
+        out.why = baseShare >= 0.34 ? 'moves' : 'muscles';
+      }
+      if (out.swapped || (baseShare < 0.34 && baseOver <= 0.4 && !(cardioYday && familyOf(base) === 'cardio'))) return out;
+    }
+    if (baseShare < 0.34 && baseOver <= 0.4 && !(cardioYday && familyOf(base) === 'cardio')) return out;
     const rot = sw ? sw.slots : rotationFor(profile);
     const strength = strengthOf(profile);
     const pools = strength === 'gym' ? [GYM_FAMILIES] : strength === 'mix' ? [BAND_FAMILIES, GYM_FAMILIES] : [BAND_FAMILIES];
     const options = [];
     rot.forEach(slot => pools.forEach(f => (blockWindow(f[slot] || [], block, slot) || []).forEach(id => {
-      if (id !== base && !options.includes(id) && data.getRoutine(id)) options.push(id);
+      if (id !== base && !options.includes(id) && data.getRoutine(id) && !(cardioYday && familyOf(id) === 'cardio')) options.push(id);
     })));
     const baseScore = score(base);
     const best = options.map((id, i) => ({ id, sc: score(id), i })).sort((a, b) => a.sc - b.sc || a.i - b.i)[0];
-    if (best && best.sc < baseScore - 0.15) {
+    if (best && (best.sc < baseScore - 0.15 || (cardioYday && familyOf(base) === 'cardio'))) {
       out.id = best.id; out.swapped = true;
       out.why = baseShare >= 0.34 ? 'moves' : 'muscles';
       out.skipped = base;
@@ -1307,7 +1372,7 @@
     awaySet, countByDate, sortedWorkouts,
     weekTarget, weekSummary, weekStreak, bestWeekStreak, homeDaysSinceLast,
     personalBests, newBests, lastSetsFor, lastSessionsFor, progressionTip, bodyweightTip, blockInfo, blockWindow, weeklyVolume, restFor, weightRate,
-    rotationFor, circuitsPerWeek, nextRoutineId, shortWeek, pickRoutine, suggestRoutine, moveShare, cardioPlan, cardioPick, firstTrainedDate, trainedCount, programFor, programMoves, programSets, supersetPlan, supersetOk, dropOk, dropPick, dropKg, dropBand, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
+    rotationFor, circuitsPerWeek, nextRoutineId, shortWeek, pickRoutine, suggestRoutine, moveShare, cardioPlan, cardioPick, firstTrainedDate, trainedCount, programFor, programMoves, freshMoves, programSets, supersetPlan, supersetOk, dropOk, dropPick, dropKg, dropBand, lastFeel, bodyCare, familyOf, leastRecent, planTomorrow, planDue, dayStatus, reminderDue, milestoneReached, totals,
     duoWeek, duoCompare, stepsWeek,
     weightSummary, strengthOf, isGymRoutine, pickForSlot, nextKgStep,
     prepFor, prepSeconds,
