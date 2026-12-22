@@ -321,8 +321,9 @@
     const pick = byGoal && byGoal[Math.min(days, 7)];
     if (pick) return circuits ? pick.slice() : pick.map(x => x === 'circuit' ? 'full' : x);
     if (days >= 7 && circuits) return ['upper', 'circuit', 'lower', 'circuit', 'full', 'circuit', 'full'];
-    if (days === 6 && circuits) return ['upper', 'lower', 'circuit', 'full', 'full', 'circuit'];
-    if (days === 5 && circuits) return ['upper', 'lower', 'circuit', 'full', 'full'];
+    // Never two full body days in a row: an easier day sits between them.
+    if (days === 6 && circuits) return ['upper', 'lower', 'circuit', 'full', 'circuit', 'full'];
+    if (days === 5 && circuits) return ['full', 'upper', 'lower', 'circuit', 'full'];
     // Four days without circuits: upper/lower twice, so no muscle is
     // trained hard two days running.
     return days >= 4 ? ['upper', 'lower', 'upper', 'lower'] : ['full'];
@@ -1008,8 +1009,10 @@
     const max = ((data.WEEKLY_MAX || {})[prog.phase]) || null;
     if (max) {
       let cut = false;
+      const circ = rotationFor(profile).filter(x => x === 'circuit').length * ((profile.trainingDays || []).length || 3) / rotationFor(profile).length;
       Object.keys(after.sets).forEach(k => {
-        const lim = k === 'legs' ? max.legs : max.upper;
+        // Circuit days add bodyweight work too (mostly legs): leave room for it.
+        const lim = (k === 'legs' ? max.legs - 3 * circ : max.upper - circ);
         const over = after.sets[k] - lim;
         if (over > 0.5 && after.moves[k] > 0 && !bonus[k]) { bonus[k] = -Math.ceil(over / after.moves[k]); cut = true; }
       });
@@ -1087,7 +1090,11 @@
     const ydayFams = new Set(dayBefore.map(w => familyOf(w.routineId)));
     // After a full body day each area had only moderate work, so the next
     // upper or lower day stays as planned.
-    const fullYday = dayBefore.length > 0 && dayBefore.every(w => familyOf(w.routineId) === 'full') && familyOf(base) !== 'full';
+    // After a circuit or cardio day that spared the legs, a full body day
+    // stays as planned too.
+    const fullYday = dayBefore.length > 0 && !cond(familyOf(base))
+      && ((familyOf(base) !== 'full' && dayBefore.every(w => familyOf(w.routineId) === 'full'))
+        || (familyOf(base) === 'full' && dayBefore.every(w => cond(familyOf(w.routineId))) && !loaded.includes('legs')));
     if (fullYday) out.loaded = [];
     // Repeated moves are swapped one by one later (freshMoves), so the routine
     // is chosen mostly for rested muscles.
@@ -1118,7 +1125,10 @@
     // one by one, so the routine changes only when it would load muscles
     // worked hard yesterday, repeat yesterday's routine, or give a second
     // cardio day in a row.
-    if ((baseOver <= 0.3 || fullYday) && !ydayIds.has(base) && !(cardioYday && familyOf(base) === 'cardio')) return out;
+    // A planned circuit or cardio day is light bodyweight work, so it stays
+    // even after a leg day (swapping it would pull the next leg day closer).
+    const lightBase = cond(familyOf(base)) && !backToBack;
+    if ((baseOver <= 0.3 || fullYday || lightBase) && !ydayIds.has(base) && !(cardioYday && familyOf(base) === 'cardio')) return out;
     const rot = sw ? sw.slots : rotationFor(profile);
     const strength = strengthOf(profile);
     const pools = strength === 'gym' ? [GYM_FAMILIES] : strength === 'mix' ? [BAND_FAMILIES, GYM_FAMILIES] : [BAND_FAMILIES];

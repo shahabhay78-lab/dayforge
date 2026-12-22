@@ -82,7 +82,7 @@ ok('every easier or jump-free swap exists', noSwap.length === 0, noSwap.join(' '
 // Weekly volume stays under the limit, and no full body or leg day lands the
 // day after another one, across 8 weeks of common plans.
 const assert = require('assert');
-[['strength', 'regular', 'gym', [1, 2, 3, 4, 5, 6]], ['strength', 'new', 'mix', [1, 2, 3, 4, 5]], ['tone', 'regular', 'band', [1, 2, 3, 4, 5]], ['strength', 'regular', 'band', [1, 2, 3, 4, 5]]].forEach(([goal, level, strength, trainingDays]) => {
+[['strength', 'regular', 'gym', [0, 1, 2, 3, 4, 5, 6]], ['active', 'new', 'gym', [0, 1, 2, 3, 4, 5, 6]], ['strength', 'regular', 'gym', [1, 2, 3, 4, 5, 6]], ['strength', 'new', 'mix', [1, 2, 3, 4, 5]], ['tone', 'regular', 'band', [1, 2, 3, 4, 5]], ['strength', 'regular', 'band', [1, 2, 3, 4, 5]]].forEach(([goal, level, strength, trainingDays]) => {
   const profile = { goal, level, strength, trainingDays, setupDone: true, bands: [1, 2, 3, 4, 5] };
   const ws = [];
   for (let i = 0; i < 56; i++) {
@@ -99,6 +99,11 @@ const assert = require('assert');
     const moves = r.type === 'cardio' ? [L.cardioPick('home', prog, ws, D)] : L.freshMoves(L.programMoves(r, prog, D), date, ws, D, prog);
     ws.push({ date, routineId: pk.id, feel: 'good', exercises: moves.map(m => ({ id: m, sets: [{ reps: 10 }] })) });
   }
+  // At most 2 leg days in any 7 days.
+  ws.forEach(x => {
+    const n = ws.filter(y => y.date >= x.date && y.date <= L.addDays(x.date, 6) && L.familyOf(y.routineId) === 'lower').length;
+    assert.ok(n <= 2, `${goal}/${strength}/${trainingDays.length}d: ${n} leg days in the week from ${x.date}`);
+  });
 });
 if (fail) { console.log(out.filter(x => x.startsWith('FAIL')).join('\n')); process.exit(1); }
 console.log('trainer checks ok (' + out.length + ')');

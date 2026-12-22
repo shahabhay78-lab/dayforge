@@ -28,8 +28,9 @@ const walk = (prof, n) => {
 // 6-day plan: slot order repeats. Circuits rotate; full-body days keep the
 // same two workouts (A and B) for the whole block so the lifts can progress.
 const order = walk({ cardioDay: false, trainingDays: [1, 2, 3, 4, 5, 6] }, 12);
-assert.deepEqual(order, ['upper', 'lower', 'circuit_a', 'full_a', 'full_b', 'circuit_b',
-                         'upper', 'lower', 'circuit_c', 'full_a', 'full_b', 'hiit_upper']);
+// Never two full body days in a row: a circuit sits between them.
+assert.deepEqual(order, ['upper', 'lower', 'circuit_a', 'full_a', 'circuit_b', 'full_b',
+                         'upper', 'lower', 'circuit_c', 'full_a', 'hiit_upper', 'full_b']);
 // The next block moves the window on: C and A.
 assert.deepEqual(L.blockWindow(['full_a', 'full_b', 'full_c'], 1, 'full'), ['full_c', 'full_a']);
 assert.deepEqual(L.blockWindow(['gym_push', 'gym_pull', 'gym_push_b', 'gym_pull_b'], 1, 'upper'), ['gym_push_b', 'gym_pull_b']);

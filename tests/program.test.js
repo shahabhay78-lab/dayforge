@@ -55,7 +55,7 @@ assert.strictEqual(L.circuitsPerWeek({ goal: 'strength', trainingDays: days5 }),
 assert.strictEqual(L.circuitsPerWeek({ goal: 'tone', trainingDays: days5 }), 1);
 assert.deepStrictEqual(L.rotationFor({ goal: 'tone', trainingDays: days5 }), ['upper', 'circuit', 'lower', 'full', 'cardio']);
 assert.strictEqual(L.circuitsPerWeek({ goal: 'tone', trainingDays: days5, cardioDay: false }), 2);
-assert.deepStrictEqual(L.rotationFor({ goal: 'active', trainingDays: days5 }), ['upper', 'lower', 'circuit', 'full', 'full']);
+assert.deepStrictEqual(L.rotationFor({ goal: 'active', trainingDays: days5 }), ['full', 'upper', 'lower', 'circuit', 'full']);
 
 // How it felt changes the next workout.
 const felt = (...feels) => logged(feels.length).map((w, i) => Object.assign(w, { feel: feels[i] }));
