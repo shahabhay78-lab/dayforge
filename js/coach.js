@@ -1756,7 +1756,7 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
   if (!moves || !moves.length) return;
   stopRest();
   Notifications.unlock();
-  const G = App.guide = { kind, moves, i: -1, endAt: 0, left: 0, secs: 5, paused: false, timer: null, wake: null, halfCued: false, lastBeep: 0 };
+  const G = App.guide = { kind, moves, i: -1, endAt: 0, left: 0, secs: 5, paused: false, waiting: false, timer: null, wake: null, halfCued: false, lastBeep: 0 };
   let ov = $('#guide-ov');
   if (!ov) { ov = document.createElement('div'); ov.id = 'guide-ov'; ov.className = 'circuit-ov guide-ov'; document.body.appendChild(ov); }
   ov.dataset.mode = kind;
@@ -1769,7 +1769,7 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
     <div class="co-time" id="g-time"></div>
     <div class="co-bar"><div id="g-fill"></div></div>
     <div class="co-next muted" id="g-next"></div>
-    <div class="co-btns"><button class="btn soft" id="g-pause">Pause</button><button class="btn ghost" id="g-skip">Next ›</button></div>`;
+    <div class="co-btns"><button class="btn ghost" id="g-back">‹ Back</button><button class="btn soft" id="g-pause">Pause</button><button class="btn ghost" id="g-skip">Next ›</button></div>`;
   ov.classList.remove('hidden');
   const finish = (completed) => {
     clearInterval(G.timer);
@@ -1780,7 +1780,7 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
     if (completed) { if (onDone) onDone(); } else if (onStop) onStop();
   };
   const tick = () => {
-    if (App.guide !== G || G.paused) return;
+    if (App.guide !== G || G.paused || G.waiting) return;
     const ms = Math.max(0, G.endAt - Date.now());
     const left = Math.ceil(ms / 1000);
     $('#g-time').textContent = left;
@@ -1810,8 +1810,28 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
     if (window.ExerciseArt) ExerciseArt.mount(ov);
     const nxt = ready ? null : G.moves[G.i + 1];
     $('#g-next').textContent = nxt ? `Next: ${(D.getExercise(nxt.id) || {}).name || nxt.id}` : (ready ? '' : 'Last one');
+    $('#g-back').disabled = G.i <= 0;
     tick();
   };
+  // Show a move without starting its timer: it waits for Start.
+  const showWaiting = () => {
+    G.waiting = true; G.paused = false;
+    ov.classList.remove('paused');
+    ov.dataset.kind = 'ready';
+    $('#g-phase').textContent = 'Tap Start when you are ready';
+    $('#g-time').textContent = G.secs;
+    $('#g-fill').style.width = '0%';
+    $('#g-pause').textContent = '▶ Start';
+    $('#g-pause').classList.add('primary');
+  };
+  // Next or Back: move there and wait for Start.
+  function goTo(i) {
+    if (i < 0) i = 0;
+    if (i >= G.moves.length) { circuitCue(); finish(true); return; }
+    G.i = i;
+    begin();
+    showWaiting();
+  }
   function next() {
     G.i++;
     if (G.i >= G.moves.length) { circuitCue(); finish(true); return; }
@@ -1821,8 +1841,23 @@ function runGuide({ kind, title, moves, onDone, onStop }) {
     begin();
   }
   $('#g-stop').onclick = () => finish(false);
-  $('#g-skip').onclick = () => next();
+  $('#g-skip').onclick = () => goTo(G.i + 1);
+  $('#g-back').onclick = () => { if (G.i > 0) goTo(G.i - 1); };
   $('#g-pause').onclick = () => {
+    if (G.waiting) {
+      // Start the move that was waiting.
+      G.waiting = false;
+      G.endAt = Date.now() + G.secs * 1000;
+      G.lastBeep = 0; G.halfCued = false;
+      ov.dataset.kind = 'work';
+      $('#g-phase').textContent = kind === 'warm' ? 'Warm up' : 'Stretch and breathe';
+      $('#g-pause').textContent = 'Pause';
+      $('#g-pause').classList.remove('primary');
+      Notifications.go();
+      if (navigator.vibrate) navigator.vibrate(150);
+      tick();
+      return;
+    }
     G.paused = !G.paused;
     if (G.paused) G.left = Math.max(0, G.endAt - Date.now());
     else G.endAt = Date.now() + G.left;
