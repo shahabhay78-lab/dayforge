@@ -258,6 +258,7 @@
   const BAND_FAMILIES = { upper: ['upper'], lower: ['lower'], full: ['full_a', 'full_b', 'full_c'], circuit: CIRCUITS, cardio: ['cardio_home'] };
   const GYM_FAMILIES = {
     upper: ['gym_push', 'gym_pull', 'gym_push_b', 'gym_pull_b'],
+    upper1: ['gym_upper_a', 'gym_upper_b'],
     lower: ['gym_legs_a', 'gym_legs_b'],
     full: ['gym_full_a', 'gym_full_b'],
     circuit: CIRCUITS,
@@ -265,7 +266,7 @@
   };
   const FAMILIES = { full: BAND_FAMILIES.full.concat(GYM_FAMILIES.full), circuit: CIRCUITS };
   const SLOT_OF = {};
-  [BAND_FAMILIES, GYM_FAMILIES].forEach(f => Object.keys(f).forEach(slot => f[slot].forEach(id => { SLOT_OF[id] = slot; })));
+  [BAND_FAMILIES, GYM_FAMILIES].forEach(f => Object.keys(f).forEach(slot => f[slot].forEach(id => { SLOT_OF[id] = slot === 'upper1' ? 'upper' : slot; })));
   function familyOf(id) {
     if (!id) return null;
     if (SLOT_OF[id]) return SLOT_OF[id];
@@ -287,12 +288,22 @@
       4: ['upper', 'circuit', 'lower', 'full'],
       5: ['upper', 'circuit', 'lower', 'full', 'circuit'],
       6: ['upper', 'circuit', 'lower', 'circuit', 'full', 'circuit'],
-      7: ['upper', 'circuit', 'lower', 'circuit', 'full', 'circuit', 'full'],
+      // Seven days: a second upper day in place of a second full body, so
+      // legs get two hard days, not three.
+      7: ['upper', 'circuit', 'lower', 'circuit', 'full', 'circuit', 'upper'],
     },
     strength: {
-      5: ['upper', 'lower', 'full', 'upper', 'lower'],
-      6: ['upper', 'lower', 'full', 'upper', 'lower', 'circuit'],
-      7: ['upper', 'lower', 'circuit', 'full', 'upper', 'lower', 'circuit'],
+      // Four days: the classic upper/lower split, so no muscle is trained
+      // hard two days running.
+      4: ['upper', 'lower', 'upper', 'lower'],
+      // Five days: full body first, so it follows the rest days and never
+      // lands the day after a leg day.
+      5: ['full', 'upper', 'lower', 'upper', 'lower'],
+      // Six and seven days: full body sits next to an easier day (circuit or
+      // cardio) so it never lands the day after a leg day or the day before
+      // an upper day.
+      6: ['upper', 'lower', 'upper', 'lower', 'circuit', 'full'],
+      7: ['upper', 'lower', 'circuit', 'full', 'circuit', 'upper', 'lower'],
     },
   };
   // With two or more circuits in the week, the last one becomes a steady
@@ -312,7 +323,9 @@
     if (days >= 7 && circuits) return ['upper', 'circuit', 'lower', 'circuit', 'full', 'circuit', 'full'];
     if (days === 6 && circuits) return ['upper', 'lower', 'circuit', 'full', 'full', 'circuit'];
     if (days === 5 && circuits) return ['upper', 'lower', 'circuit', 'full', 'full'];
-    return days >= 4 ? ['upper', 'lower', 'full', 'full'] : ['full'];
+    // Four days without circuits: upper/lower twice, so no muscle is
+    // trained hard two days running.
+    return days >= 4 ? ['upper', 'lower', 'upper', 'lower'] : ['full'];
   }
 
   // ---- Training program: phase, sets, reps and moves ----
@@ -497,7 +510,7 @@
     if (aim === 'gain') session = Math.min(session, 20);
     if (prog.feel === 'tough') session = Math.max(15, session - 10);
     else if (prog.feel === 'easy' && aim !== 'gain') session = Math.min(50, session + 5);
-    if (prog.care === 'gentle') session = Math.min(session, 30);
+    if (prog.care === 'gentle' || prog.healthHold) session = Math.min(session, 30);
     const st = stepMinutes(opts.steps, opts.today, C);
     const planned = cardioDays * session + circuits * 20 + st.perDay * 7;
     const left = Math.max(0, target - planned);
@@ -507,6 +520,7 @@
     if (prog.feel === 'tough' && finisher) finisher = Math.max(5, finisher - 5);
     else if (prog.feel === 'easy' && finisher) finisher = Math.min(cap + 5, finisher + 5);
     if (prog.care === 'gentle') finisher = Math.min(finisher, 15);
+    if (prog.healthHold) finisher = Math.min(finisher, 10);
     const week = planned + finisher * strengthDays;
     const short = Math.max(0, target - week);
     // Steps that would cover the rest, as a daily number (rounded to 500).
@@ -536,7 +550,10 @@
   // Which cardio move to do: the option done longest ago, at the gym or at
   // home, and jump-free when the body needs it.
   function cardioPick(where, prog, workouts, data) {
-    const opts = data.cardioOptions(where, prog && prog.lowImpact);
+    const sore = (prog && prog.sore) || [];
+    const all = data.cardioOptions(where, prog && prog.lowImpact);
+    const safe = all.filter(id => !sore.some(a => data.loads && data.loads(id, a)));
+    const opts = safe.length ? safe : all;
     const lastDone = {};
     sortedWorkouts(workouts).forEach(w => (w.exercises || []).forEach(e => { if (opts.includes(e.id)) lastDone[e.id] = w.date; }));
     return opts.slice().sort((a, b) => (lastDone[a] || '') < (lastDone[b] || '') ? -1 : (lastDone[a] || '') > (lastDone[b] || '') ? 1 : 0)[0] || opts[0];
@@ -590,6 +607,26 @@
     });
     let ids = out;
     if (!routine.sets && ids.length > prog.moves) ids = ids.slice(0, prog.moves);
+    // Keep a strength session to about an hour of lifting: longer rests (age,
+    // care, health check) trim the last single-muscle moves first, never
+    // below 4 moves.
+    if (!routine.sets && routine.type !== 'circuit' && routine.type !== 'cardio' && prog.rest) {
+      const est = list => list.reduce((t, id, i) => {
+        const sets = i < 2 ? prog.sets : Math.min(prog.sets, prog.accessorySets || prog.sets);
+        const rest = data.isCompound && data.isCompound(id) && prog.restMain ? prog.restMain : prog.rest;
+        return t + sets * 40 + (sets - 1) * rest + 60;
+      }, 0);
+      // The whole session, cardio finisher included, stays near an hour
+      // (50 minutes on care days or with a health-check yes).
+      const fin = (prog.cardio && prog.cardio.finisher) || 0;
+      const cap = Math.max(30, (prog.care || prog.healthHold ? 50 : 65) - fin) * 60;
+      while (ids.length > 4 && est(ids) > cap) {
+        let k = -1;
+        for (let i = ids.length - 1; i >= 2; i--) if (!(data.isCompound && data.isCompound(ids[i]))) { k = i; break; }
+        if (k < 0) k = ids.length - 1;
+        ids = ids.slice(0, k).concat(ids.slice(k + 1));
+      }
+    }
     return ids;
   }
   // No move two days running: a move (or another version of it) done the day
@@ -757,6 +794,7 @@
     const base = i < 2 ? prog.sets : Math.min(prog.sets, prog.accessorySets);
     const k = id && data && prog.setBonus ? volKey(id, data) : null;
     const extra = k ? prog.setBonus[k] || 0 : 0;
+    if (extra < 0) return Math.max(Math.min(2, base), base + extra);
     return extra ? Math.max(base, Math.min(4, base + extra)) : base;
   }
   // Rest between sets: longer on the big lifts.
@@ -818,7 +856,11 @@
       for (let i = sorted.length - 1; i >= 0; i--) if (familyOf(sorted[i].routineId) === slot) { last = sorted[i].routineId; break; }
       fams = last && !isGymRoutine(last) ? GYM_FAMILIES : (last ? BAND_FAMILIES : BAND_FAMILIES);
     }
-    return leastRecentIn(blockWindow(fams[slot], block, slot), sorted, slot);
+    // Gym push and pull days only work when the week has two upper days;
+    // with one, it's a balanced upper day so the back isn't skipped.
+    let members = fams[slot];
+    if (fams === GYM_FAMILIES && slot === 'upper' && rotationFor(profile).filter(x => x === 'upper').length < 2) members = GYM_FAMILIES.upper1;
+    return leastRecentIn(blockWindow(members, block, slot), sorted, slot);
   }
   function nextRoutineId(profile, workouts, date, away) {
     const rot = rotationFor(profile);
@@ -870,8 +912,21 @@
       }
     }
     const block = Math.floor(idx / BLOCK_WEEKS), week = idx % BLOCK_WEEKS + 1;
+    // Two Tough ratings in a row bring a lighter week, but only once in four
+    // weeks: someone who keeps rating Tough gets easier moves and fewer sets
+    // from the feel rules instead of living in lighter weeks.
+    const pairs = [];
+    for (let i = 1; i < done.length; i++) if (done[i].feel === 'tough' && done[i - 1].feel === 'tough') pairs.push(done[i].date);
     let toughAt = null;
-    for (let i = done.length - 1; i > 0; i--) if (done[i].feel === 'tough' && done[i - 1].feel === 'tough') { toughAt = done[i].date; break; }
+    for (let k = pairs.length - 1; k >= 0; k--) {
+      const d = pairs[k];
+      // The first pair of a run starts the lighter week; later pairs within
+      // 28 days of it don't start another.
+      let first = d;
+      for (let j = k - 1; j >= 0 && daysBetween(pairs[j], first) <= 28; j--) first = pairs[j];
+      toughAt = first;
+      break;
+    }
     const fallAt = fallingLiftsAt(done, date);
     const since = d => d ? daysBetween(d, date) : Infinity;
     let lighter = false, why = null, until = null;
@@ -948,6 +1003,18 @@
       bonus.back = Math.min(cap, (bonus.back || 0) + Math.ceil((0.8 * after.sets.chest - after.sets.back) / after.moves.back));
       after = weekPlanSets(profile, prog, data, block, bonus);
     }
+    // Too much: on 5 to 7 day weeks the same muscle can pile up sets. Take
+    // sets off its moves (never below 2 a move) to stay under the weekly max.
+    const max = ((data.WEEKLY_MAX || {})[prog.phase]) || null;
+    if (max) {
+      let cut = false;
+      Object.keys(after.sets).forEach(k => {
+        const lim = k === 'legs' ? max.legs : max.upper;
+        const over = after.sets[k] - lim;
+        if (over > 0.5 && after.moves[k] > 0 && !bonus[k]) { bonus[k] = -Math.ceil(over / after.moves[k]); cut = true; }
+      });
+      if (cut) after = weekPlanSets(profile, prog, data, block, bonus);
+    }
     const r = o => { const x = {}; Object.keys(o).forEach(k => { x[k] = Math.round(o[k]); }); return x; };
     return { target, before: r(before.sets), sets: r(after.sets), bonus };
   }
@@ -1010,10 +1077,25 @@
     // Two conditioning days (circuit or cardio) in a row only when nothing else fits.
     const cond = f => f === 'circuit' || f === 'cardio';
     const backToBack = dayBefore.some(w => cond(familyOf(w.routineId)));
-    // Never two cardio days in a row.
+    // Never two cardio days in a row, and no routine done in the last two
+    // days comes back as a swap.
     const cardioYday = dayBefore.some(w => familyOf(w.routineId) === 'cardio');
-    const score = id => moveShare(id, recent, data, prog) + (loaded.length ? overlap(id, loaded, data) * 0.6 : 0)
-      + (backToBack && cond(familyOf(id)) ? 0.3 : 0);
+    const recentIds = new Set(recent.map(w => w.routineId));
+    const ydayIds = new Set(dayBefore.map(w => w.routineId));
+    const recentFams = new Set(recent.map(w => familyOf(w.routineId)));
+    // A second full body or leg day straight after one is the worst choice.
+    const ydayFams = new Set(dayBefore.map(w => familyOf(w.routineId)));
+    // After a full body day each area had only moderate work, so the next
+    // upper or lower day stays as planned.
+    const fullYday = dayBefore.length > 0 && dayBefore.every(w => familyOf(w.routineId) === 'full') && familyOf(base) !== 'full';
+    if (fullYday) out.loaded = [];
+    // Repeated moves are swapped one by one later (freshMoves), so the routine
+    // is chosen mostly for rested muscles.
+    // A routine done two days ago can come back only when it's clearly the
+    // better rest for the muscles worked yesterday.
+    const score = id => moveShare(id, recent, data, prog) * 0.15 + (loaded.length ? overlap(id, loaded, data) : 0)
+      + (backToBack && cond(familyOf(id)) ? 0.3 : 0) + (recentIds.has(id) && id !== base ? 0.35 : 0)
+      + (['full', 'lower'].includes(familyOf(id)) && ydayFams.has(familyOf(id)) ? 0.5 : 0);
     const baseShare = moveShare(base, recent, data, prog);
     const baseOver = loaded.length ? overlap(base, loaded, data) : 0;
     // Short week: the order of the days left is free, so take the slot that
@@ -1022,7 +1104,7 @@
       const block2 = block;
       // The cardio day goes last unless the other days would repeat a lot.
       const cands = Array.from(new Set(sw.slots)).map((slot, i) => ({ id: pickForSlot(slot, sorted, profile, block2), i }))
-        .filter(c => data.getRoutine(c.id) && !(cardioYday && familyOf(c.id) === 'cardio'))
+        .filter(c => data.getRoutine(c.id) && !(cardioYday && familyOf(c.id) === 'cardio') && (c.id === base || !recentIds.has(c.id)))
         .map(c => Object.assign(c, { sc: score(c.id) + (familyOf(c.id) === 'cardio' ? 0.6 : 0) }));
       const best = cands.sort((a, b) => a.sc - b.sc || a.i - b.i)[0];
       const baseSc = score(base) + (familyOf(base) === 'cardio' ? 0.6 : 0);
@@ -1030,21 +1112,26 @@
         out.id = best.id; out.swapped = true; out.skipped = base;
         out.why = baseShare >= 0.34 ? 'moves' : 'muscles';
       }
-      if (out.swapped || (baseShare < 0.34 && baseOver <= 0.4 && !(cardioYday && familyOf(base) === 'cardio'))) return out;
+      if (out.swapped || ((baseOver <= 0.3 || fullYday) && !ydayIds.has(base) && !(cardioYday && familyOf(base) === 'cardio'))) return out;
     }
-    if (baseShare < 0.34 && baseOver <= 0.4 && !(cardioYday && familyOf(base) === 'cardio')) return out;
+    // The plan's order is built for recovery, and repeated moves are swapped
+    // one by one, so the routine changes only when it would load muscles
+    // worked hard yesterday, repeat yesterday's routine, or give a second
+    // cardio day in a row.
+    if ((baseOver <= 0.3 || fullYday) && !ydayIds.has(base) && !(cardioYday && familyOf(base) === 'cardio')) return out;
     const rot = sw ? sw.slots : rotationFor(profile);
     const strength = strengthOf(profile);
     const pools = strength === 'gym' ? [GYM_FAMILIES] : strength === 'mix' ? [BAND_FAMILIES, GYM_FAMILIES] : [BAND_FAMILIES];
     const options = [];
-    rot.forEach(slot => pools.forEach(f => (blockWindow(f[slot] || [], block, slot) || []).forEach(id => {
-      if (id !== base && !options.includes(id) && data.getRoutine(id) && !(cardioYday && familyOf(id) === 'cardio')) options.push(id);
+    rot.forEach(slot => pools.forEach(f => (blockWindow((f === GYM_FAMILIES && slot === 'upper' && rotationFor(profile).filter(x => x === 'upper').length < 2 ? f.upper1 : f[slot]) || [], block, slot) || []).forEach(id => {
+      if (id !== base && !options.includes(id) && data.getRoutine(id) && !(cardioYday && familyOf(id) === 'cardio')
+        && !ydayIds.has(id) && !(familyOf(id) === 'cardio' && recentFams.has('cardio'))) options.push(id);
     })));
     const baseScore = score(base);
     const best = options.map((id, i) => ({ id, sc: score(id), i })).sort((a, b) => a.sc - b.sc || a.i - b.i)[0];
-    if (best && (best.sc < baseScore - 0.15 || (cardioYday && familyOf(base) === 'cardio'))) {
+    if (best && (best.sc < baseScore - 0.1 || ydayIds.has(base) || (cardioYday && familyOf(base) === 'cardio'))) {
       out.id = best.id; out.swapped = true;
-      out.why = baseShare >= 0.34 ? 'moves' : 'muscles';
+      out.why = baseOver > 0.3 ? 'muscles' : 'moves';
       out.skipped = base;
       if (out.why === 'moves') {
         // Which recent workout it would have repeated, and the moves it shares.

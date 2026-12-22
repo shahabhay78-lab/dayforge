@@ -220,15 +220,21 @@
     { id: 'gym_push',   style: 'gym', name: 'Push day A', icon: '🏋️', minutes: 45, desc: 'Chest, shoulders and triceps with dumbbells.',
       exercises: ['db_bench_press', 'db_incline_press', 'db_fly', 'db_shoulder_press', 'db_lateral_raise', 'db_overhead_ext', 'db_kickback'] },
     { id: 'gym_pull',   style: 'gym', name: 'Pull day A', icon: '🧗', minutes: 45, desc: 'Back, rear shoulders and biceps.',
-      exercises: ['db_row', 'lat_pulldown_m', 'cable_row', 'db_rear_fly', 'db_curl', 'db_hammer_curl', 'concentration_curl'] },
+      exercises: ['db_row', 'lat_pulldown_m', 'cable_row', 'db_pullover', 'db_rear_fly', 'db_curl', 'db_hammer_curl'] },
     { id: 'gym_push_b', style: 'gym', name: 'Push day B', icon: '🏋️', minutes: 45, desc: 'Barbell bench, cables and new triceps moves.',
       exercises: ['bb_bench_press', 'cable_fly', 'arnold_press', 'db_front_raise', 'close_grip_press', 'skull_crusher', 'cable_pushdown'] },
     { id: 'gym_pull_b', style: 'gym', name: 'Pull day B', icon: '🧗', minutes: 45, desc: 'Barbell rows, pullovers and curl variations.',
-      exercises: ['bb_row', 'db_pullover', 'lat_pulldown_m', 'db_rear_fly', 'bb_curl', 'incline_curl'] },
+      exercises: ['bb_row', 'lat_pulldown_m', 'cable_row', 'db_pullover', 'db_rear_fly', 'bb_curl', 'incline_curl'] },
     { id: 'gym_legs_a', style: 'gym', name: 'Leg day A', icon: '🦵', minutes: 45, desc: 'Goblet squats, deadlifts, lunges and hip thrusts.',
       exercises: ['goblet_squat', 'db_rdl', 'db_lunge', 'hip_thrust', 'leg_press', 'db_calf_raise'] },
     { id: 'gym_legs_b', style: 'gym', name: 'Leg day B', icon: '🦵', minutes: 45, desc: 'Barbell squats, split squats and step-ups.',
       exercises: ['bb_squat', 'bulgarian_split', 'db_step_up', 'db_rdl', 'db_calf_raise'] },
+    // Balanced upper days for weeks with only one upper day, so chest and
+    // back both get trained every week (push and pull days need two).
+    { id: 'gym_upper_a', style: 'gym', name: 'Gym upper body A', icon: '🏋️', minutes: 45, desc: 'Chest, back, shoulders and arms in one session.',
+      exercises: ['db_bench_press', 'db_row', 'db_shoulder_press', 'lat_pulldown_m', 'db_lateral_raise', 'db_curl', 'cable_pushdown'] },
+    { id: 'gym_upper_b', style: 'gym', name: 'Gym upper body B', icon: '🧗', minutes: 45, desc: 'Incline press, rows, rear shoulders and arms.',
+      exercises: ['db_incline_press', 'cable_row', 'arnold_press', 'db_pullover', 'db_rear_fly', 'db_hammer_curl', 'db_overhead_ext'] },
     { id: 'gym_full_a', style: 'gym', name: 'Gym full body A', icon: '💪', minutes: 40, desc: 'One move for every muscle, mostly dumbbells.',
       exercises: ['goblet_squat', 'db_bench_press', 'db_row', 'db_shoulder_press', 'db_rdl', 'db_curl', 'skull_crusher'] },
     { id: 'gym_full_b', style: 'gym', name: 'Gym full body B', icon: '🔥', minutes: 40, desc: 'Machines, barbell and cables.',
@@ -316,6 +322,11 @@
   // Hard sets per muscle a week, by phase. The 2026 ACSM review links 10+
   // a week to muscle growth; beginners start lower and build up.
   const WEEKLY_SETS = { foundation: 6, build: 8, perform: 10 };
+  // Upper limit of hard sets a week. Upper body is per muscle (chest, back,
+  // shoulders); legs count quads, hamstrings, glutes and calves together.
+  // Past about 20 sets a muscle a week, extra sets add little and slow
+  // recovery (Schoenfeld 2017; Pelland 2025), less again for new lifters.
+  const WEEKLY_MAX = { foundation: { upper: 14, legs: 28 }, build: { upper: 18, legs: 34 }, perform: { upper: 20, legs: 40 } };
   // Body cut-offs. Asian Indian: WHO 2004 action points (23, 27.5, 32.5)
   // and the Indian consensus (overweight 23, obese 25), waist 90 cm men,
   // 80 cm women. Global: WHO (25, 30, 35), waist 102 and 88 cm.
@@ -329,6 +340,11 @@
 
   // Easier versions a trainer gives in the Foundation phase.
   const EASIER = {
+    // Barbell hip thrusts take a setup new lifters haven't learned yet.
+    hip_thrust: 'bw_glute_bridge',
+    // Fast knee drives in a plank are hard on wrists and shoulders for new
+    // or heavier people; a standing march works the same way.
+    mountain_climber_bw: 'power_march',
     pushup: 'incline_pushup', wide_pushup: 'incline_pushup', diamond_pushup: 'incline_pushup', pike_pushup: 'incline_pushup',
     burpee: 'mountain_climber_bw', jump_squat: 'bw_squat', star_jump: 'jumping_jack', skater: 'lateral_lunge',
     plank_jack: 'shoulder_tap', hollow_hold: 'heel_tap', leg_raise: 'reverse_crunch', flutter_kick: 'heel_tap',
@@ -599,7 +615,7 @@
   }
 
   const WorkoutData = { BANDS, GROUPS, STYLES, MUSCLES, EQUIP, EXERCISES, PREP, ROUTINES, GOALS, LEVELS, FEELS, AWAY_REASONS, MILESTONES, MESSAGES, CIRCUIT,
-                        PHASES, PHASE_AFTER, PRESCRIPTION, EASIER, LOW_IMPACT, SORE_AREAS, JOINT_SWAPS, HEALTH_QS, safeMove, loads, BLOCK, WEEKLY_SETS, BODY_STD, CARDIO_WEEK,
+                        PHASES, PHASE_AFTER, PRESCRIPTION, EASIER, LOW_IMPACT, SORE_AREAS, JOINT_SWAPS, HEALTH_QS, safeMove, loads, BLOCK, WEEKLY_SETS, WEEKLY_MAX, BODY_STD, CARDIO_WEEK,
                         getExercise, getRoutine, getBand, patternOf, isCompound, harderOf, message, isTimed, isBodyweight, isWeights, isCardio, cardioOptions, styleOf, unitOf, targetReps, holdSecs,
                         muscleOf, detailOf, variationsOf, routineStyle, circuitFor };
 
