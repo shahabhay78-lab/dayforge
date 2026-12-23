@@ -469,7 +469,7 @@
       goalHit:   ['Goal hit. Want to see what one more looks like?', 'Weekly goal done. Champions do one more.'],
       catchup:   ['{left} short this week. Today fixes that.', '{left} to go. The week isn\'t over. Move.'],
       gap:       ['{days} days off. That\'s enough rest.', '{days} days. Excuses don\'t build muscle. Today.'],
-      finished:  ['Logged. That\'s {count}. Keep stacking.', 'Good. Now do it again next session.'],
+      finished:  ['Logged. That\'s {count} workouts in total. Keep stacking.', 'Good. Now do it again next session.'],
       tomorrow:  ['Tomorrow is decided. Just show up.', 'Plan\'s set, {name}. No thinking tomorrow, just doing.', 'Kit out tonight. No excuses in the morning.'],
     },
   };
