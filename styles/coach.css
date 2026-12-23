@@ -238,13 +238,14 @@ body.theme-light .date-chip { color-scheme: light; }
 
 .rest-timer {
   position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom));
-  max-width: 536px; margin: 0 auto; height: 52px; z-index: 20;
+  max-width: 536px; margin: 0 auto; min-height: 52px; z-index: 20;
   background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-  display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
+  display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; gap: 10px;
   overflow: hidden; box-shadow: var(--shadow); font-weight: 700;
 }
 .rest-fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(var(--brand-rgb), .22); transition: width 1s linear; }
 .rest-timer span, .rest-timer button { position: relative; }
+.rest-timer span { flex: 1; line-height: 1.25; }
 .rest-timer button { background: none; border: none; color: var(--brand); font-weight: 700; }
 
 /* ---- Sheet (bottom modal) ---- */
