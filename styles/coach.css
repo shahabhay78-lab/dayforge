@@ -1028,3 +1028,5 @@ body.theme-light .splash-mark { background: var(--ink); border-radius: 26px; pad
 /* Drop set row */
 .set-row.drop { background: rgba(184, 241, 90, .12); border-radius: 12px; }
 .set-row.drop .set-num { font-weight: 800; color: var(--text); }
+
+.fin-list { list-style: none; margin: 0 0 14px; padding: 8px 12px; background: var(--card-2, rgba(0,0,0,.04)); border-radius: 12px; font-size: 14px; line-height: 1.6; }

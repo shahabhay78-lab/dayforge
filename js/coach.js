@@ -2162,7 +2162,8 @@ function openFinishSheet() {
   const minutes = s.past || elapsed > 180 || elapsed < 1 ? (routine ? routine.minutes : 20) : elapsed;
   const unticked = s.exercises.reduce((n, ex) => n + ex.sets.filter(x => !x.done && Number(x.reps) > 0).length, 0);
   const html = `
-    <p class="muted" style="margin-bottom:14px">${plural(exs.length, 'exercise')}, ${plural(exs.reduce((n, e) => n + e.sets.length, 0), 'set')} on ${prettyDate(s.date)}.${unticked ? ` Includes ${plural(unticked, 'set')} with reps typed but not ticked.` : ''}</p>
+    <p class="muted" style="margin-bottom:6px">${plural(exs.length, 'exercise')}, ${plural(exs.reduce((n, e) => n + e.sets.length, 0), 'set')} on ${prettyDate(s.date)}.${unticked ? ` Includes ${plural(unticked, 'set')} with reps typed but not ticked.` : ''}</p>
+    <ul class="fin-list">${exs.map(e => `<li>${esc(e.name)} <span class="muted">· ${plural(e.sets.length, 'set')}</span></li>`).join('')}</ul>
     <div class="field"><label>How did it feel?</label>
       <div class="chips">${Object.entries(D.FEELS).map(([k, f]) => `<button class="chip ${k === 'good' ? 'on' : ''}" data-feel="${k}">${f.icon} ${f.name}</button>`).join('')}</div>
     </div>
@@ -2205,7 +2206,7 @@ function saveSession({ feel, minutes, notes }) {
   const streak = L.weekStreak(today(), goal, after, aw);
 
   let icon = '💪', title = 'Workout saved';
-  let msg = D.message(style(), 'finished', { count });
+  let msg = D.message(style(), 'finished', { count }).replace(/\b1 workouts\b/, '1 workout');
   if (milestone) { icon = '🏅'; title = milestone === 1 ? 'First workout logged!' : `${milestone} workouts!`; }
   else if (!weekBefore.hit && weekAfter.hit) { icon = '🎯'; title = 'Weekly goal hit!'; msg = streak > 1 ? `That's ${streak} weeks in a row. 🔥` : msg; }
   else if (pbs.length) { icon = '🏆'; title = pbs.length === 1 ? 'New personal best!' : `${pbs.length} new personal bests!`; }
@@ -2220,7 +2221,8 @@ function saveSession({ feel, minutes, notes }) {
   show('home');
   const cool = workout.date === today() ? cooldownMoves() : [];
   const coolBtn = cool.length ? `<button class="btn soft full" id="cel-cool" style="margin-top:12px">🧘 Cool-down stretches · ${prepMinutes(cool)}</button>` : '';
-  celebrate({ icon, title, msg, extraHtml: extra + coolBtn });
+  const saved = `<p class="muted small" style="margin-top:8px">Saved: ${plural(workout.exercises.length, 'exercise')}, ${plural(workout.exercises.reduce((n, e) => n + e.sets.length, 0), 'set')}.</p>`;
+  celebrate({ icon, title, msg, extraHtml: saved + extra + coolBtn });
   const cb = $('#cel-cool');
   if (cb) cb.onclick = () => { $('#celebrate').classList.add('hidden'); startCooldown(); };
   scheduleReminder();
