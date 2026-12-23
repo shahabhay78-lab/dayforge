@@ -1334,7 +1334,7 @@ function renderSession() {
     const mate = mi != null ? s.exercises[mi] : null;
     const ssFirst = mate && mi > ei;
     const ssHtml = !mate ? '' : ssFirst
-      ? `<div class="ss-head"><b>Superset ${esc(ex.ss)}</b> · ${esc(ex.name)} and ${esc(mate.name)} ${infoBtn('superset')}<small>Do one set of each back to back, then rest ${Math.max(restSecs(ex.id), restSecs(mate.id))}s and repeat. Keep your usual weight or band for each. If your reps drop by more than 2, rest 30s between the two.</small></div>`
+      ? `<div class="ss-head"><b>Superset ${esc(ex.ss)}</b> · ${esc(ex.name)} and ${esc(mate.name)} ${infoBtn('superset')}<small>Do 1 set of ${esc(ex.name)}, then straight away 1 set of ${esc(mate.name)}, then rest ${Math.max(restSecs(ex.id), restSecs(mate.id))}s and repeat. Keep your usual weight or band for each. If your reps drop by more than 2, rest 30s between the two.</small></div>`
       : '';
     return `${ssHtml}<div class="ex-card ${exDone ? 'all-done' : ''} ${mate ? 'in-ss ' + (ssFirst ? 'ss-a' : 'ss-b') : ''}" data-ex="${ei}">
       <div class="ex-count"><span class="ex-num">${mate ? esc(ex.ss) + (ssFirst ? '1' : '2') : ei + 1}</span>${s.circuit ? 'Move' : 'Exercise'} ${ei + 1} of ${nEx}<span class="ex-sets-done">${exDone ? '✓ Done' : `${doneSets}/${ex.sets.length} sets`}</span></div>
@@ -1623,8 +1623,24 @@ function restAfterSet(s, ei) {
   if (mi == null) { startRest(restSecs((ex || {}).id)); return; }
   const mate = s.exercises[mi];
   const doneHere = ex.sets.filter(x => x.done).length, doneMate = mate.sets.filter(x => x.done).length;
-  if (doneMate < doneHere && doneMate < mate.sets.length) { startRest(SS_SWITCH, `Now ${mate.name}`); return; }
-  startRest(Math.max(restSecs(ex.id), restSecs(mate.id)));
+  const left = ex.sets.length - doneHere;
+  // Two sets in a row of the same move: they're doing straight sets, so give
+  // that move's full rest and say what comes next.
+  if (doneHere - doneMate >= 2) {
+    startRest(restSecs(ex.id), left > 0 ? `Rest, then set ${doneHere + 1} of ${ex.name}` : `Rest, then ${mate.name}`);
+    return;
+  }
+  if (doneMate < doneHere && doneMate < mate.sets.length) {
+    startRest(SS_SWITCH, `Superset: ${mate.name} next`);
+    // Bring the other move into view so it's clear where to go.
+    const card = document.querySelector(`.ex-card[data-ex="${mi}"]`);
+    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  // Pair done: rest once, then the round starts again with the first move.
+  const first = ei < mi ? ex : mate, second = ei < mi ? mate : ex;
+  const nextEx = first.sets.some(x => !x.done) ? first : second.sets.some(x => !x.done) ? second : null;
+  startRest(Math.max(restSecs(ex.id), restSecs(mate.id)), nextEx ? `Rest, then set ${nextEx.sets.filter(x => x.done).length + 1} of ${nextEx.name}` : '');
 }
 const SS_SWITCH = 15;
 function startRest(secs, label) {
