@@ -200,6 +200,82 @@
     { id: 'home_march',     group: 'cardio', muscle: 'cardio', kind: 'cardio', unit: 'min', where: 'home', name: 'Marching in place', cue: 'Knees up, arms pumping, at a pace that gets you breathing harder. Good indoors or in the rain.' },
   ];
 
+  // ---- Gym library: single exercises to pick from (machines, cables,
+  // barbells, dumbbells). [id, muscle, equipment, name, how-to, pattern]
+  const GYM_MORE = [
+    // Chest
+    ['incline_bb_press', 'chest', 'barbell', 'Incline barbell bench press', 'Bench at about 30 degrees. Lower the bar to your upper chest, press back up over your shoulders.', 'chest_press'],
+    ['decline_bench_press', 'chest', 'barbell', 'Decline bench press', 'Feet hooked on a decline bench. Lower the bar to your lower chest, press back up.', 'chest_press'],
+    ['smith_bench_press', 'chest', 'smith', 'Smith machine bench press', 'Bench under the bar so it lowers to mid-chest. Unhook, lower with control, press up.', 'chest_press'],
+    ['smith_incline_press', 'chest', 'smith', 'Smith machine incline press', 'Incline bench under the bar so it lowers to your upper chest. Lower slowly, press up.', 'chest_press'],
+    ['incline_machine_press', 'chest', 'machine', 'Incline machine chest press', 'Handles at upper-chest height. Press forward and up, then let them come back slowly.', 'chest_press'],
+    ['pec_deck', 'chest', 'machine', 'Pec deck (machine fly)', 'Elbows soft, arms out wide. Bring the pads together in front of your chest, open back slowly.', 'fly'],
+    ['incline_db_fly', 'chest', 'dumbbell', 'Incline dumbbell fly', 'On an incline bench, arms over your chest, elbows soft. Open wide until you feel a stretch, bring them back.', 'fly'],
+    ['low_cable_fly', 'chest', 'cable', 'Low-to-high cable fly', 'Pulleys low. Sweep the handles up and together to chest height, lower with control.', 'fly'],
+    ['high_cable_fly', 'chest', 'cable', 'High-to-low cable crossover', 'Pulleys high. Lean slightly forward and sweep the handles down and together in front of your hips.', 'fly'],
+    ['assisted_dip', 'chest', 'machine', 'Assisted dip (machine)', 'Knees on the pad, lean a little forward. Lower until your elbows are at 90 degrees, press back up.', 'dip'],
+    // Shoulders
+    ['bb_overhead_press', 'shoulders', 'barbell', 'Barbell overhead press', 'Stand tall, bar at your collarbones. Press straight up past your face, lock out overhead.', 'shoulder_press'],
+    ['seated_db_press', 'shoulders', 'dumbbell', 'Seated dumbbell shoulder press', 'Back against an upright bench. Press the dumbbells from shoulder height to overhead.', 'shoulder_press'],
+    ['machine_shoulder_press', 'shoulders', 'machine', 'Machine shoulder press', 'Handles at shoulder height. Press up until your arms are almost straight, lower slowly.', 'shoulder_press'],
+    ['smith_shoulder_press', 'shoulders', 'smith', 'Smith machine shoulder press', 'Seated under the bar. Lower it to chin height, press back up.', 'shoulder_press'],
+    ['cable_lateral_raise', 'shoulders', 'cable', 'Cable lateral raise', 'Pulley low, handle in the far hand. Raise your arm out to the side to shoulder height. Reps per side.', 'raise'],
+    ['machine_lateral_raise', 'shoulders', 'machine', 'Machine lateral raise', 'Pads on the outside of your arms. Raise out to the sides to shoulder height, lower slowly.', 'raise'],
+    ['cable_face_pull', 'shoulders', 'cable', 'Rope face pull (cable)', 'Rope at face height. Pull it towards your eyes, elbows high and wide, squeeze the back of your shoulders.', 'rear'],
+    ['reverse_pec_deck', 'shoulders', 'machine', 'Reverse pec deck', 'Face the machine, arms straight in front. Open them out wide, squeeze the back of your shoulders.', 'rear'],
+    ['db_upright_row', 'shoulders', 'dumbbell', 'Dumbbell upright row', 'Dumbbells in front of your thighs. Pull them up to chest height, elbows leading.', 'upright'],
+    // Triceps
+    ['rope_pushdown', 'triceps', 'cable', 'Rope triceps pushdown', 'Elbows pinned to your sides. Push the rope down and pull the ends apart at the bottom.', 'triceps'],
+    ['overhead_cable_ext', 'triceps', 'cable', 'Overhead cable triceps extension', 'Face away from a low or mid pulley, rope behind your head. Straighten your arms overhead.', 'triceps'],
+    ['single_arm_pushdown', 'triceps', 'cable', 'Single-arm cable pushdown', 'One handle, elbow at your side. Push down until your arm is straight. Reps per side.', 'triceps'],
+    ['ez_skull_crusher', 'triceps', 'barbell', 'EZ-bar skull crusher', 'Lying on a bench, bar over your chest. Bend at the elbows to lower it to your forehead, straighten back up.', 'triceps'],
+    ['machine_dip', 'triceps', 'machine', 'Seated dip machine', 'Sit tall, hands on the handles. Push down until your arms are straight, come back up slowly.', 'triceps'],
+    // Back
+    ['rope_pulldown', 'back', 'cable', 'Seated rope pulldown', 'Sit at the pulldown with a rope. Pull it down to your upper chest, elbows to your sides, then let it up slowly.', 'pulldown'],
+    ['cable_row_rope', 'back', 'cable', 'Seated cable row (rope)', 'Sit tall with a rope on the low pulley. Pull to your belly, ends apart, squeeze your shoulder blades.', 'row'],
+    ['wide_grip_pulldown', 'back', 'cable', 'Wide-grip lat pulldown', 'Hands wide on the bar. Pull it down to your upper chest, chest up, then let it rise slowly.', 'pulldown'],
+    ['close_grip_pulldown', 'back', 'cable', 'Close-grip lat pulldown (V-bar)', 'V-handle, palms facing. Pull down to your upper chest, elbows close to your body.', 'pulldown'],
+    ['reverse_grip_pulldown', 'back', 'cable', 'Reverse-grip lat pulldown', 'Palms facing you, shoulder width. Pull to your upper chest, elbows down and back.', 'pulldown'],
+    ['straight_arm_pulldown', 'back', 'cable', 'Straight-arm pulldown', 'Stand facing a high pulley, arms straight. Sweep the bar or rope down to your thighs.', 'pullover'],
+    ['assisted_pullup', 'back', 'machine', 'Assisted pull-up (machine)', 'Knees on the pad. Pull your chin over the bar, lower all the way down slowly.', 'pulldown'],
+    ['machine_row', 'back', 'machine', 'Seated machine row', 'Chest on the pad. Pull the handles back, squeeze your shoulder blades, return slowly.', 'row'],
+    ['tbar_row', 'back', 'barbell', 'T-bar row', 'Hinge forward over the bar, back flat. Pull the handle to your chest, lower with control.', 'row'],
+    ['chest_supported_row', 'back', 'dumbbell', 'Chest-supported dumbbell row', 'Lie face down on an incline bench. Row the dumbbells up to your sides, lower slowly.', 'row'],
+    ['single_arm_cable_row', 'back', 'cable', 'Single-arm cable row', 'One handle on a low pulley. Row it to your hip, slight twist allowed. Reps per side.', 'row'],
+    ['deadlift', 'back', 'barbell', 'Barbell deadlift', 'Bar over mid-foot. Hinge down with a flat back, push the floor away and stand tall.', 'hinge'],
+    ['back_extension', 'back', 'machine', 'Back extension (45 degree)', 'Hips on the pad. Lower your upper body with a flat back, rise until your body is in a line.', 'hinge'],
+    // Biceps
+    ['ez_curl', 'biceps', 'barbell', 'EZ-bar curl', 'Elbows at your sides. Curl the bar up to your chest, lower slowly.', 'curl'],
+    ['cable_curl', 'biceps', 'cable', 'Cable curl', 'Straight bar on a low pulley. Curl up, elbows still, lower slowly.', 'curl'],
+    ['rope_hammer_curl', 'biceps', 'cable', 'Rope hammer curl', 'Rope on a low pulley, palms facing. Curl up to your chest, lower slowly.', 'curl'],
+    ['preacher_curl', 'biceps', 'barbell', 'Preacher curl', 'Upper arms flat on the pad. Curl the bar up, lower until your arms are almost straight.', 'curl'],
+    ['machine_curl', 'biceps', 'machine', 'Machine biceps curl', 'Elbows on the pad, lined up with the machine. Curl up, lower slowly.', 'curl'],
+    // Legs
+    ['hack_squat', 'legs', 'machine', 'Hack squat (machine)', 'Back on the pad, feet shoulder width on the plate. Squat down until thighs are level, push back up.', 'squat'],
+    ['smith_squat', 'legs', 'smith', 'Smith machine squat', 'Bar across your upper back, feet slightly forward. Squat down, push back up.', 'squat'],
+    ['front_squat', 'legs', 'barbell', 'Barbell front squat', 'Bar across the front of your shoulders, elbows high. Squat down with a tall chest, stand up.', 'squat'],
+    ['leg_extension', 'legs', 'machine', 'Leg extension (machine)', 'Pad on your lower shins. Straighten your legs, squeeze the thighs, lower slowly.', 'leg_ext'],
+    ['seated_leg_curl', 'legs', 'machine', 'Seated leg curl (machine)', 'Pad above your heels. Curl your heels down and under, return slowly.', 'leg_curl'],
+    ['lying_leg_curl', 'legs', 'machine', 'Lying leg curl (machine)', 'Face down, pad above your heels. Curl your heels towards your bum, lower slowly.', 'leg_curl'],
+    ['walking_lunge', 'legs', 'dumbbell', 'Dumbbell walking lunge', 'Dumbbells at your sides. Step forward into a lunge, push up and step through with the other leg.', 'lunge'],
+    ['bb_rdl', 'legs', 'barbell', 'Barbell Romanian deadlift', 'Bar at your thighs. Push your hips back with a flat back until you feel the hamstrings, stand up.', 'hinge'],
+    ['seated_calf_raise', 'legs', 'machine', 'Seated calf raise (machine)', 'Pad on your knees, balls of feet on the step. Lift your heels high, lower all the way.', 'calf'],
+    ['standing_calf_machine', 'legs', 'machine', 'Standing calf raise (machine)', 'Shoulders under the pads. Rise onto your toes, lower your heels below the step.', 'calf'],
+    // Glutes
+    ['hip_abduction', 'glutes', 'machine', 'Hip abduction (machine)', 'Sit tall, pads on the outside of your knees. Push your knees out, return slowly.', 'abduct'],
+    ['cable_kickback', 'glutes', 'cable', 'Cable glute kickback', 'Ankle strap on a low pulley. Kick the leg back, squeeze your glute. Reps per side.', 'glute_kick'],
+    ['bb_glute_bridge', 'glutes', 'barbell', 'Barbell glute bridge', 'Lying on the floor, bar across your hips. Drive your hips up, squeeze, lower slowly.', 'bridge'],
+    // Core
+    ['cable_crunch', 'core', 'cable', 'Kneeling cable crunch', 'Kneel facing a high pulley, rope by your head. Curl your chest down to your knees.', 'crunch'],
+    ['hanging_knee_raise', 'core', 'bar', 'Hanging knee raise', 'Hang from a bar or use the arm-rest station. Lift your knees to your chest, lower slowly.', null],
+    ['ab_machine', 'core', 'machine', 'Ab crunch machine', 'Hold the handles, curl your chest towards your hips, return slowly.', 'crunch'],
+    ['cable_woodchop', 'core', 'cable', 'Cable woodchop', 'Pulley high, side on. Pull the handle down across your body, turning from your middle. Reps per side.', null],
+  ];
+  const GROUP_OF = { chest: 'push', shoulders: 'push', triceps: 'push', back: 'pull', biceps: 'pull', legs: 'legs', glutes: 'legs', core: 'core' };
+  GYM_MORE.forEach(([id, muscle, equip, name, cue]) => {
+    if (!EXERCISES.some(e => e.id === id)) EXERCISES.push({ id, group: GROUP_OF[muscle], muscle, kind: 'weights', equip, name, cue });
+  });
+
   // Ready-made routines, by style.
   const ROUTINES = [
     // Bands at home
@@ -399,6 +475,26 @@
       biceps_curl: 'hammer_curl', kickback: 'side_leg_raise', donkey_kick: 'side_leg_raise', bb_bench_press: 'machine_chest_press',
     },
   };
+  // Gym library moves that load a sore area, and the safer swap.
+  Object.assign(JOINT_SWAPS.knees, {
+    hack_squat: 'hip_thrust', smith_squat: 'hip_thrust', front_squat: 'hip_thrust', leg_extension: 'seated_leg_curl',
+    walking_lunge: 'db_rdl',
+  });
+  Object.assign(JOINT_SWAPS.back, {
+    deadlift: 'hip_thrust', bb_rdl: 'hip_thrust', back_extension: 'bb_glute_bridge', tbar_row: 'chest_supported_row',
+    smith_squat: 'leg_press', front_squat: 'leg_press', bb_overhead_press: 'machine_shoulder_press', hanging_knee_raise: 'ab_machine',
+  });
+  Object.assign(JOINT_SWAPS.shoulders, {
+    bb_overhead_press: 'machine_chest_press', seated_db_press: 'machine_chest_press', machine_shoulder_press: 'machine_chest_press',
+    smith_shoulder_press: 'machine_chest_press', db_upright_row: 'reverse_pec_deck', assisted_dip: 'machine_chest_press',
+    machine_dip: 'rope_pushdown', overhead_cable_ext: 'rope_pushdown', ez_skull_crusher: 'rope_pushdown', decline_bench_press: 'machine_chest_press',
+    incline_bb_press: 'incline_machine_press', smith_bench_press: 'machine_chest_press', assisted_pullup: 'machine_row',
+    wide_grip_pulldown: 'machine_row', straight_arm_pulldown: 'machine_row', hanging_knee_raise: 'ab_machine',
+  });
+  Object.assign(JOINT_SWAPS.wrists, {
+    ez_curl: 'rope_hammer_curl', preacher_curl: 'rope_hammer_curl', ez_skull_crusher: 'rope_pushdown', incline_bb_press: 'incline_machine_press',
+    decline_bench_press: 'machine_chest_press', front_squat: 'goblet_squat', assisted_dip: 'machine_chest_press',
+  });
   // A safer move for someone with these sore areas (null if no swap).
   function safeMove(id, areas) {
     let e = id;
@@ -573,7 +669,12 @@
     climber: ['mountain_climber', 'mountain_climber_bw'],
     jack: ['jumping_jack', 'star_jump', 'step_jack', 'plank_jack'],
     crunch: ['bicycle', 'bicycle_crunch', 'crunch'],
+    fly: ['db_fly', 'cable_fly', 'band_fly'],
+    rear: ['db_rear_fly', 'pull_apart', 'face_pull'],
+    leg_curl: [], leg_ext: [], calf: ['calf_raise', 'db_calf_raise'], dip: ['chair_dip'], pullover: [], upright: ['upright_row'], abduct: [],
   };
+  // The gym library's moves join their movement pattern.
+  GYM_MORE.forEach(([id, , , , , pat]) => { if (pat && PATTERNS[pat] && !PATTERNS[pat].includes(id)) PATTERNS[pat].push(id); });
   const PATTERN_OF = {};
   Object.keys(PATTERNS).forEach(k => PATTERNS[k].forEach(id => { PATTERN_OF[id] = k; }));
   function patternOf(id) { return PATTERN_OF[id] || null; }

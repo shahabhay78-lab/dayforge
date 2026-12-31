@@ -1055,6 +1055,10 @@ function openRoutinePicker(past) {
   const order = profile().strength === 'gym' ? ['gym', 'hiit', 'cardio', 'band'] : ['band', 'gym', 'hiit', 'cardio'];
   const html = `
     ${past ? '<p class="muted small" style="margin-bottom:10px">Pick what you did. You can change the date on the next screen.</p>' : ''}
+    <button class="pick-item pick-own" data-routine="">
+      <div class="mini-icon">🛠️</div>
+      <div class="mini-body"><strong>Pick single exercises</strong><small>Choose exactly the exercises you want, with search and filters by muscle and equipment.</small></div>
+    </button>
     ${order.map(st => `
     <div class="group-label">${D.STYLES[st].icon} ${D.STYLES[st].name}</div>
     <p class="muted small" style="margin:-4px 0 8px">${esc(D.STYLES[st].desc)}</p>
@@ -1064,10 +1068,7 @@ function openRoutinePicker(past) {
         <div class="mini-body"><strong>${esc(r.name)}${r.id === next ? ' · up next' : ''}</strong><small>${esc(r.desc)} ${isCardioDay(r) ? `About ${prog().cardio.session} min.` : `${movesOf(r).length} moves, ~${r.minutes} min.`}</small>
           <div class="pick-arts">${movesOf(r).map(id => `<span class="art-box xs" data-art="${id}"></span>`).join('')}</div></div>
       </button>`).join('')}`).join('')}
-    <button class="pick-item" data-routine="">
-      <div class="mini-icon">🛠️</div>
-      <div class="mini-body"><strong>Build my own</strong><small>Start empty and add the exercises you want.</small></div>
-    </button>`;
+`;
   openSheet(past ? 'Log a past workout' : 'Choose a workout', html, body => {
     if (window.ExerciseArt) ExerciseArt.mount(body);
     $$('[data-routine]', body).forEach(b => b.onclick = () => {
@@ -1466,48 +1467,81 @@ function renderSession() {
   });
 }
 
-function exercisePickItem(e, inSession) {
+function exercisePickItem(e, inSession, picked) {
   const added = inSession && inSession.has(e.id);
-  return `<button class="pick-item" data-pick-ex="${e.id}" ${added ? 'disabled style="opacity:.45"' : ''}>
+  const on = picked && picked.has(e.id);
+  return `<button class="pick-item ${on ? 'selected' : ''}" data-pick-ex="${e.id}" ${added ? 'disabled style="opacity:.45"' : ''}>
         <span class="art-box pick-art" data-art="${e.id}"></span>
         <div class="mini-body"><strong>${esc(e.name)}${added ? ' · added' : ''}</strong><small>${esc(e.cue)}</small></div>
+        ${picked ? `<span class="pick-check" aria-hidden="true">${on ? '✓' : '+'}</span>` : ''}
       </button>`;
 }
-// Moves of one style, grouped by muscle (chest, back, triceps…).
-function exerciseListHtml(styleId, inSession) {
-  const list = D.EXERCISES.filter(e => D.styleOf(e.id) === styleId);
+const EQUIP_NAMES = { machine: 'Machines', cable: 'Cables', dumbbell: 'Dumbbells', barbell: 'Barbell', smith: 'Smith machine' };
+// Single exercises, filtered by kind, muscle, equipment and a search, grouped
+// by muscle (chest, back, triceps…).
+function exerciseListHtml(f, inSession, picked) {
+  const q = (f.q || '').trim().toLowerCase();
+  const list = D.EXERCISES.filter(e => (D.getExercise(e.id) || {}).kind !== 'prep'
+    && (q || f.style === 'all' || D.styleOf(e.id) === f.style)
+    && (f.muscle === 'all' || D.detailOf(e.id) === f.muscle)
+    && (f.equip === 'all' || D.styleOf(e.id) !== 'gym' || e.equip === f.equip || (f.equip === 'machine' && e.equip === 'bar'))
+    && (!q || e.name.toLowerCase().includes(q) || (D.MUSCLES[D.detailOf(e.id)] || {}).name.toLowerCase().includes(q)));
+  if (!list.length) return `<p class="muted small" style="text-align:center;margin:18px 0">No exercises match. Try another filter or search word.</p>`;
   return Object.entries(D.MUSCLES).map(([m, info]) => {
     const items = list.filter(e => D.detailOf(e.id) === m);
     if (!items.length) return '';
-    return `<div class="group-label">${info.icon} ${info.name}</div>${items.map(e => exercisePickItem(e, inSession)).join('')}`;
+    return `<div class="group-label">${info.icon} ${info.name} <span class="muted small">· ${items.length}</span></div>${items.map(e => exercisePickItem(e, inSession, picked)).join('')}`;
   }).join('');
 }
 function openExercisePicker() {
   const inSession = new Set(App.session.exercises.map(e => e.id));
   const r = D.getRoutine(App.session.routineId);
-  let tab = App.pickTab || (r ? D.routineStyle(r) : (profile().strength === 'gym' ? 'gym' : 'band'));
+  const f = Object.assign({ style: r ? D.routineStyle(r) : (profile().strength === 'gym' ? 'gym' : 'band'), muscle: 'all', equip: 'all', q: '' }, App.pickFilter || {}, { q: '' });
+  const picked = new Set();
+  const chips = (key, opts) => opts.map(([k, n]) => `<button class="chip ${f[key] === k ? 'on' : ''}" data-f-${key}="${k}">${n}</button>`).join('');
   const html = `
-    <div class="chips style-tabs">${Object.entries(D.STYLES).map(([k, st]) => `<button class="chip ${k === tab ? 'on' : ''}" data-tab="${k}">${st.icon} ${st.name}</button>`).join('')}</div>
-    <div id="pick-list"></div>`;
-  openSheet('Add exercise', html, body => {
+    <div class="pick-filters">
+      <input type="search" class="input pick-search" id="pick-q" placeholder="Search exercises, e.g. rope pulldown" autocomplete="off" />
+      <div class="chips chip-scroll">${chips('style', [['all', 'All']].concat(Object.entries(D.STYLES).map(([k, st]) => [k, `${st.icon} ${st.name}`])))}</div>
+      <div class="chips chip-scroll">${chips('muscle', [['all', 'All muscles']].concat(Object.entries(D.MUSCLES).map(([k, m]) => [k, `${m.icon} ${m.name}`])))}</div>
+      <div class="chips chip-scroll" id="pick-equip">${chips('equip', [['all', 'All equipment']].concat(Object.entries(EQUIP_NAMES)))}</div>
+    </div>
+    <div id="pick-list"></div>
+    <div class="pick-footer hidden" id="pick-footer"><button class="btn primary big full" id="pick-add">Add</button></div>`;
+  openSheet('Add exercises', html, body => {
     const draw = () => {
-      $('#pick-list', body).innerHTML = exerciseListHtml(tab, inSession);
+      $('#pick-equip', body).classList.toggle('hidden', !(f.style === 'gym' || f.style === 'all'));
+      $('#pick-list', body).innerHTML = exerciseListHtml(f, inSession, picked);
       if (window.ExerciseArt) ExerciseArt.mount($('#pick-list', body));
       $$('[data-pick-ex]', body).forEach(b => b.onclick = () => {
-        const s = App.session;
-        App.session.exercises.push(newExercise(b.dataset.pickEx, s.circuit ? s.circuit.rounds : setsFor(null)));
-        saveDraft();
-        closeSheet();
-        renderSession();
-        const cards = $$('.ex-card');
-        if (cards.length) cards[cards.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const id = b.dataset.pickEx;
+        if (picked.has(id)) picked.delete(id); else picked.add(id);
+        b.classList.toggle('selected', picked.has(id));
+        $('.pick-check', b).textContent = picked.has(id) ? '✓' : '+';
+        footer();
       });
     };
-    $$('[data-tab]', body).forEach(b => b.onclick = () => {
-      tab = App.pickTab = b.dataset.tab;
-      $$('[data-tab]', body).forEach(x => x.classList.toggle('on', x === b));
+    const footer = () => {
+      $('#pick-footer', body).classList.toggle('hidden', !picked.size);
+      $('#pick-add', body).textContent = picked.size === 1 ? 'Add 1 exercise' : `Add ${picked.size} exercises`;
+    };
+    ['style', 'muscle', 'equip'].forEach(key => $$(`[data-f-${key}]`, body).forEach(b => b.onclick = () => {
+      f[key] = b.getAttribute(`data-f-${key}`);
+      App.pickFilter = { style: f.style, muscle: f.muscle, equip: f.equip };
+      $$(`[data-f-${key}]`, body).forEach(x => x.classList.toggle('on', x === b));
       draw();
-    });
+    }));
+    let t = null;
+    $('#pick-q', body).oninput = e => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value; draw(); }, 150); };
+    $('#pick-add', body).onclick = () => {
+      const s = App.session;
+      picked.forEach(id => s.exercises.push(newExercise(id, s.circuit ? s.circuit.rounds : setsFor(null))));
+      saveDraft();
+      closeSheet();
+      renderSession();
+      const cards = $$('.ex-card');
+      if (cards.length) cards[cards.length - picked.size].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
     draw();
   });
 }
