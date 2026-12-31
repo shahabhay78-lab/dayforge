@@ -637,7 +637,7 @@
   function freshMoves(ids, date, workouts, data, prog) {
     if (!ids || !ids.length || !date || !data || !data.variationsOf) return ids || [];
     const prev = addDays(date, -1);
-    const seenKeys = new Set(), seenIds = new Set(), seenMuscles = new Set();
+    const seenKeys = new Set(), seenIds = new Set(), seenMuscles = new Set(), muscleHits = {};
     trainedIn(sortedWorkouts(workouts).filter(w => w.date === prev || w.date === date)).forEach(w => (w.exercises || []).forEach(e => {
       if (!(e.sets || []).some(x => Number(x.reps) > 0)) return;
       moveKeys(e.id, data).forEach(k => seenKeys.add(k));
@@ -645,6 +645,8 @@
       if (data.EASIER && data.EASIER[e.id]) seenIds.add(data.EASIER[e.id]);
       if (data.LOW_IMPACT && data.LOW_IMPACT[e.id]) seenIds.add(data.LOW_IMPACT[e.id]);
       seenMuscles.add(data.detailOf(e.id));
+      const dm = data.detailOf(e.id) === 'glutes' ? 'legs' : data.detailOf(e.id);
+      muscleHits[dm] = (muscleHits[dm] || 0) + 1;
     }));
     if (!seenKeys.size) return ids;
     const sore = (prog && prog.sore) || [];
@@ -663,8 +665,11 @@
     ids.forEach(id => {
       const e = data.getExercise(id);
       if (!e || e.kind === 'cardio' || !repeats(id)) { out.push(id); return; }
-      // 1. Another move for the same muscle that isn't a repeat.
-      let alt = data.variationsOf(id).find(v => okFor(v, id) && !moveKeys(v, data).some(k => seenKeys.has(k)))
+      // 1. Another move for the same muscle that isn't a repeat, unless that
+      // muscle was worked hard (2 or more moves) yesterday: then it rests.
+      const dm = data.detailOf(id) === 'glutes' ? 'legs' : data.detailOf(id);
+      let alt = (muscleHits[dm] || 0) >= 2 ? null
+        : data.variationsOf(id).find(v => okFor(v, id) && !moveKeys(v, data).some(k => seenKeys.has(k)))
         || data.variationsOf(id).find(v => okFor(v, id));
       // 2. A move for a muscle that rested yesterday, same kit.
       if (!alt) alt = (data.EXERCISES || []).map(x => x.id).find(v => okFor(v, id) && !seenMuscles.has(data.detailOf(v))

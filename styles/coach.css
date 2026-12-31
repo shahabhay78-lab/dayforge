@@ -1030,3 +1030,13 @@ body.theme-light .splash-mark { background: var(--ink); border-radius: 26px; pad
 .set-row.drop .set-num { font-weight: 800; color: var(--text); }
 
 .fin-list { list-style: none; margin: 0 0 14px; padding: 8px 12px; background: var(--card-2, rgba(0,0,0,.04)); border-radius: 12px; font-size: 14px; line-height: 1.6; }
+
+.pick-filters { position: sticky; top: -1px; z-index: 2; background: var(--card); padding: 2px 0 8px; margin-bottom: 6px; }
+.pick-search { width: 100%; margin-bottom: 8px; }
+.chip-scroll { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 6px; margin-bottom: 2px; }
+.chip-scroll::-webkit-scrollbar { display: none; }
+.chip-scroll .chip { flex: 0 0 auto; white-space: nowrap; }
+.pick-item { position: relative; }
+.pick-check { margin-left: auto; flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; border: 1.5px solid var(--border); color: var(--text-2); }
+.pick-item.selected .pick-check { background: var(--lime, var(--brand)); border-color: transparent; color: #111; }
+.pick-footer { position: sticky; bottom: 0; background: var(--card); padding: 10px 0 4px; margin-top: 8px; }

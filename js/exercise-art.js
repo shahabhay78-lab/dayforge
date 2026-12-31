@@ -498,10 +498,39 @@
       P(STAND, Object.assign({ hip: [48, 54], leg1: { to: [62, 74], bend: -1 }, leg2: { to: [46, 90] } }, HANG)),
       P(STAND, Object.assign({ hip: [60, 38], leg1: { to: [64, 74] }, leg2: { to: [56, 70], bend: -1 } }, HANG)) ] },
     db_calf_raise: withKit('calf_raise', DB2, { frames: [P(STAND, HANG), P(STAND, Object.assign({ hip: [50, 48.5], leg1: { to: [52, 86.5], foot: 140 }, leg2: { to: [48, 86.5], foot: 140 } }, HANG))] }),
+    leg_extension: { prop: 'box', box: [28, 72, 50], frames: [
+      P(SEAT, { arm1: { to: [44, 71] }, arm2: { to: [42, 71] }, leg1: { u: 90, f: 180 }, leg2: { u: 92, f: 182 } }),
+      P(SEAT, { arm1: { to: [44, 71] }, arm2: { to: [42, 71] }, leg1: { u: 90, f: 98 }, leg2: { u: 92, f: 100 } }) ] },
+    seated_leg_curl: { prop: 'box', box: [28, 72, 50], frames: [
+      P(SEAT, { arm1: { to: [44, 71] }, arm2: { to: [42, 71] }, leg1: { u: 90, f: 96 }, leg2: { u: 92, f: 98 } }),
+      P(SEAT, { arm1: { to: [44, 71] }, arm2: { to: [42, 71] }, leg1: { u: 90, f: 196 }, leg2: { u: 92, f: 198 } }) ] },
     hip_thrust: { prop: 'box', box: [6, 76, 24], kit: [{ bar: 'h' }], frames: [
       { view: 'side', hip: [44, 86], t: -70, arm1: { u: 120, f: 100 }, arm2: { u: 122, f: 102 }, leg1: { to: [66, 90], bend: -1 }, leg2: { to: [64, 90], bend: -1 } },
       { view: 'side', hip: [46, 72], t: -88, arm1: { u: 120, f: 100 }, arm2: { u: 122, f: 102 }, leg1: { to: [66, 90], bend: -1 }, leg2: { to: [64, 90], bend: -1 } } ] },
   });
+
+  // ---------- Gym library: moves that share a figure with a close move ----------
+  const LIKE = {
+    incline_bb_press: 'db_incline_press', decline_bench_press: 'bb_bench_press', smith_bench_press: 'bb_bench_press',
+    smith_incline_press: 'db_incline_press', incline_machine_press: 'machine_chest_press', pec_deck: 'cable_fly',
+    incline_db_fly: 'db_fly', low_cable_fly: 'cable_fly', high_cable_fly: 'cable_fly', assisted_dip: 'chair_dip',
+    bb_overhead_press: 'db_shoulder_press', seated_db_press: 'db_shoulder_press', machine_shoulder_press: 'db_shoulder_press',
+    smith_shoulder_press: 'db_shoulder_press', cable_lateral_raise: 'db_lateral_raise', machine_lateral_raise: 'db_lateral_raise',
+    cable_face_pull: 'face_pull', reverse_pec_deck: 'db_rear_fly', db_upright_row: 'upright_row',
+    rope_pushdown: 'cable_pushdown', overhead_cable_ext: 'db_overhead_ext', single_arm_pushdown: 'cable_pushdown',
+    ez_skull_crusher: 'skull_crusher', machine_dip: 'cable_pushdown',
+    rope_pulldown: 'lat_pulldown_m', cable_row_rope: 'cable_row', wide_grip_pulldown: 'lat_pulldown_m',
+    close_grip_pulldown: 'lat_pulldown_m', reverse_grip_pulldown: 'lat_pulldown_m', straight_arm_pulldown: 'cable_pushdown',
+    assisted_pullup: 'lat_pulldown_m', machine_row: 'cable_row', tbar_row: 'bb_row', chest_supported_row: 'bb_row',
+    single_arm_cable_row: 'cable_row', deadlift: 'db_rdl', back_extension: 'good_morning',
+    ez_curl: 'bb_curl', cable_curl: 'db_curl', rope_hammer_curl: 'db_hammer_curl', preacher_curl: 'concentration_curl',
+    machine_curl: 'concentration_curl',
+    hack_squat: 'goblet_squat', smith_squat: 'bb_squat', front_squat: 'bb_squat', lying_leg_curl: 'seated_leg_curl',
+    walking_lunge: 'db_lunge', bb_rdl: 'db_rdl', seated_calf_raise: 'db_calf_raise', standing_calf_machine: 'db_calf_raise',
+    hip_abduction: 'lateral_walk', cable_kickback: 'kickback', bb_glute_bridge: 'hip_thrust',
+    cable_crunch: 'crunch', hanging_knee_raise: 'reverse_crunch', ab_machine: 'crunch', cable_woodchop: 'woodchop',
+  };
+  Object.keys(LIKE).forEach(id => { if (!ART[id] && ART[LIKE[id]]) ART[id] = ART[LIKE[id]]; });
 
   // ---------- Warm-up and cool-down (no equipment) ----------
   Object.assign(ART, {
