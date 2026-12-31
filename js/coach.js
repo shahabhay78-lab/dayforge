@@ -448,6 +448,7 @@ function bodyFieldsHtml(d, px) {
         <div class="field"><label>Age</label><input class="input" id="${px}-age" type="number" inputmode="numeric" min="13" max="100" placeholder="e.g. 30" value="${esc(d.age || '')}" /></div>
         <div class="field"><label>Waist (cm)</label><input class="input" id="${px}-waist" type="number" inputmode="numeric" min="50" max="200" placeholder="at the belly button" value="${esc(d.waist || '')}" /></div>
         <div class="field"><label>${px === 'su' ? 'Weight today (kg)' : 'Weight (kg)'}</label><input class="input" id="${px}-kg" type="number" step="0.1" inputmode="decimal" min="30" max="300" placeholder="e.g. 75" value="${esc(d.kg || '')}" /></div>
+        <div class="field"><label>Goal weight (kg)</label><input class="input" id="${px}-goalkg" type="number" step="0.1" inputmode="decimal" min="30" max="300" placeholder="optional, e.g. 70" value="${esc(weightGoal() || '')}" /></div>
       </div>
       <div class="field"><label>Sex</label><div class="chips">${SEXES.map(([k, n]) => `<button class="chip ${(d.sex || '') === k ? 'on' : ''}" data-${px}-sex="${k}">${n}</button>`).join('')}</div></div>
       <div class="field"><label>Body cut-offs</label><div class="chips">${[['asian', 'Asian Indian'], ['global', 'Global (WHO)']].map(([k, n]) => `<button class="chip ${(d.bodyStd || 'asian') === k ? 'on' : ''}" data-${px}-std="${k}">${n}</button>`).join('')}</div>
@@ -455,6 +456,16 @@ function bodyFieldsHtml(d, px) {
       <p class="muted small">The exercise pictures match you: a man or a woman from what you pick here, a build from your BMI, and grey hair from 50.</p>`;
 }
 function bodyFieldsMount(d, px) {
+  // Goal weight saves on its own, the same goal as in Log weight.
+  const g = $(`#${px}-goalkg`);
+  if (g) g.onchange = () => {
+    const kg = parseFloat(g.value);
+    const ok = kg >= 30 && kg <= 300;
+    if (g.value !== '' && !ok) { toast('Pick a goal weight between 30 and 300 kg.'); g.value = weightGoal() || ''; return; }
+    Storage.setState({ targetWeight: ok ? Math.round(kg * 10) / 10 : null });
+    toast(ok ? 'Goal weight saved.' : 'Goal weight cleared.');
+    if (typeof renderWeightCard === 'function') renderWeightCard();
+  };
   $$(`[data-${px}-sex]`).forEach(b => b.onclick = () => {
     d.sex = b.getAttribute(`data-${px}-sex`);
     $$(`[data-${px}-sex]`).forEach(x => x.classList.toggle('on', x === b));
